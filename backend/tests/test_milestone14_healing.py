@@ -41,7 +41,7 @@ def test_timeout_missing_permission_and_unclassified_are_evidence_based(ask_env)
     expectations = [("Pipeline step exceeded its execution timeout", "TIMEOUT", True),
                     ("Dataset source object is unavailable", "MISSING_SOURCE", True),
                     ("Permission denied for object", "PERMISSION_ERROR", False),
-                    ("unexpected parse failure", "UNCLASSIFIED", False)]
+                    ("unexpected parse failure", "UNCLASSIFIED", True)]
     for error, classification, retryable in expectations:
         run_id, _, _ = _failed_run(sessions, workspace_id, user_id, error=error)
         response = client.get(f"/api/v1/workspaces/{workspace_id}/pipelines/runs/{run_id}/diagnosis")
@@ -76,9 +76,14 @@ def test_schema_drift_returns_real_diff_and_human_approved_draft(ask_env):
         files={"file": ("sales-revised.csv", b"product,order_date,comment\nA,2026-02-01,updated\nB,2026-02-02,updated\n", "text/csv")},
         data={"name": "sales"}, headers=headers)
     assert changed.status_code == 201, changed.text
+    versions = client.get(f"/api/v1/workspaces/{workspace_id}/lakehouse/tables/{table['id']}/versions",
+        headers=headers).json()
+    changed_bronze = next(version for version in versions
+        if version["dataset_id"] == changed.json()["id"] and version["layer"] == "BRONZE")
     promoted = client.post(f"/api/v1/workspaces/{workspace_id}/lakehouse/tables/{table['id']}/promote",
-        json={"target_layer": "SILVER"}, headers=headers)
+        json={"target_layer": "SILVER", "source_version_id": changed_bronze["id"]}, headers=headers)
     assert promoted.status_code == 200, promoted.text
+    assert "revenue" not in {column["name"] for column in promoted.json()["schema_json"]["columns"]}
     body = client.get(f"/api/v1/workspaces/{workspace_id}/pipelines/runs/{run_id}/diagnosis", headers=headers).json()
     assert body["classification"] == "SCHEMA_DRIFT"
     assert body["retryable"] is False
@@ -109,6 +114,7 @@ def test_row_count_swing_and_three_repeated_failures(ask_env):
     assert body["classification"] == "ROW_COUNT_ANOMALY"
     assert body["evidence"]["previous_successful_rows"] == 100
     assert body["evidence"]["current_rows"] == 25
+    assert body["retryable"] is True
     # The endpoint reports three consecutive failures only when their classifications agree.
     _failed_run(sessions, workspace_id, user_id, error="quality assertion failed", rows=25,
         pipeline_id=pipeline_id, step_id=step_id)

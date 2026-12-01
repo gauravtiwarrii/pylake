@@ -1,7 +1,8 @@
 """Conservative retry policy for diagnosed pipeline failures."""
 
-RETRYABLE_CLASSIFICATIONS = frozenset({"TIMEOUT", "MISSING_SOURCE"})
+NON_RETRYABLE_CLASSIFICATIONS = frozenset({"SCHEMA_DRIFT", "PERMISSION_ERROR"})
 
 
 def is_retryable(classification: str) -> bool:
-    return classification in RETRYABLE_CLASSIFICATIONS
+    """Only positive evidence of a persistent failure blocks another attempt."""
+    return classification not in NON_RETRYABLE_CLASSIFICATIONS

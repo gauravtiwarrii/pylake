@@ -113,9 +113,9 @@ def diagnose_step_failure(db, run, step_run, step) -> Diagnosis:
         if deviation > ROW_COUNT_DEVIATION_THRESHOLD_PERCENT:
             return Diagnosis("ROW_COUNT_ANOMALY", {"error": error, "previous_successful_rows": before, "current_rows": now,
                 "deviation_percent": round(deviation, 2), "threshold_percent": ROW_COUNT_DEVIATION_THRESHOLD_PERCENT},
-                "The recorded row count differs from the previous successful run by more than the configured threshold.", False)
+                "The recorded row count differs from the previous successful run by more than the configured threshold.", True)
     return Diagnosis("UNCLASSIFIED", {"error": error} if error else {},
-        "No supported failure classification matched the recorded evidence.", False)
+        "No supported failure classification matched the recorded evidence; the cause is unknown, so a bounded retry remains reasonable.", True)
 
 
 def diagnose_run(db, run) -> Diagnosis:
@@ -125,6 +125,7 @@ def diagnose_run(db, run) -> Diagnosis:
     ).order_by(PipelineStep.execution_order).all()
     if not failures:
         error = (run.error_message or "")[:ERROR_TEXT_MAX_LENGTH]
-        return Diagnosis("UNCLASSIFIED", {"error": error} if error else {}, "No failed step evidence is available for this run.", False)
+        return Diagnosis("UNCLASSIFIED", {"error": error} if error else {},
+            "No failed step evidence is available for this run; a bounded retry remains reasonable.", True)
     diagnoses = [diagnose_step_failure(db, run, failed, step) for failed, step in failures]
     return next((d for d in diagnoses if not d.retryable), diagnoses[0])
