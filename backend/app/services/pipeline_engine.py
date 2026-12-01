@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import polars as pl
+from sqlalchemy import or_
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
@@ -71,8 +72,10 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
     try:
         settings = get_settings()
         stale_before = utcnow() - timedelta(seconds=settings.pipeline_job_claim_seconds)
+        retry_cutoff = datetime.now(timezone.utc)
         run = db.query(PipelineRun).filter(
             PipelineRun.status == RunStatus.QUEUED,
+            or_(PipelineRun.retry_after.is_(None), PipelineRun.retry_after <= retry_cutoff),
         ).with_for_update(skip_locked=True).order_by(PipelineRun.created_at.asc()).first()
         if not run:
             run = db.query(PipelineRun).filter(
@@ -85,6 +88,7 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
                 run.started_at = None
                 run.claimed_at = None
                 run.worker_id = None
+                run.retry_after = None
         if not run:
             db.commit()
             return None
@@ -99,6 +103,7 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
                 PipelineRun.claimed_at: claimed_at,
                 PipelineRun.worker_id: worker_id,
                 PipelineRun.max_retries: settings.pipeline_max_retries,
+                PipelineRun.retry_after: None,
             },
             synchronize_session=False,
         )
@@ -218,15 +223,70 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
 
         retry_scheduled = False
         if execution_failed:
-            from app.healing.diagnose import diagnose_run
-            from app.healing.recovery import is_retryable
+            from app.core.audit import record_audit
+            from app.healing.diagnose import diagnose_failed_steps, diagnose_run
+            from app.healing.recovery import (
+                auto_recovery_attempt_count,
+                auto_recovery_config,
+                is_retryable,
+            )
 
-            diagnosis = diagnose_run(db, run)
+            failures = diagnose_failed_steps(db, run)
+            selected_failure = next((item for item in failures if not item[2].retryable), failures[0] if failures else None)
+            diagnosis = selected_failure[2] if selected_failure else diagnose_run(db, run)
             run.failure_class = diagnosis.classification
-            if diagnosis.retryable and is_retryable(diagnosis.classification) and run.retry_count < run.max_retries:
-                run.retry_count += 1
+            auto_policy = auto_recovery_config(selected_failure[1].configuration_json or {}) if selected_failure else None
+            auto_enabled = bool(
+                diagnosis.classification == "MISSING_SOURCE"
+                and auto_policy
+            )
+            auto_attempts = (
+                auto_recovery_attempt_count(db, run.workspace_id, run.id, selected_failure[1].id)
+                if auto_enabled and selected_failure else 0
+            )
+            if auto_enabled:
+                if auto_attempts < auto_policy["max_auto_attempts"] and run.retry_count < run.max_retries:
+                    next_auto_attempt = auto_attempts + 1
+                    record_audit(
+                        db,
+                        run.workspace_id,
+                        run.triggered_by,
+                        "PIPELINE_AUTO_RECOVERY_ATTEMPT",
+                        "pipeline_step",
+                        selected_failure[1].id,
+                        {
+                            "pipeline_run_id": str(run.id),
+                            "pipeline_id": str(run.pipeline_id),
+                            "classification": diagnosis.classification,
+                            "auto_attempt": next_auto_attempt,
+                            "max_auto_attempts": auto_policy["max_auto_attempts"],
+                            "delay_seconds": auto_policy["delay_seconds"],
+                        },
+                    )
+                    retry_scheduled = True
+                    run.error_message = f"Auto-recovery attempt {next_auto_attempt} scheduled after MISSING_SOURCE"
+                    run.retry_after = datetime.now(timezone.utc) + timedelta(seconds=auto_policy["delay_seconds"])
+                else:
+                    run.status = RunStatus.FAILED
+                    run.retry_after = None
+                    run.error_message = next((item.error_message for item in step_runs.values()
+                        if item.status == StepStatus.FAILED and item.error_message),
+                        "Automatic MISSING_SOURCE recovery attempt limit reached")[:1000]
+            elif diagnosis.retryable and is_retryable(diagnosis.classification) and run.retry_count < run.max_retries:
                 run.status = RunStatus.QUEUED
                 run.error_message = f"Retry scheduled after {diagnosis.classification} failure"
+                run.retry_after = None
+                retry_scheduled = True
+            else:
+                run.status = RunStatus.FAILED
+                run.retry_after = None
+                run.error_message = next((item.error_message for item in step_runs.values()
+                    if item.status == StepStatus.FAILED and item.error_message),
+                    f"Pipeline failed: {diagnosis.classification}")[:1000]
+
+            if retry_scheduled:
+                run.retry_count += 1
+                run.status = RunStatus.QUEUED
                 run.started_at = None
                 run.completed_at = None
                 run.claimed_at = None
@@ -241,15 +301,10 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                     if step_run.status == StepStatus.SKIPPED:
                         step_run.status = StepStatus.PENDING
                 run.duration_ms = None
-                retry_scheduled = True
-            else:
-                run.status = RunStatus.FAILED
-                run.error_message = next((item.error_message for item in step_runs.values()
-                    if item.status == StepStatus.FAILED and item.error_message),
-                    f"Pipeline failed: {diagnosis.classification}")[:1000]
         else:
             run.status = RunStatus.SUCCEEDED
             run.error_message = None
+            run.retry_after = None
         if retry_scheduled:
             run.completed_at = None
         else:

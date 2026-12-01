@@ -118,14 +118,19 @@ def diagnose_step_failure(db, run, step_run, step) -> Diagnosis:
         "No supported failure classification matched the recorded evidence; the cause is unknown, so a bounded retry remains reasonable.", True)
 
 
-def diagnose_run(db, run) -> Diagnosis:
+def diagnose_failed_steps(db, run):
     failures = db.query(PipelineStepRun, PipelineStep).join(PipelineStep,
         PipelineStep.id == PipelineStepRun.pipeline_step_id).filter(
         PipelineStepRun.pipeline_run_id == run.id, PipelineStepRun.status == StepStatus.FAILED
     ).order_by(PipelineStep.execution_order).all()
+    return [(step_run, step, diagnose_step_failure(db, run, step_run, step))
+            for step_run, step in failures]
+
+
+def diagnose_run(db, run) -> Diagnosis:
+    failures = diagnose_failed_steps(db, run)
     if not failures:
         error = (run.error_message or "")[:ERROR_TEXT_MAX_LENGTH]
         return Diagnosis("UNCLASSIFIED", {"error": error} if error else {},
             "No failed step evidence is available for this run; a bounded retry remains reasonable.", True)
-    diagnoses = [diagnose_step_failure(db, run, failed, step) for failed, step in failures]
-    return next((d for d in diagnoses if not d.retryable), diagnoses[0])
+    return next((diagnosis for _, _, diagnosis in failures if not diagnosis.retryable), failures[0][2])

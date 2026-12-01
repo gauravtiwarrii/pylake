@@ -484,3 +484,7 @@ Ask Lakehouse answers workspace metadata questions and common data questions wit
 ## Impact Simulator
 
 Preview downstream effects of catalog and pipeline changes using recorded lineage, parsed SQL references, and clearly separated name-only matches. Suggested SQL repairs are drafts and are never applied automatically. See [docs/IMPACT_SIMULATOR.md](docs/IMPACT_SIMULATOR.md) for evidence confidence, severity rules, supported changes, and coverage limits.
+
+## Self-Healing Pipelines
+
+Pipeline failures include evidence-based diagnoses and bounded retries. Only explicitly opted-in `MISSING_SOURCE` steps use delayed, audited auto-recovery; other repair suggestions remain drafts. See [docs/SELF_HEALING_PIPELINES.md](docs/SELF_HEALING_PIPELINES.md) for the configuration and retry limits.
