@@ -137,6 +137,15 @@ export default function CatalogPage({ params }: { params: Promise<{ workspaceId:
                 <h2 className="font-medium">{selected.name}</h2>
                 <p className="mt-1 text-sm text-[var(--muted)]">{selected.description || "No description"}</p>
                 {selected.tags_json.length > 0 && <p className="mt-3 text-xs text-[var(--muted)]">Tags: {selected.tags_json.join(", ")}</p>}
+                <div className="mt-3">
+                  <Link
+                    href={`/workspaces/${workspaceId}/impact?asset_id=${selected.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    aria-label={`Simulate a change to ${selected.name} in Impact Simulator`}
+                  >
+                    Simulate change →
+                  </Link>
+                </div>
 
                 {profile && (
                   <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">

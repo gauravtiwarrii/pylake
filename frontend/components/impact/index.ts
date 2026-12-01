@@ -1,0 +1,10 @@
+export { ConfidenceBadge } from "./ConfidenceBadge";
+export type { Confidence } from "./ConfidenceBadge";
+export { DependencyGraph } from "./DependencyGraph";
+export type { GraphEdge, GraphNode, ImpactGraph } from "./DependencyGraph";
+export { ImpactResults } from "./ImpactResults";
+export type { ImpactEvidence, ImpactItem, SimulationResult } from "./ImpactResults";
+export { RepairDiff } from "./RepairDiff";
+export type { Repair } from "./RepairDiff";
+export { SeverityBadge } from "./SeverityBadge";
+export type { Severity } from "./SeverityBadge";
