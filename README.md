@@ -480,3 +480,7 @@ The Data Trust Passport computes measurement-backed quality scores, tracks quali
 ## Ask Lakehouse
 
 Ask Lakehouse answers workspace metadata questions and common data questions with citations and validated read-only SQL. Deterministic metadata answers and SQL templates work with AI disabled; ambiguous requests return table or column candidates instead of guessing. SQL Workspace can analyze a query without executing it. See [docs/ASK_LAKEHOUSE.md](docs/ASK_LAKEHOUSE.md) for endpoint shapes, safety checks, limits, and analysis heuristics.
+
+## Impact Simulator
+
+Preview downstream effects of catalog and pipeline changes using recorded lineage, parsed SQL references, and clearly separated name-only matches. Suggested SQL repairs are drafts and are never applied automatically. See [docs/IMPACT_SIMULATOR.md](docs/IMPACT_SIMULATOR.md) for evidence confidence, severity rules, supported changes, and coverage limits.

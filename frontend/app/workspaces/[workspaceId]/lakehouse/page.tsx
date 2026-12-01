@@ -620,6 +620,15 @@ export default function LakehousePage({ params }: { params: Promise<{ workspaceI
                         <button onClick={() => requestPromote("GOLD")} className="flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-medium text-[var(--accent-foreground)]"><ArrowUpRight size={14} /> Promote to Gold</button>
                       )}
                       {role && <span className="flex h-9 items-center rounded-lg border border-[var(--border)] px-2.5 text-xs text-[var(--muted)]">{role}</span>}
+                      {tableAssetId && (
+                        <Link
+                          href={`/workspaces/${workspaceId}/impact?asset_id=${tableAssetId}`}
+                          className="flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-xs font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                          aria-label={`Simulate a change to ${selected.name} in Impact Simulator`}
+                        >
+                          Simulate change →
+                        </Link>
+                      )}
                     </div>
                   </div>
                   <div className="mt-4 flex gap-1 overflow-x-auto scrollbar-thin" role="tablist" aria-label="Table details">

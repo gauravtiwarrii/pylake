@@ -17,7 +17,8 @@ export type AIPageType =
   | "workspace"
   | "autopilot"
   | "ask"
-  | "ai";
+  | "ai"
+  | "impact";
 
 export type AIPageContextValue = {
   page_type: AIPageType;
@@ -40,6 +41,7 @@ export function pageTypeFromPath(pathname: string): AIPageType {
   if (pathname.includes("/pipelines")) return "pipelines";
   if (pathname.includes("/autopilot")) return "autopilot";
   if (pathname.includes("/ask")) return "ask";
+  if (pathname.includes("/impact")) return "impact";
   if (pathname.includes("/catalog")) return "catalog";
   if (pathname.includes("/audit")) return "audit";
   if (pathname.includes("/settings")) return "workspace";

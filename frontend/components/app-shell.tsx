@@ -1,10 +1,9 @@
 "use client";
 
+import { CommandPalette } from "@/components/command-palette";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart3,
-  Bell,
   Bot,
   Braces,
   ChevronDown,
@@ -15,7 +14,6 @@ import {
   Menu,
   Moon,
   Search,
-  Settings,
   ScrollText,
   Sparkles,
   Sun,
@@ -43,15 +41,15 @@ const navigation = [
   { label: "Overview", href: "overview", icon: LayoutDashboard },
   { label: "Data Explorer", href: "data", icon: Database },
   { label: "Lakehouse", href: "lakehouse", icon: FolderKanban },
-  { label: "SQL Workspace", href: "sql", icon: Braces },
+  { label: "SQL Studio", href: "sql", icon: Braces },
   { label: "Ask Lakehouse", href: "ask", icon: MessageSquareText },
   { label: "AI Copilot", href: "ai", icon: Sparkles },
   { label: "Autopilot", href: "autopilot", icon: Bot },
   { label: "Pipelines", href: "pipelines", icon: Workflow },
+  { label: "Data Quality", href: "quality", icon: ScrollText },
   { label: "Data Catalog", href: "catalog", icon: Search },
-  { label: "Monitoring", href: "pipelines", icon: BarChart3 },
+  { label: "Impact Simulator", href: "impact", icon: Workflow },
   { label: "Audit Logs", href: "audit", icon: ScrollText },
-  { label: "Workspace Settings", href: "settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -79,9 +77,29 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     const match = pathname.match(/^\/workspaces\/([^/]+)/);
     return match?.[1] ?? null;
   })();
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  useEffect(() => {
+    if (!workspaceId || !user) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandsOpen(open => !open);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [workspaceId, user]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCollapsed(localStorage.getItem("pylake-sidebar") === "collapsed"), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  function toggleSidebar(next: boolean) {
+    setCollapsed(next);
+    localStorage.setItem("pylake-sidebar", next ? "collapsed" : "expanded");
+  }
   const currentWorkspace = workspaces.find((item) => item.id === workspaceId);
   const publicRoute = pathname === "/login" || pathname === "/register";
-  const workspaceRoute = pathname.startsWith("/workspaces/");
+
 
   useEffect(() => {
     if (!user) return;
@@ -143,7 +161,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
             {!collapsed && <span className="text-[9px] font-medium uppercase tracking-[0.18em] text-[var(--muted)]">Lakehouse</span>}
           </Link>
           {!collapsed && (
-            <button className="hidden size-8 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)] lg:grid" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar">
+            <button className="hidden size-8 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)] lg:grid" onClick={() => toggleSidebar(true)} aria-label="Collapse sidebar">
               <X size={15} />
             </button>
           )}
@@ -152,6 +170,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         {workspaceId && (
           <div className="relative px-2 py-3">
             <button
+              aria-label="Switch workspace" aria-expanded={workspaceMenu}
               onClick={() => setWorkspaceMenu((value) => !value)}
               className={`flex h-10 w-full items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:border-[var(--border-strong)] ${collapsed ? "justify-center" : "justify-between px-3"}`}
             >
@@ -163,8 +182,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               )}
               {collapsed && <Database size={16} />}
             </button>
-            {workspaceMenu && !collapsed && (
-              <div className="absolute left-2 right-2 top-14 z-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xl">
+            {workspaceMenu && (
+              <div className="absolute left-2 w-56 top-14 z-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xl">
                 {workspaces.map((workspace) => (
                   <button
                     key={workspace.id}
@@ -191,9 +210,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               const Icon = item.icon;
               const href = item.href === "overview"
                 ? `/workspaces/${workspaceId}`
-                : item.href === "settings"
-                  ? `/workspaces/${workspaceId}`
-                  : `/workspaces/${workspaceId}/${item.href}`;
+                : `/workspaces/${workspaceId}/${item.href}`;
               const active = item.href === "overview"
                 ? pathname === `/workspaces/${workspaceId}`
                 : pathname.includes(`/${item.href}`);
@@ -201,6 +218,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.label}
                   href={href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
                   title={collapsed ? item.label : undefined}
                   className={`mb-1 flex h-9 items-center rounded-md text-sm transition-colors ${collapsed ? "justify-center" : "gap-3 px-3"} ${
                     active
@@ -217,7 +236,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         )}
 
         {collapsed && (
-          <button onClick={() => setCollapsed(false)} className="mx-auto mb-3 grid size-9 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)]" aria-label="Expand sidebar">
+          <button onClick={() => toggleSidebar(false)} className="mx-auto mb-3 grid size-9 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)]" aria-label="Expand sidebar">
             <Menu size={16} />
           </button>
         )}
@@ -234,10 +253,10 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             {workspaceId && (
-              <button className="hidden h-9 w-52 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--muted)] md:flex">
+              <button onClick={() => setCommandsOpen(true)} aria-label="Search workspace commands" className="flex h-9 md:w-52 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--muted)] md:flex">
                 <Search size={15} />
-                <span className="flex-1 text-left">Search...</span>
-                <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+                <span className="hidden md:block flex-1 text-left">Search...</span>
+                <kbd className="hidden md:block rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px]">Ctrl / ⌘ K</kbd>
               </button>
             )}
             {workspaceId && (
@@ -257,12 +276,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
             >
               {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button className="relative grid size-9 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)]" aria-label="Notifications">
-              <Bell size={16} />
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[var(--accent)]" />
-            </button>
             <div className="relative">
-              <button onClick={() => setUserMenu((value) => !value)} className="ml-1 flex h-9 items-center gap-2 rounded-md px-1.5 hover:bg-[var(--surface-hover)]">
+              <button aria-label="Account menu" aria-expanded={userMenu} onClick={() => setUserMenu((value) => !value)} className="ml-1 flex h-9 items-center gap-2 rounded-md px-1.5 hover:bg-[var(--surface-hover)]">
                 <div className="grid size-7 place-items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]">{user.full_name?.slice(0, 1).toUpperCase()}</div>
               </button>
               {userMenu && (
@@ -279,8 +294,15 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         </header>
         <div className="min-w-0">{children}</div>
       </div>
+      {workspaceId && commandsOpen && <CommandPalette close={() => setCommandsOpen(false)} commands={[
+        ...navigation.map(item => ({ label: item.label, run: () => router.push(item.href === "overview" ? `/workspaces/${workspaceId}` : `/workspaces/${workspaceId}/${item.href}`) })),
+        ...workspaces.map(w => ({ label: `Switch to ${w.name} (${w.slug})`, run: () => router.push(`/workspaces/${w.id}`) })),
+        ...(["light", "dark"] as const).map(value => ({ label: `Use ${value} theme`, run: () => setTheme(value) })),
+        { label: "Create a workspace", run: () => router.push("/workspaces") },
+        { label: "Open Copilot panel", run: () => setAiPanelOpen(true) },
+      ]} />}
       {workspaceId && aiPanelOpen && (
-        <section aria-label="AI Copilot panel" className="fixed bottom-4 right-4 z-[60] w-[min(100vw-2rem,440px)] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--background)] shadow-2xl">
+        <section aria-label="AI Copilot panel" className="fixed bottom-4 right-4 z-[60] copilot-panel w-[min(440px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--background)] shadow-2xl">
           <div className="flex h-11 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-3">
             <p className="flex items-center gap-2 text-xs font-semibold"><Sparkles size={14} className="text-[var(--accent)]" /> PyLake AI Copilot</p>
             <div className="flex items-center gap-3">
@@ -288,7 +310,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               <button onClick={() => setAiPanelOpen(false)} aria-label="Close AI Copilot" className="text-xs text-[var(--muted)] hover:text-[var(--foreground)]">Close</button>
             </div>
           </div>
-          <AICopilotChat workspaceId={workspaceId} compact pageContext={aiPageContext} />
+          <AICopilotChat key={workspaceId} workspaceId={workspaceId} compact pageContext={aiPageContext} />
         </section>
       )}
     </div>
