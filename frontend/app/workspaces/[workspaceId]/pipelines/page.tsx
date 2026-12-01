@@ -5,11 +5,13 @@ import { use, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
+import { FailureDiagnosisPanel, RepeatedFailuresIndicator, type FailureDiagnosis } from "@/components/pipelines/FailureDiagnosisPanel";
 
 type Step = { id: string; step_key: string; name: string; step_type: string; execution_order: number; configuration_json: Record<string, unknown>; dependencies_json: string[] };
 type Pipeline = { id: string; name: string; description: string | null; status: "DRAFT" | "ACTIVE" | "DISABLED"; created_at: string };
 type Run = { id: string; status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED"; created_at: string; started_at: string | null; completed_at: string | null; duration_ms: number | null; error_message: string | null };
 type StepRun = { id: string; status: string; duration_ms: number | null; rows_processed: number | null; output_metadata_json: Record<string, unknown>; error_message: string | null };
+type RepeatedFailures = { repeated: boolean; consecutive_failures: number; classification: string | null };
 
 export default function PipelinesPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = use(params);
@@ -20,6 +22,9 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
   const [runs, setRuns] = useState<Run[]>([]);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [stepRuns, setStepRuns] = useState<StepRun[]>([]);
+  const [diagnosis, setDiagnosis] = useState<FailureDiagnosis | null>(null);
+  const [diagnosisLoading, setDiagnosisLoading] = useState(false);
+  const [repeatedFailures, setRepeatedFailures] = useState<RepeatedFailures | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -89,14 +94,19 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
 
   const selectPipeline = async (pipeline: Pipeline) => {
     setSelected(pipeline);
+    setActiveRun(null);
+    setDiagnosis(null);
+    setStepRuns([]);
     setError("");
     const [detail, runList] = await Promise.all([
       api<{ pipeline: Pipeline; steps: Step[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}`),
       api<Run[]>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}/runs`),
     ]);
+    const repeated = await api<RepeatedFailures>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}/repeated-failures`);
     if (detail.error) setError(detail.error);
     else setSteps(detail.data?.steps ?? []);
     if (!runList.error) setRuns(runList.data ?? []);
+    setRepeatedFailures(repeated.error ? null : repeated.data ?? null);
   };
 
   const createPipeline = async (event: React.FormEvent) => {
@@ -125,12 +135,24 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
 
   const viewRun = async (run: Run) => {
     setActiveRun(run);
-    const response = await api<{ run: Run; steps: StepRun[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/logs`);
+    setDiagnosis(null);
+    setDiagnosisLoading(run.status === "FAILED");
+    const [response, diagnosisResponse] = await Promise.all([
+      api<{ run: Run; steps: StepRun[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/logs`),
+      run.status === "FAILED"
+        ? api<FailureDiagnosis>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/diagnosis`)
+        : Promise.resolve({ data: null, error: null }),
+    ]);
     if (response.error) setError(response.error);
     else {
       setActiveRun(response.data?.run ?? run);
       setStepRuns(response.data?.steps ?? []);
     }
+    if (run.status === "FAILED") {
+      if (diagnosisResponse.error) setError(diagnosisResponse.error);
+      else setDiagnosis(diagnosisResponse.data ?? null);
+    }
+    setDiagnosisLoading(false);
   };
 
   return (
@@ -179,7 +201,9 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
             ) : (
               <>
                 <div className="flex items-start justify-between">
-                  <div><h2 className="text-lg font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-[var(--muted)]">{selected.status}</p></div>
+                  <div><h2 className="text-lg font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-[var(--muted)]">{selected.status}</p>
+                    {repeatedFailures && <div className="mt-2"><RepeatedFailuresIndicator {...repeatedFailures} /></div>}
+                  </div>
                   <div className="flex gap-2">
                     <Link href={`/workspaces/${workspaceId}/ai?pipeline_id=${selected.id}`} className="flex h-9 items-center rounded-lg border border-[var(--border)] px-3 text-xs text-[var(--muted)] hover:text-[var(--foreground)]">Ask Copilot</Link>
                     <button onClick={runPipeline} className="h-9 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)]">Run pipeline</button>
@@ -221,7 +245,9 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
                 ))}</div>
                 {activeRun && (
                   <div className="mt-5 rounded-lg border border-[var(--border-strong)] p-4">
-                    <h3 className="font-medium">Run logs</h3>
+                    <h3 className="font-medium">Run {activeRun.status === "FAILED" ? "diagnosis and logs" : "logs"}</h3>
+                    {activeRun.status === "FAILED" && diagnosisLoading && <p role="status" className="mt-3 text-sm text-[var(--muted)]">Loading failure diagnosis...</p>}
+                    {activeRun.status === "FAILED" && diagnosis && <FailureDiagnosisPanel diagnosis={diagnosis} />}
                     <div className="mt-3 space-y-2">{stepRuns.map((stepRun) => (
                       <div key={stepRun.id} className="text-sm"><span>{stepRun.status}</span>{stepRun.error_message && <span className="ml-2 text-[var(--danger)]">{stepRun.error_message}</span>}</div>
                     ))}</div>
