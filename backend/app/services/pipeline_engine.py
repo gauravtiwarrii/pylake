@@ -218,12 +218,15 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
 
         retry_scheduled = False
         if execution_failed:
-            settings = get_settings()
-            if run.retry_count < run.max_retries:
+            from app.healing.diagnose import diagnose_run
+            from app.healing.recovery import is_retryable
+
+            diagnosis = diagnose_run(db, run)
+            run.failure_class = diagnosis.classification
+            if diagnosis.retryable and is_retryable(diagnosis.classification) and run.retry_count < run.max_retries:
                 run.retry_count += 1
                 run.status = RunStatus.QUEUED
-                run.failure_class = "STEP_FAILURE"
-                run.error_message = "Retry scheduled after step failure"
+                run.error_message = f"Retry scheduled after {diagnosis.classification} failure"
                 run.started_at = None
                 run.completed_at = None
                 run.claimed_at = None
@@ -241,8 +244,9 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                 retry_scheduled = True
             else:
                 run.status = RunStatus.FAILED
-                run.failure_class = "STEP_FAILURE"
-                run.error_message = "One or more pipeline steps failed after retry limit"
+                run.error_message = next((item.error_message for item in step_runs.values()
+                    if item.status == StepStatus.FAILED and item.error_message),
+                    f"Pipeline failed: {diagnosis.classification}")[:1000]
         else:
             run.status = RunStatus.SUCCEEDED
             run.error_message = None
