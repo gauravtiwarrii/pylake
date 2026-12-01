@@ -72,9 +72,10 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
     try:
         settings = get_settings()
         stale_before = utcnow() - timedelta(seconds=settings.pipeline_job_claim_seconds)
+        retry_cutoff = datetime.now(timezone.utc)
         run = db.query(PipelineRun).filter(
             PipelineRun.status == RunStatus.QUEUED,
-            or_(PipelineRun.retry_after.is_(None), PipelineRun.retry_after <= utcnow()),
+            or_(PipelineRun.retry_after.is_(None), PipelineRun.retry_after <= retry_cutoff),
         ).with_for_update(skip_locked=True).order_by(PipelineRun.created_at.asc()).first()
         if not run:
             run = db.query(PipelineRun).filter(
@@ -264,7 +265,7 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                     )
                     retry_scheduled = True
                     run.error_message = f"Auto-recovery attempt {next_auto_attempt} scheduled after MISSING_SOURCE"
-                    run.retry_after = utcnow() + timedelta(seconds=auto_policy["delay_seconds"])
+                    run.retry_after = datetime.now(timezone.utc) + timedelta(seconds=auto_policy["delay_seconds"])
                 else:
                     run.status = RunStatus.FAILED
                     run.retry_after = None

@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.services.pipeline_engine as pipeline_engine
+from app.api.v1.pipelines import _as_utc
 from app.core.db import Base
 from app.models.entities import (
     AuditLog,
@@ -86,7 +87,7 @@ def test_opt_in_missing_source_auto_recovers_up_to_separate_limit_and_audits(aut
         run = db.get(PipelineRun, run_id)
         assert run.status == RunStatus.QUEUED
         assert run.retry_count == 1
-        assert run.retry_after is not None and run.retry_after > utcnow()
+        assert run.retry_after is not None and _as_utc(run.retry_after) > _as_utc(utcnow())
         event = db.query(AuditLog).filter(AuditLog.action == "PIPELINE_AUTO_RECOVERY_ATTEMPT").one()
         assert event.workspace_id == workspace_id
         assert event.target_type == "pipeline_step" and event.target_id == str(step_id)
@@ -99,7 +100,7 @@ def test_opt_in_missing_source_auto_recovers_up_to_separate_limit_and_audits(aut
             AuditLog.action == "PIPELINE_AUTO_RECOVERY_ATTEMPT").count() == 0
     assert pipeline_engine.claim_next_job("healing-test-worker") is None
     with sessions() as db:
-        db.get(PipelineRun, run_id).retry_after = utcnow() - timedelta(seconds=1)
+        db.get(PipelineRun, run_id).retry_after = _as_utc(utcnow()) - timedelta(seconds=1)
         db.commit()
 
     claimed = pipeline_engine.claim_next_job("healing-test-worker")
