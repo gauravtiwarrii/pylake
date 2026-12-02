@@ -36,7 +36,9 @@ def isolated_connection():
         connection.execute("SET enable_object_cache=false")
         connection.execute("SET max_memory='512MB'")
         connection.execute("SET preserve_insertion_order=false")
-        connection.execute(f"SET threads={1}")
+        connection.execute("SET threads=1")
+        connection.execute("SET autoinstall_known_extensions=false")
+        connection.execute("SET autoload_known_extensions=false")
         yield connection
     finally:
         connection.close()
@@ -57,6 +59,10 @@ def execute_sql(
                     f'CREATE TEMPORARY VIEW "{escaped_name}" AS '
                     f"SELECT * FROM read_parquet('{escaped_path}')",
                 )
+            # Only the files resolved from authorized workspace versions can be read by views.
+            connection.execute("SET allowed_paths = ?", [[str(path) for path, _ in registered_tables.values()]])
+            connection.execute("SET enable_external_access = false")
+            connection.execute("SET lock_configuration = true")
             settings = get_settings()
             timer = threading.Timer(
                 settings.sql_query_timeout_seconds,

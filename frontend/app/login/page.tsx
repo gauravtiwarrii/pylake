@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { useAuth, User } from "@/components/auth-provider";
+import { afterLogin, useAuth, User } from "@/components/auth-provider";
 import { PyLakeLogo } from "@/components/pylake-brand";
 import { useTheme } from "@/components/theme-provider";
 
@@ -31,7 +31,7 @@ export default function LoginPage() {
       return;
     }
     await refresh();
-    router.replace("/workspaces");
+    router.replace(afterLogin());
   };
 
   return (

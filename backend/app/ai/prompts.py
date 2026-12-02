@@ -69,3 +69,17 @@ def build_task_messages(
             ),
         },
     ]
+
+
+AUTOPILOT_PLANNING_V1 = (
+    "Include an assumptions array for any safe defaults. Ask before choosing critical business rules. "
+    "Planning contract v1. For an executable data workflow use one create_pipeline action with "
+    "queue_run=true and native steps (step_key, name, execution_order, step_type, configuration, dependencies). "
+    "Node types: SOURCE_DATASET(dataset_id), TRANSFORM(table_name, operation, columns, target_layer), "
+    "DATA_QUALITY(table_name, max_null_rows, max_duplicate_rows), SQL_QUERY(sql, limit), MATERIALIZE(table_name,target_layer). "
+    "For new named Silver, quarantine, and Gold outputs use MATERIALIZE with {input_step,output_name,target_layer,sql}. "
+    "Its read-only SELECT refers to input_rows from a direct SOURCE_DATASET or MATERIALIZE dependency. "
+    "Use schedule={cron_expression,timezone} only with explicit timing. If a source, business rule, timezone, "
+    "or unsupported transformation prevents a faithful plan, return only clarification_questions as an array of strings. "
+    "Do not invent IDs. Do not include delete/drop/overwrite actions."
+)

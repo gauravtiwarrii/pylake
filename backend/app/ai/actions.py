@@ -14,12 +14,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.ai.drafts import validate_pipeline_draft, validate_transformation_draft
+from app.ai.drafts import InvalidAIDraft, validate_pipeline_draft, validate_transformation_draft
 from app.ai.tools import ROLE_RANK
 from app.core.audit import record_audit
 from app.engines.query_executor import execute_workspace_query
-from app.engines.query_validator import SQLValidationError, validate_read_only_sql
-from app.engines.catalog_resolver import resolve_catalog
+from app.engines.query_validator import SQLValidationError
 from app.models.entities import (
     Dataset,
     DatasetStatus,
@@ -42,6 +41,7 @@ from app.models.entities import (
 )
 from app.schemas.lakehouse import PromoteRequest
 from app.schemas.trust import QualityRuleCreate
+from app.services.workflow_materialization import preflight_query
 from app.services import trust as trust_service
 from app.services.catalog import ensure_dataset_asset, ensure_table_asset, profile_asset
 from app.services.lakehouse import (
@@ -91,7 +91,14 @@ class RunReadonlySqlArgs(BaseModel):
     limit: int | None = Field(default=100, ge=1, le=1000)
 
 
+class WorkflowSchedule(BaseModel):
+    cron_expression: str = Field(min_length=9, max_length=200)
+    timezone: str = Field(min_length=1, max_length=100)
+
+
 class CreatePipelineArgs(BaseModel):
+    queue_run: bool = False
+    schedule: WorkflowSchedule | None = None
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=1000)
     steps: list[dict[str, Any]] = Field(default_factory=list)
@@ -572,9 +579,8 @@ def _execute_transform(db: Session, workspace_id: UUID, user: User, args: dict[s
 def _preview_sql(db: Session, workspace_id: UUID, args: dict[str, Any]) -> dict[str, Any]:
     payload = RunReadonlySqlArgs.model_validate(args)
     try:
-        table_names, _ = validate_read_only_sql(payload.sql)
-        resolve_catalog(db, workspace_id, table_names)
-    except (SQLValidationError, KeyError) as error:
+        table_names = preflight_query(db, workspace_id, payload.sql)
+    except (ValueError, KeyError) as error:
         raise ActionValidationError(str(error)) from error
     return {
         "action": "run_readonly_sql",
@@ -606,6 +612,16 @@ def _execute_sql(db: Session, workspace_id: UUID, user: User, args: dict[str, An
     }
 
 
+def validate_workflow_schedule(schedule: WorkflowSchedule) -> None:
+    try:
+        zone = ZoneInfo(schedule.timezone)
+        if len(schedule.cron_expression.split()) != 5:
+            raise ValueError
+        croniter(schedule.cron_expression, datetime.now(zone)).get_next(datetime)
+    except (KeyError, ValueError, OverflowError) as error:
+        raise ActionValidationError("Provide a valid five-field cron and IANA timezone") from error
+
+
 def _preview_pipeline(db: Session, workspace_id: UUID, args: dict[str, Any]) -> dict[str, Any]:
     payload = CreatePipelineArgs.model_validate(args)
     draft = validate_pipeline_draft(
@@ -617,14 +633,32 @@ def _preview_pipeline(db: Session, workspace_id: UUID, args: dict[str, Any]) -> 
             "status": "DRAFT",
             "steps": payload.steps,
         },
+        strict_config=payload.queue_run,
     )
+    if db.query(Pipeline.id).filter_by(workspace_id=workspace_id, name=payload.name.strip()).first():
+        raise ActionValidationError("A pipeline with this name already exists")
+    if payload.queue_run and not draft.steps:
+        raise ActionValidationError("A worker workflow requires at least one pipeline node")
+    if payload.queue_run:
+        for node in draft.steps:
+            if node.step_type == "SOURCE_DATASET":
+                dataset = _scoped_dataset(db, workspace_id, UUID(str(node.configuration["dataset_id"])))
+                if dataset.ingestion_status != DatasetStatus.COMPLETED or not get_storage().exists(dataset.storage_key):
+                    raise ActionValidationError("Source data is unavailable")
+    if payload.schedule:
+        if not payload.queue_run:
+            raise ActionValidationError("Scheduling a new workflow requires queue_run")
+        validate_workflow_schedule(payload.schedule)
     return {
+        "queue_run": payload.queue_run,
+        "schedule": payload.schedule.model_dump() if payload.schedule else None,
         "action": "create_pipeline",
         "name": draft.name,
         "step_count": len(draft.steps),
         "status": "DRAFT",
         "writes": False,
-        "note": "Preview only — a DRAFT pipeline will be created on execute",
+        "note": ("Execution creates a pipeline and queues its first worker run." if payload.queue_run
+                 else "Execution creates a draft pipeline."),
     }
 
 
@@ -639,6 +673,7 @@ def _execute_pipeline(db: Session, workspace_id: UUID, user: User, args: dict[st
             "status": "DRAFT",
             "steps": payload.steps,
         },
+        strict_config=payload.queue_run,
     )
     if db.query(Pipeline).filter(
         Pipeline.workspace_id == workspace_id,
@@ -883,7 +918,12 @@ def validate_action_arguments(
     except ValidationError as error:
         raise ActionValidationError("Invalid action arguments") from error
     # Run preview to resolve workspace-scoped IDs and reject foreign resources.
-    action.preview(db, workspace_id, parsed.model_dump(mode="json"))
+    if arguments.keys() - action.args_schema.model_fields.keys():
+        raise ActionValidationError("Unknown action argument")
+    try:
+        action.preview(db, workspace_id, parsed.model_dump(mode="json"))
+    except InvalidAIDraft as error:
+        raise ActionValidationError(str(error)) from error
     return parsed.model_dump(mode="json")
 
 

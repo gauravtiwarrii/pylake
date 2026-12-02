@@ -4,6 +4,10 @@ PyLake is a modular, open-source lakehouse platform for ingestion, storage, tran
 
 > **Beta readiness:** Student Beta v0.1 is not yet cleared for release. See [the readiness and release-gate report](docs/STUDENT_BETA_V0.1.md) and [validation evidence](docs/RELEASE_VALIDATION.md). The Compose configuration is local-development only, not production deployment configuration.
 
+## PyLake Academy
+
+Open `/academy` to follow the Data Engineering Foundations path. The first course takes a learner from raw retail deliveries through SQL grading, a real worker pipeline, an assessment and a verifiable PDF certificate. Guides and the live API reference are available at `/docs` on the frontend. Set `ACADEMY_PUBLIC_URL` to the frontend origin for certificate QR links. [Implementation and verification report](docs/ACADEMY.md)
+
 ## Milestone 1 status
 
 The initial repository scaffold includes:

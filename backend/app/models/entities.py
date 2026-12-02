@@ -585,6 +585,7 @@ class AIRecommendation(Base):
 
 
 class AutopilotPlanStatus(str, enum.Enum):
+    REJECTED = "REJECTED"
     DRAFT = "DRAFT"
     PREVIEWED = "PREVIEWED"
     APPROVED = "APPROVED"
@@ -622,6 +623,9 @@ class AutopilotPlan(Base):
         index=True,
         nullable=False,
     )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    assumptions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    context_snapshot_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     plan_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ai_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
     ai_model: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -639,6 +643,26 @@ class AutopilotPlan(Base):
         cascade="all, delete-orphan",
         order_by="AutopilotStep.step_order",
     )
+
+
+class AutopilotSession(Base):
+    __tablename__ = "autopilot_sessions"
+    id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ai_conversations.id", ondelete="CASCADE"), primary_key=True)
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("autopilot_plans.id", ondelete="SET NULL"), nullable=True)
+    turn: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AutopilotRevision(Base):
+    __tablename__ = "autopilot_revisions"
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("autopilot_plans.id", ondelete="CASCADE"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+class AutopilotExecution(Base):
+    __tablename__ = "autopilot_executions"
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("autopilot_plans.id", ondelete="CASCADE"), primary_key=True)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="CASCADE"), unique=True)
 
 
 class AutopilotStep(Base):

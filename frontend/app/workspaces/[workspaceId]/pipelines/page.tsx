@@ -1,5 +1,7 @@
 "use client";
 
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
@@ -231,7 +233,8 @@ export default function PipelinesPage({ params, searchParams }: {
             ) : (
               <>
                 <div className="flex items-start justify-between">
-                  <div><h2 className="text-lg font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-[var(--muted)]">{selected.status}</p>
+                  <div><h2 className="text-lg font-semibold">{selected.name}</h2>
+            <AutopilotLink workspaceId={workspaceId} label="Review with Autopilot" objective="Inspect this pipeline and its run history. Propose a revised workflow for any verified failures." context={{ pipeline_id: selected.id }} /><p className="mt-1 text-xs text-[var(--muted)]">{selected.status}</p>
                     {repeatedFailures && <div className="mt-2"><RepeatedFailuresIndicator {...repeatedFailures} /></div>}
                   </div>
                   <div className="flex gap-2">

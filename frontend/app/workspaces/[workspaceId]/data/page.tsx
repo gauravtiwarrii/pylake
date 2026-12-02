@@ -1,5 +1,7 @@
 "use client";
 
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -399,6 +401,7 @@ export default function DataExplorerPage({ params, searchParams }: {
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Workspace data</p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight">Data Explorer</h2>
+            <AutopilotLink workspaceId={workspaceId} label="Plan dataset cleaning" objective="Inspect the selected dataset and propose cleaning rules. Ask me before choosing a missing-value strategy." context={{ dataset_id: selected?.id }} />
             <p className="mt-1 text-sm text-[var(--muted)]">Browse, inspect, and manage uploaded datasets.</p>
           </div>
           {canManage && (

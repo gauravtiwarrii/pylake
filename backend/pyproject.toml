@@ -23,6 +23,7 @@ dependencies = [
   "pydantic-settings>=2.7",
   "pyarrow>=18",
   "python-multipart>=0.0.20",
+  "reportlab>=4.2,<6",
   "sqlalchemy>=2.0",
   "sqlglot>=26",
   "croniter>=6",

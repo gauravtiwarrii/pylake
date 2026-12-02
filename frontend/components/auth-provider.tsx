@@ -40,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!["/login", "/register"].includes(pathname)) window.sessionStorage.removeItem("academy-return");
     if (pathname === "/" || authInitialized) return;
     const timeout = window.setTimeout(() => {
       void refresh();
@@ -49,10 +50,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-    const publicRoute = pathname === "/" || pathname === "/login" || pathname === "/register";
+    const learningRoute = /^\/(academy|docs|verify)(\/|$)/.test(pathname);
+    const publicRoute = learningRoute || pathname === "/" || pathname === "/login" || pathname === "/register";
     const authRoute = pathname === "/login" || pathname === "/register";
     if (!user && !publicRoute) router.replace("/login");
-    if (user && authRoute) router.replace("/workspaces");
+    if (user && authRoute) router.replace(afterLogin());
   }, [loading, pathname, router, user]);
 
   return (
@@ -60,6 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+export function afterLogin() {
+  const target = window.sessionStorage.getItem("academy-return") ?? "";
+  return /^\/academy(?:\/[a-z0-9-]+)*$/.test(target) ? target : "/workspaces";
 }
 
 export function useAuth() {

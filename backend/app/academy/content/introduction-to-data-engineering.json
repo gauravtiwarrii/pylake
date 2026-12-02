@@ -1,0 +1,317 @@
+{
+  "slug": "introduction-to-data-engineering",
+  "version": 1,
+  "title": "Introduction to Data Engineering",
+  "summary": "Follow a retail order from its first delivery to a verified regional revenue table.",
+  "level": "Beginner",
+  "status": "published",
+  "author": "PyLake Academy",
+  "reviewed": "2026-12-02",
+  "skills": [
+    "Data engineering",
+    "SQL",
+    "Orchestration"
+  ],
+  "lessons": [
+    {
+      "slug": "engineering",
+      "title": "What is data engineering?",
+      "module": "Define the work",
+      "version": 1,
+      "minutes": 6,
+      "objective": "Explain the difference between a source record and a reusable data product.",
+      "intro": "A store checkout records an event for one customer. A regional manager needs a dependable answer across many checkouts. Data engineering connects the two by capturing records, assigning them meaning, and publishing a result that another person can reproduce.",
+      "body": "First decide what one row represents. Here each row is an incoming order message. A delivery retry can repeat the same order. Counting messages answers a transport question; counting distinct orders answers a business question. Both numbers are useful when their grain is explicit.",
+      "example_sql": "SELECT COUNT(*) AS messages FROM orders",
+      "expected": "messages = 5",
+      "exercise": "Count the five delivered messages. Compare order IDs on the first two rows. Write down the unit you would put beside each count.",
+      "pitfall": "A dashboard labelled “orders” can quietly count deliveries. Keep the raw message and document the deduplication key before publishing a business total.",
+      "check": {
+        "question": "Which count measures messages received, including retries?",
+        "choices": [
+          "All delivered rows",
+          "Distinct regions",
+          "Only paid orders"
+        ]
+      },
+      "prerequisite": null,
+      "walkthrough": [
+        "List the five incoming messages and circle every occurrence of order 1.",
+        "Run the example and explain why the transport count includes both copies."
+      ],
+      "summary": "Choose the unit of a metric before selecting its aggregation.",
+      "production": "Record both delivered and unique volumes so a replay can be diagnosed.",
+      "reference": "/docs/orders-dataset"
+    },
+    {
+      "slug": "responsibilities",
+      "title": "Who owns a data pipeline?",
+      "module": "Define the work",
+      "version": 1,
+      "minutes": 7,
+      "objective": "Assign responsibilities at an interface between a producer and consumer.",
+      "intro": "The ordering service owns the meaning of its fields. The pipeline owner translates that agreement into checks. The analyst defines the metric that makes a decision possible. A useful handoff identifies who acts when a field goes missing.",
+      "body": "In the lab, one message has a missing quantity. Converting that value to zero invents a business event. Count the missing values, keep the input available, and ask the producer whether the field can be recovered. A clean dataset can then exclude unresolved messages under a documented rule.",
+      "example_sql": "SELECT COUNT(*) AS incomplete FROM orders WHERE quantity IS NULL",
+      "expected": "incomplete = 1",
+      "exercise": "Locate the missing value. Count the affected rows. Draft a handoff that names the field, its expected meaning and the affected order ID.",
+      "pitfall": "A successful job may publish incomplete data. Monitor the number of rejected records as well as job success.",
+      "check": {
+        "question": "What should the engineer establish before replacing missing quantities with zero?",
+        "choices": [
+          "The column display width",
+          "Whether zero has the same business meaning",
+          "The dashboard refresh colour"
+        ]
+      },
+      "prerequisite": "engineering",
+      "walkthrough": [
+        "Filter the sample to the order whose quantity is unknown.",
+        "Read the count, then state which team can establish the missing value."
+      ],
+      "summary": "Separate the producer's field contract from the consumer's metric definition.",
+      "production": "Route missing-field alerts with a source identity and an affected order.",
+      "reference": "/docs/orders-dataset"
+    },
+    {
+      "slug": "roles",
+      "title": "Engineering, analytics and science",
+      "module": "Define the work",
+      "version": 1,
+      "minutes": 6,
+      "objective": "Distinguish data preparation, descriptive analysis and prediction.",
+      "intro": "Consider three requests from a store manager. Delivering a reliable daily table needs an engineer. Explaining last week's regional sales needs an analyst. Estimating next week's demand needs a model and an evaluation method.",
+      "body": "All three depend on historical observations, but they produce different artifacts. A table specifies its rows and columns. An analysis reports a measured result under a definition. A forecast must name a horizon and a way to test future error. Start by inspecting the regions available for comparison.",
+      "example_sql": "SELECT DISTINCT region FROM orders ORDER BY region",
+      "expected": "East, West",
+      "exercise": "List the available regions. Write a historical question using those regions. Change it into a forecast by adding a future period.",
+      "pitfall": "Two regions in a sample cannot establish that one has higher future demand. Preserve the distinction between measurements and predictions.",
+      "check": {
+        "question": "Which deliverable answers a descriptive analytics question?",
+        "choices": [
+          "A deployment manifest",
+          "A demand prediction",
+          "Observed sales grouped by region"
+        ]
+      },
+      "prerequisite": "responsibilities",
+      "walkthrough": [
+        "List the regions an analyst can compare.",
+        "Run the example, then name a prediction that would require more history."
+      ],
+      "summary": "Engineers prepare dependable records. Analysts describe observed outcomes. Scientists model future outcomes.",
+      "production": "Document how the training population was selected before comparing a prediction to a sales report.",
+      "reference": "/docs/orders-dataset"
+    },
+    {
+      "slug": "representations",
+      "title": "Structured, semi-structured and unstructured data",
+      "module": "Read the source",
+      "version": 1,
+      "minutes": 8,
+      "objective": "Identify when a schema belongs in the source or in the reader.",
+      "intro": "A CSV order export gives each line the same column positions. A JSON event can omit quantity or contain a nested list of adjustments. A photo of a receipt contains pixels; extracting order fields requires another processing step.",
+      "body": "Choosing a reader determines what you can validate. A typed integer preserves the distinction between zero and null. A parser that turns every input into a string postpones that decision and can sort a quantity of ten ahead of two. Inspect both names and values when accepting a feed.",
+      "example_sql": "SELECT order_id, quantity FROM orders WHERE quantity IS NULL",
+      "expected": "order_id = 4, quantity = NULL",
+      "exercise": "Find the incomplete row. Sketch its equivalent JSON without a quantity key. Decide whether the absence should be rejected or represented as null.",
+      "pitfall": "Renaming a header can invalidate a mapping even when the file still parses. Validate the schema before publishing the next version.",
+      "check": {
+        "question": "Which source can naturally omit a field from an individual event?",
+        "choices": [
+          "A JSON object",
+          "A fixed-width numeric matrix",
+          "A primary key constraint"
+        ]
+      },
+      "prerequisite": "roles",
+      "walkthrough": [
+        "Read one order as a typed row. Locate the nullable quantity.",
+        "Run the query to see the affected identity. Describe how you would parse the same record as JSON."
+      ],
+      "summary": "A reader can impose a schema, but it must preserve missing values and rejected records.",
+      "production": "Version parsing rules when an upstream message changes shape.",
+      "reference": "/docs/orders-dataset"
+    },
+    {
+      "slug": "batch-stream",
+      "title": "Batch and stream processing",
+      "module": "Read the source",
+      "version": 1,
+      "minutes": 8,
+      "objective": "Choose a processing cadence from a measurable freshness need.",
+      "intro": "A daily stock report can read yesterday's closed order file as one batch. A fraud signal may need each message within seconds. The difference is how and when inputs become complete enough to publish.",
+      "body": "Suppose order 1 is delivered twice before the nightly cutoff. A batch can remove duplicates from the complete file. A streaming job needs state that remembers recent order IDs. The retention period for that state determines which late retries it can recognize.",
+      "example_sql": "SELECT order_id, COUNT(*) AS deliveries FROM orders GROUP BY order_id HAVING COUNT(*) > 1",
+      "expected": "order_id = 1, deliveries = 2",
+      "exercise": "Find repeated deliveries. Choose a reporting cutoff. Explain what you would do if the repeated message arrived the following day.",
+      "pitfall": "Arrival order can differ from event order. A production policy should say how late records change a previously published report.",
+      "check": {
+        "question": "Why does an incremental deduplication job keep state?",
+        "choices": [
+          "To change the order date",
+          "To recognize a key observed earlier",
+          "To prevent all late arrivals"
+        ]
+      },
+      "prerequisite": "representations",
+      "walkthrough": [
+        "Count messages per order. Identify which key an incremental consumer would see twice.",
+        "Compare a daily dashboard deadline with a checkout alert deadline before choosing batch or streaming."
+      ],
+      "summary": "Freshness determines processing cadence. Either approach needs a policy for replayed records.",
+      "production": "Specify maximum tolerated delay and what to do when a late delivery arrives.",
+      "reference": "/docs/pipeline-lab"
+    },
+    {
+      "slug": "lifecycle",
+      "title": "Trace the pipeline lifecycle",
+      "module": "Read the source",
+      "version": 1,
+      "minutes": 9,
+      "objective": "Describe the evidence needed at each stage from extraction to publication.",
+      "intro": "A pipeline has a source, a processing rule and an output contract. Extraction preserves what was received. Validation records whether it is usable. Transformation applies the approved definition. Publication gives consumers a stable place to read the result.",
+      "body": "One useful checkpoint is the number of unique valid orders entering a regional summary. If this number jumps after retrying the same input, inspect deduplication and publication before changing the dashboard. Reconciliation at each boundary narrows the search.",
+      "example_sql": "SELECT COUNT(DISTINCT order_id) AS valid_orders FROM orders WHERE quantity > 0",
+      "expected": "valid_orders = 3",
+      "exercise": "Count messages, then filter for positive quantities, then count distinct keys. Record why the counts differ.",
+      "pitfall": "Overwriting the only source file makes a discrepancy difficult to investigate. Retain the source and identify the run that produced each output.",
+      "check": {
+        "question": "Which artifact helps reproduce a published result?",
+        "choices": [
+          "Only its chart title",
+          "Only the current system time",
+          "The source version and transformation definition"
+        ]
+      },
+      "prerequisite": "batch-stream",
+      "walkthrough": [
+        "Trace order 4 from arrival through the positive-quantity filter.",
+        "Run the distinct count and record which rows were excluded."
+      ],
+      "summary": "Capture evidence at arrival, validation, transformation and publication.",
+      "production": "Persist an input version beside each output so you can reproduce a historical result.",
+      "reference": "/docs/pipeline-lab"
+    },
+    {
+      "slug": "stack",
+      "title": "Choose the pieces of a modern data stack",
+      "module": "Read the source",
+      "version": 1,
+      "minutes": 7,
+      "objective": "Map storage, compute, orchestration and cataloguing to distinct jobs.",
+      "intro": "A Parquet file can outlive the process that created it. A query engine reads its columns and computes a result. An orchestrator decides when to run that computation. A catalog records what the result means and where to find it.",
+      "body": "In PyLake these roles are visible separately. The storage adapter keeps objects. DuckDB evaluates SQL. A worker claims a pipeline run. Catalog metadata links the result to a dataset. If a worker is offline, an existing file can remain readable even while a new run stays queued.",
+      "example_sql": "SELECT MIN(unit_price) AS cheapest FROM orders",
+      "expected": "cheapest = 4",
+      "exercise": "Find the least unit price. Identify which component calculated it. Identify which component must preserve it if you publish the result.",
+      "pitfall": "Storing a query string does not store its result. Decide whether your consumer needs a reusable query or a versioned table.",
+      "check": {
+        "question": "What component claims queued PyLake pipeline runs?",
+        "choices": [
+          "The worker",
+          "The catalog search box",
+          "The browser theme provider"
+        ]
+      },
+      "prerequisite": "lifecycle",
+      "walkthrough": [
+        "Run the minimum-price query. Identify the component doing the arithmetic.",
+        "Identify where a durable result would live and where its schema would be indexed."
+      ],
+      "summary": "Compute answers a query, storage retains data, and orchestration coordinates the run.",
+      "production": "Size compute for the query independently of how long the result must be retained.",
+      "reference": "/docs/pipeline-lab"
+    },
+    {
+      "slug": "architecture",
+      "title": "Design a data engineering architecture",
+      "module": "Publish a result",
+      "version": 1,
+      "minutes": 9,
+      "objective": "Draw a boundary between the control plane and the data being processed.",
+      "intro": "A useful diagram shows who asks for work, which component performs it and where durable evidence lives. The API can accept a request before an expensive transformation finishes. The worker later records a result or failure.",
+      "body": "For a weekly regional report, write down the dependency between reading orders and publishing revenue. An explicit dependency prevents the summary from starting before the input is ready. An HTTP success code for submission means the request was accepted; verify the run state and its data before announcing completion.",
+      "example_sql": "SELECT region, COUNT(DISTINCT order_id) AS orders_seen FROM orders GROUP BY region ORDER BY region",
+      "expected": "East = 2, West = 2",
+      "exercise": "Draw browser → API → queued run → worker → dataset. Mark where you would look for progress. Compare the query's counts with those from valid orders.",
+      "pitfall": "Counting all seen IDs includes incomplete orders. Write the filtering rule on the architecture diagram next to the transformation that owns it.",
+      "check": {
+        "question": "Which pair is strongest evidence that publication finished?",
+        "choices": [
+          "A pending request and a plan title",
+          "A succeeded run and verified output rows",
+          "A saved draft and a timestamp"
+        ]
+      },
+      "prerequisite": "stack",
+      "walkthrough": [
+        "Use the example to count identities in each region, including the incomplete order.",
+        "Trace the path from a run request to a worker reading data and writing a file."
+      ],
+      "summary": "A control record tracks the work. The data plane reads and transforms the actual records.",
+      "production": "Investigate the run status and the output file together before declaring success.",
+      "reference": "/docs/pipeline-lab"
+    },
+    {
+      "slug": "pylake",
+      "title": "Navigate a PyLake workspace",
+      "module": "Publish a result",
+      "version": 1,
+      "minutes": 7,
+      "objective": "Locate source data, pipeline definitions and run evidence.",
+      "intro": "A workspace groups resources under a shared authorization boundary. Data Explorer shows source datasets; the lakehouse tracks versions; Pipelines shows definitions and runs. The Academy lab creates a dedicated workspace so course artifacts remain identifiable.",
+      "body": "Start with the raw orders and follow their identity across the process. The display name helps a human search. Resource IDs let the worker identify the precise input and output. The course grader checks the enrollment's linked run and reads the Parquet version it produced.",
+      "example_sql": "SELECT MAX(order_id) AS last_id FROM orders",
+      "expected": "last_id = 4",
+      "exercise": "Inspect the input schema in the SQL panel. Identify the order key. In the lab, follow the workspace link and locate the orders dataset.",
+      "pitfall": "A matching name in another workspace is insufficient evidence. Carry workspace and resource IDs together when integrating APIs.",
+      "check": {
+        "question": "Why does the grader use a run ID and output version?",
+        "choices": [
+          "To infer a learner's identity from a name",
+          "To estimate the row count",
+          "To check the particular artifact produced by the lab"
+        ]
+      },
+      "prerequisite": "architecture",
+      "walkthrough": [
+        "Run the example to locate the largest order ID in the source.",
+        "In the lab workspace locate the dataset, pipeline graph and run history."
+      ],
+      "summary": "Workspace assets describe inputs and outputs. Run records explain how a particular result was produced.",
+      "production": "Retain version and run identifiers alongside operational incident notes.",
+      "reference": "/docs/pipeline-lab"
+    },
+    {
+      "slug": "first-pipeline",
+      "title": "Build your first retail pipeline",
+      "module": "Publish a result",
+      "version": 1,
+      "minutes": 12,
+      "objective": "Publish and reconcile a regional revenue table.",
+      "intro": "The operations team wants sales revenue per region. For this exercise an identical repeated message is a delivery retry. Orders with a missing or nonpositive quantity do not contribute. Revenue is quantity multiplied by unit price. Both are whole-number units in this synthetic dataset.",
+      "body": "Work from the order grain upward. First select distinct valid records, keeping the order ID so two real purchases with the same value survive. Then calculate each order's revenue and sum within each region. Check small examples by hand before publishing. East has orders worth 30 and 12; West has one valid order worth 4.",
+      "example_sql": "SELECT DISTINCT order_id, region, quantity, unit_price FROM orders WHERE quantity > 0 ORDER BY order_id",
+      "expected": "Three valid rows with order IDs 1, 2 and 3",
+      "exercise": "Run the example. Write your own regional aggregation in the SQL lab. Submit the query, build the pipeline and inspect the published Gold output.",
+      "pitfall": "SUM(DISTINCT revenue) can merge two different orders worth the same amount. Deduplicate records at their own grain before grouping.",
+      "check": {
+        "question": "At which stage should identical retried order records be removed?",
+        "choices": [
+          "Before aggregating regional revenue",
+          "After summing regional revenue",
+          "After exporting the finished report"
+        ]
+      },
+      "prerequisite": "pylake",
+      "walkthrough": [
+        "Deduplicate order messages and exclude nonpositive or missing quantities.",
+        "Multiply quantity by price, sum by region in the lab, then verify the worker's output."
+      ],
+      "summary": "Publishing a metric requires both a repeatable transformation and a check against business expectations.",
+      "production": "Verify the materialized table rather than trusting the preview or queue response.",
+      "reference": "/docs/pipeline-lab"
+    }
+  ]
+}
