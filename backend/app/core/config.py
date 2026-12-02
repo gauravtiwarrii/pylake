@@ -58,6 +58,23 @@ class Settings(BaseSettings):
     direct_upload_enabled: bool = False
     # Presigned URL lifetime in seconds.
     direct_upload_url_ttl_seconds: int = 900
+    # ---------------------------------------------------------------------------
+    # Clerk dual-run (Stage 1) — leave empty until real keys are provided.
+    # CLERK_SECRET_KEY:        sk_live_... or sk_test_... from Clerk dashboard.
+    # CLERK_PUBLISHABLE_KEY:   pk_live_... or pk_test_... (used by frontend only,
+    #                          kept here so .env.example is the single source of truth).
+    # CLERK_JWKS_URL:          Optional override for the JWKS endpoint. When unset
+    #                          and the clerk_backend_api SDK is not installed, Clerk
+    #                          verification is skipped (safe — falls back to cookie auth).
+    # CLERK_AUTHORIZED_PARTY:  Comma-separated list of authorised frontend origins,
+    #                          e.g. "http://localhost:3000,https://app.pylake.io".
+    #                          Leave empty to skip audience validation (dev only).
+    # ---------------------------------------------------------------------------
+    clerk_secret_key: str = ""
+    clerk_publishable_key: str = ""
+    clerk_jwks_url: str = ""
+    clerk_authorized_party: str = ""
+
     ai_provider: str = "disabled"
     ai_base_url: str = ""
     ai_api_key: SecretStr | None = None
