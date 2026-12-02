@@ -4,8 +4,6 @@ from pathlib import Path
 
 import openpyxl
 import polars as pl
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -138,9 +136,9 @@ def test_parquet_upload(environment):
     client, _ = environment
     headers = register_login(client, "parquet@example.com")
     workspace_id = create_workspace(client, headers, slug="parquet-workspace")
-    table = pa.table({"id": [1, 2], "name": ["Ada", "Lin"]})
+    table = pl.DataFrame({"id": [1, 2], "name": ["Ada", "Lin"]})
     buffer = io.BytesIO()
-    pq.write_table(table, buffer)
+    table.write_parquet(buffer)
 
     response = client.post(
         f"/api/v1/workspaces/{workspace_id}/datasets/upload",
