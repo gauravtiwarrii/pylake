@@ -1,0 +1,7 @@
+
+# clerk configuration (can include secrets)
+/.clerk/
+
+# local environment files — never commit real keys
+.env.local
+.env*.local
