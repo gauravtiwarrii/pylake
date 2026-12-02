@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
-import { useAuth } from "@/components/auth-provider";
+import { useUser } from "@clerk/nextjs";
 
 type Workspace = {
   id: string;
@@ -15,7 +15,8 @@ type Workspace = {
 };
 
 export default function WorkspacesPage() {
-  const { user, loading } = useAuth();
+  const { user, isLoaded } = useUser();
+  const loading = !isLoaded;
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);

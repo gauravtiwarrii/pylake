@@ -5,6 +5,8 @@ from collections.abc import Iterator, Sequence
 from uuid import UUID
 
 import httpx
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -91,18 +93,11 @@ def environment(monkeypatch):
 
 
 def create_workspace(client: TestClient, email: str, slug: str) -> tuple[str, dict[str, str]]:
-    registered = client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": "a-secure-password",
-        "full_name": "AI Test User",
-    })
-    assert registered.status_code == 201
-    logged_in = client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
+    registered = provision(client, email, "AI Test User")
+    assert registered.status_code == 200
+    logged_in = sign_in(client, email)
     assert logged_in.status_code == 200
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    headers = current_headers(client)
     created = client.post(
         "/api/v1/workspaces",
         json={"name": "AI Workspace", "slug": slug},
@@ -170,14 +165,15 @@ def test_provider_status_requires_an_api_key():
         ai_providers.get_provider(settings)
 
 
-def test_streaming_conversation_usage_csrf_and_deletion(environment):
+def test_streaming_conversation_usage_auth_and_deletion(environment):
     client, _, _, _ = environment
     workspace_id, headers = create_workspace(client, "chat-ai@example.com", "chat-ai")
-    without_csrf = client.post(
+    client.headers.pop("Authorization")
+    without_token = client.post(
         f"/api/v1/workspaces/{workspace_id}/ai/chat",
         json={"prompt": "Explain this workspace"},
     )
-    assert without_csrf.status_code == 403
+    assert without_token.status_code == 401
 
     response = client.post(
         f"/api/v1/workspaces/{workspace_id}/ai/chat",
@@ -291,7 +287,7 @@ def test_ai_workspace_and_conversation_isolation(environment):
     meta = re.search(r"event: meta\ndata: (.+)", response.text)
     conversation_id = json.loads(meta.group(1))["conversation_id"]
 
-    client.post("/api/v1/auth/logout", headers=headers)
+    client.headers.pop("Authorization", None)
     other_workspace_id, other_headers = create_workspace(client, "other-ai@example.com", "other-ai")
     assert client.get(
         f"/api/v1/workspaces/{workspace_id}/ai/conversations/{conversation_id}",
@@ -315,19 +311,12 @@ def test_conversation_is_private_to_its_creator_within_a_shared_workspace(enviro
     meta = re.search(r"event: meta\ndata: (.+)", response.text)
     conversation_id = json.loads(meta.group(1))["conversation_id"]
 
-    registered = client.post("/api/v1/auth/register", json={
-        "email": "private-member@example.com",
-        "password": "a-secure-password",
-        "full_name": "AI Test Member",
-    })
-    assert registered.status_code == 201
-    assert client.post("/api/v1/auth/logout", headers=owner_headers).status_code == 204
-    owner_login = client.post("/api/v1/auth/login", json={
-        "email": "private-owner@example.com",
-        "password": "a-secure-password",
-    })
+    registered = provision(client, "private-member@example.com", "AI Test Member")
+    assert registered.status_code == 200
+    client.headers.pop("Authorization", None)
+    owner_login = sign_in(client, "private-owner@example.com")
     assert owner_login.status_code == 200
-    owner_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    owner_headers = current_headers(client)
     invited = client.post(
         f"/api/v1/workspaces/{workspace_id}/members",
         json={"email": "private-member@example.com", "role": "VIEWER"},
@@ -335,13 +324,10 @@ def test_conversation_is_private_to_its_creator_within_a_shared_workspace(enviro
     )
     assert invited.status_code == 201
 
-    assert client.post("/api/v1/auth/logout", headers=owner_headers).status_code == 204
-    member_login = client.post("/api/v1/auth/login", json={
-        "email": "private-member@example.com",
-        "password": "a-secure-password",
-    })
+    client.headers.pop("Authorization", None)
+    member_login = sign_in(client, "private-member@example.com")
     assert member_login.status_code == 200
-    member_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    member_headers = current_headers(client)
     assert client.get(
         f"/api/v1/workspaces/{workspace_id}/ai/conversations/{conversation_id}",
         headers=member_headers,
@@ -912,31 +898,21 @@ def test_page_context_recommendations_feedback_and_tool_permissions(environment)
         headers=owner_headers,
     ).status_code == 409
 
-    registered = client.post("/api/v1/auth/register", json={
-        "email": "contextual-viewer@example.com",
-        "password": "a-secure-password",
-        "full_name": "Contextual Viewer",
-    })
-    assert registered.status_code == 201
-    assert client.post("/api/v1/auth/logout", headers=owner_headers).status_code == 204
-    owner_login = client.post("/api/v1/auth/login", json={
-        "email": "contextual-ai@example.com",
-        "password": "a-secure-password",
-    })
+    registered = provision(client, "contextual-viewer@example.com", "Contextual Viewer")
+    assert registered.status_code == 200
+    client.headers.pop("Authorization", None)
+    owner_login = sign_in(client, "contextual-ai@example.com")
     assert owner_login.status_code == 200
-    owner_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    owner_headers = current_headers(client)
     invited = client.post(
         f"/api/v1/workspaces/{workspace_id}/members",
         json={"email": "contextual-viewer@example.com", "role": "VIEWER"},
         headers=owner_headers,
     )
     assert invited.status_code == 201
-    assert client.post("/api/v1/auth/logout", headers=owner_headers).status_code == 204
-    assert client.post("/api/v1/auth/login", json={
-        "email": "contextual-viewer@example.com",
-        "password": "a-secure-password",
-    }).status_code == 200
-    viewer_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    client.headers.pop("Authorization", None)
+    assert sign_in(client, "contextual-viewer@example.com").status_code == 200
+    viewer_headers = current_headers(client)
 
     tools = client.get(
         f"/api/v1/workspaces/{workspace_id}/ai/tools?page_type=catalog",

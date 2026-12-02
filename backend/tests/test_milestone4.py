@@ -1,5 +1,7 @@
 import tempfile
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -41,16 +43,9 @@ def environment(monkeypatch):
 
 
 def login_owner(client: TestClient, email: str, slug: str = "lakehouse"):
-    client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": "a-secure-password",
-        "full_name": "Lakehouse User",
-    })
-    client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    provision(client, email, "Lakehouse User")
+    sign_in(client, email)
+    headers = current_headers(client)
     response = client.post("/api/v1/workspaces", json={"name": "Lakehouse", "slug": slug}, headers=headers)
     assert response.status_code == 201
     return response.json()["id"], headers
@@ -180,19 +175,15 @@ def test_rollback_by_source_version_and_viewer_permissions(environment):
     assert rollback.status_code == 200
     assert rollback.json()["version_number"] == 3
 
-    client.post("/api/v1/auth/register", json={
-        "email": "viewer4@example.com",
-        "password": "a-secure-password",
-        "full_name": "Viewer",
-    })
+    provision(client, "viewer4@example.com", "Viewer")
     client.post(
         f"/api/v1/workspaces/{workspace_id}/members",
         json={"email": "viewer4@example.com", "role": "VIEWER"},
         headers=owner_headers,
     )
-    client.post("/api/v1/auth/logout", headers=owner_headers)
-    client.post("/api/v1/auth/login", json={"email": "viewer4@example.com", "password": "a-secure-password"})
-    viewer_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    client.headers.pop("Authorization", None)
+    sign_in(client, "viewer4@example.com")
+    viewer_headers = current_headers(client)
 
     assert client.get(
         f"/api/v1/workspaces/{workspace_id}/lakehouse/tables",
@@ -214,7 +205,7 @@ def test_cross_workspace_lakehouse_access(environment):
         headers=headers,
     ).json()[0]["id"]
 
-    client.post("/api/v1/auth/logout", headers=headers)
+    client.headers.pop("Authorization", None)
     other_id, other_headers = login_owner(client, "other4@example.com", "other")
     assert client.get(
         f"/api/v1/workspaces/{workspace_id}/lakehouse/tables/{table_id}",

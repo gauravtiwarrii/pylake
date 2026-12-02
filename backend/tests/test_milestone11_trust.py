@@ -3,6 +3,8 @@ import tempfile
 from datetime import timedelta
 from uuid import UUID
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -49,9 +51,9 @@ def trust_env(monkeypatch):
 
 
 def _workspace(client, email, slug):
-    assert client.post("/api/v1/auth/register", json={"email": email, "password": "a-secure-password", "full_name": "Trust User"}).status_code == 201
-    assert client.post("/api/v1/auth/login", json={"email": email, "password": "a-secure-password"}).status_code == 200
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    assert provision(client, email, "Trust User").status_code == 200
+    assert sign_in(client, email).status_code == 200
+    headers = current_headers(client)
     created = client.post("/api/v1/workspaces", json={"name": "Trust", "slug": slug}, headers=headers)
     assert created.status_code == 201, created.text
     return created.json()["id"], headers
@@ -106,7 +108,7 @@ def test_each_quality_rule_type_passes_or_fails(trust_env, rule_type, column, co
     assert result.json()["rule_results"][0]["status"] == expected
 
 
-def test_rules_validation_crud_freshness_viewer_csrf_and_workspace_isolation(trust_env):
+def test_rules_validation_crud_freshness_viewer_auth_and_workspace_isolation(trust_env):
     client, sessions, _ = trust_env
     workspace_id, headers = _workspace(client, "trust-api@example.com", "trust-api")
     asset_id = _asset(client, workspace_id, headers)
@@ -121,8 +123,9 @@ def test_rules_validation_crud_freshness_viewer_csrf_and_workspace_isolation(tru
     assert client.delete(f"{base}/{rule_id}", headers=headers).status_code == 204
     assert client.patch(f"/api/v1/workspaces/{workspace_id}/catalog/{asset_id}/freshness", json={"freshness_target_hours": 24}, headers=headers).status_code == 200
     assert client.patch(f"/api/v1/workspaces/{workspace_id}/catalog/{asset_id}/freshness", json={"freshness_target_hours": 0}, headers=headers).status_code == 422
-    no_csrf = client.post(f"/api/v1/workspaces/{workspace_id}/trust/{asset_id}/compute")
-    assert no_csrf.status_code == 403
+    client.headers.pop("Authorization")
+    without_token = client.post(f"/api/v1/workspaces/{workspace_id}/trust/{asset_id}/compute")
+    assert without_token.status_code == 401
     foreign = "00000000-0000-0000-0000-000000000001"
     assert client.post(f"/api/v1/workspaces/{workspace_id}/trust/{foreign}/compute", headers=headers).status_code == 404
     with sessions() as db:

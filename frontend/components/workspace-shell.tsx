@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Boxes, Check, ChevronDown, ChevronRight, ChevronsUpDown, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Search, Sparkles, Sun, X } from "lucide-react";
-import { useAuth } from "./auth-provider";
+import { useClerk, useUser } from "@clerk/nextjs";
 import { useTheme } from "./theme-provider";
 import { PyLakeIcon, PyLakeLogo } from "./pylake-brand";
 import { AIPageContextProvider, useCurrentAIPageContext } from "./ai-page-context";
@@ -20,7 +20,8 @@ type Workspace={id:string;name:string;slug:string};
 function Shell({children}:{children:ReactNode}){
   const pathname=usePathname();
   const router=useRouter();
-  const {user,refresh}=useAuth();
+  const {user}=useUser();
+  const {signOut}=useClerk();
   const {theme,setTheme}=useTheme();
   const workspaceId=pathname.split("/")[2];
   const page=pathname.split("/")[3]??"";
@@ -82,7 +83,7 @@ function Shell({children}:{children:ReactNode}){
       <div className="obs-tools"><button className="obs-search" aria-label="Search workspace commands" onClick={()=>setCommands(true)}><Search size={16}/><span>Search</span><kbd>⌘ K</kbd></button>
         {workspaceId&&<button className="obs-copilot-button" aria-expanded={panel} aria-label="Open AI Copilot" onClick={()=>setPanel(!panel)}><Sparkles size={15}/><span>Copilot</span></button>}
         <button className="obs-icon" aria-label="Toggle theme" title="Toggle appearance" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={16}/>:<Moon size={16}/>}</button>
-        <details ref={account} className="obs-account"><summary aria-label="Account menu" title="Account menu"><span>{user?.full_name?.trim().slice(0,1).toUpperCase()||"U"}</span><ChevronDown size={12}/></summary><div className="obs-menu"><strong>{user?.full_name}</strong><small>{user?.email}</small><Link href="/workspaces" onClick={closeMenus}>Manage workspaces</Link>{workspaceId&&<Link href={url("settings")} onClick={closeMenus}>Workspace settings</Link>}<button onClick={async()=>{const result=await api("/api/v1/auth/logout",{method:"POST"});if(result.error){setNotice(result.error);return;}await refresh();}}>Sign out</button></div></details>
+        <details ref={account} className="obs-account"><summary aria-label="Account menu" title="Account menu"><span>{user?.fullName?.trim().slice(0,1).toUpperCase()||"U"}</span><ChevronDown size={12}/></summary><div className="obs-menu"><strong>{user?.fullName}</strong><small>{user?.primaryEmailAddress?.emailAddress}</small><Link href="/workspaces" onClick={closeMenus}>Manage workspaces</Link>{workspaceId&&<Link href={url("settings")} onClick={closeMenus}>Workspace settings</Link>}<button onClick={async()=>{try { await signOut({redirectUrl:"/login"}); } catch { setNotice("Sign out failed. Please try again."); }}}>Sign out</button></div></details>
       </div></header>
       {(offline||notice)&&<div role="status" className="obs-notice">{offline?"You’re offline. Reconnect to refresh workspace data.":notice}</div>}
       <div id="workspace-content" tabIndex={-1} className="obs-content" data-view={page || "overview"}>{children}</div>

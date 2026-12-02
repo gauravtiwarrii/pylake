@@ -1,12 +1,12 @@
+import type { useClerk } from "@clerk/nextjs";
+
 const DEFAULT_API_URL = process.env.NODE_ENV === "production" ? "" : "http://localhost:8000";
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
 
-function csrfToken(): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const match = document.cookie
-    .split("; ")
-    .find((entry) => entry.startsWith("pylake_csrf="));
-  return match?.slice("pylake_csrf=".length);
+export async function sessionToken() {
+  if (typeof window === "undefined") return null;
+  const { Clerk } = window as Window & { Clerk?: ReturnType<typeof useClerk> };
+  return await Clerk?.session?.getToken() ?? null;
 }
 
 type ErrorBody = {
@@ -53,21 +53,17 @@ export async function api<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<{ data?: T; error?: string; status?: number }> {
-  const method = options.method ?? "GET";
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
   if (options.body) headers.set("Content-Type", "application/json");
-  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
-    const token = csrfToken();
-    if (token) headers.set("X-CSRF-Token", token);
-  }
-
   let response: Response;
   try {
+    const token = await sessionToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       headers,
-      credentials: "include",
+      credentials: "omit",
     });
   } catch {
     return { error: "Network connection failed. Check your internet connection and try again.", status: 0 };
@@ -90,13 +86,29 @@ export async function streamApi(
     Accept: "text/event-stream",
     "Content-Type": "application/json",
   });
-  const token = csrfToken();
-  if (token) headers.set("X-CSRF-Token", token);
+  const token = await sessionToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   return fetch(`${API_URL}${path}`, {
     method: "POST",
     headers,
-    credentials: "include",
+    credentials: "omit",
     body: JSON.stringify(body),
     signal,
   });
+}
+
+export async function downloadFile(path: string, filename: string) {
+  const token = await sessionToken();
+  if (!token) throw new Error("Authentication required");
+  const response = await fetch(API_URL + path, {
+    headers: { Authorization: `Bearer ${token}` },
+    credentials: "omit",
+  });
+  if (!response.ok) throw new Error("Download failed");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

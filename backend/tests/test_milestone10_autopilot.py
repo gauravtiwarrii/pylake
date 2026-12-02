@@ -4,6 +4,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from uuid import UUID
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -93,18 +95,10 @@ def environment(monkeypatch, request):
 
 
 def create_workspace(client: TestClient, email: str, slug: str) -> tuple[str, dict[str, str]]:
-    registered = client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": "a-secure-password",
-        "full_name": "Autopilot Test User",
-    })
-    assert registered.status_code == 201, registered.text
-    login = client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
+    provision(client, email, "Autopilot Test User")
+    login = sign_in(client, email)
     assert login.status_code == 200, login.text
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    headers = current_headers(client)
     response = client.post(
         "/api/v1/workspaces",
         json={"name": "Autopilot Workspace", "slug": slug},
@@ -115,12 +109,9 @@ def create_workspace(client: TestClient, email: str, slug: str) -> tuple[str, di
 
 
 def login(client: TestClient, email: str) -> dict[str, str]:
-    response = client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
+    response = sign_in(client, email)
     assert response.status_code == 200, response.text
-    return {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    return current_headers(client)
 
 
 def upload_dataset(
@@ -460,12 +451,8 @@ def test_ai_and_manual_evidence_are_bounded(environment):
 def test_viewer_cannot_approve_or_execute_mutating_plan(environment):
     client, _, _, _ = environment
     workspace_id, owner_headers = create_workspace(client, "viewer-owner-m10@example.com", "viewer-owner-m10")
-    viewer_register = client.post("/api/v1/auth/register", json={
-        "email": "viewer-m10@example.com",
-        "password": "a-secure-password",
-        "full_name": "Workspace Viewer",
-    })
-    assert viewer_register.status_code == 201
+    viewer_register = provision(client, "viewer-m10@example.com", "Workspace Viewer")
+    assert viewer_register.status_code == 200
     owner_headers = login(client, "viewer-owner-m10@example.com")
     invited = client.post(
         f"/api/v1/workspaces/{workspace_id}/members",
@@ -655,27 +642,27 @@ def test_recommendations_list_dismiss_and_accept_create_one_step_plan(environmen
         assert db.query(AutopilotStep).filter(AutopilotStep.plan_id == UUID(plan_id)).count() == 1
 
 
-def test_csrf_is_required_on_plan_and_recommendation_mutations(environment):
+def test_bearer_is_required_on_plan_and_recommendation_mutations(environment):
     client, _, _, _ = environment
     workspace_id, headers = create_workspace(client, "csrf-m10@example.com", "csrf-m10")
-    no_csrf = {}
+    no_token = {"Authorization": ""}
     plan_url = f"/api/v1/workspaces/{workspace_id}/ai/autopilot/plans"
     create_response = client.post(
         plan_url,
         json={"goal": "Missing CSRF", "steps": [pipeline_step()]},
-        headers=no_csrf,
+        headers=no_token,
     )
-    assert create_response.status_code == 403
+    assert create_response.status_code == 401
 
     plan = create_plan(client, workspace_id, headers, [pipeline_step("CSRF protected")])
     item_url = f"{plan_url}/{plan['id']}"
-    assert client.post(f"{item_url}/preview", headers=no_csrf).status_code == 403
+    assert client.post(f"{item_url}/preview", headers=no_token).status_code == 401
     plan = preview_plan(client, workspace_id, plan, headers)
     assert client.post(
-        f"{item_url}/approve", json={"plan_hash": plan["plan_hash"]}, headers=no_csrf,
-    ).status_code == 403
-    assert client.post(f"{item_url}/execute", headers=no_csrf).status_code == 403
-    assert client.post(f"{item_url}/cancel", headers=no_csrf).status_code == 403
+        f"{item_url}/approve", json={"plan_hash": plan["plan_hash"]}, headers=no_token,
+    ).status_code == 401
+    assert client.post(f"{item_url}/execute", headers=no_token).status_code == 401
+    assert client.post(f"{item_url}/cancel", headers=no_token).status_code == 401
 
     recommendation_create = client.post(
         f"/api/v1/workspaces/{workspace_id}/ai/recommendations",
@@ -686,5 +673,5 @@ def test_csrf_is_required_on_plan_and_recommendation_mutations(environment):
     if recommendation_create.json():
         recommendation_id = recommendation_create.json()[0]["id"]
         recommendation_url = f"/api/v1/workspaces/{workspace_id}/ai/recommendations/{recommendation_id}"
-        assert client.post(f"{recommendation_url}/dismiss", headers=no_csrf).status_code == 403
-        assert client.post(f"{recommendation_url}/accept", headers=no_csrf).status_code == 403
+        assert client.post(f"{recommendation_url}/dismiss", headers=no_token).status_code == 401
+        assert client.post(f"{recommendation_url}/accept", headers=no_token).status_code == 401

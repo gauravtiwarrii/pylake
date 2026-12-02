@@ -110,7 +110,6 @@ class User(Base):
 
     owned_workspaces: Mapped[list["Workspace"]] = relationship(back_populates="owner", cascade="all")
     memberships: Mapped[list["WorkspaceMember"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    sessions: Mapped[list["AuthSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     ai_conversations: Mapped[list["AIConversation"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     ai_usage_events: Mapped[list["AIUsage"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -144,19 +143,6 @@ class WorkspaceMember(Base):
 
     user: Mapped["User"] = relationship(back_populates="memberships")
     workspace: Mapped["Workspace"] = relationship(back_populates="members")
-
-
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid_value)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
-    csrf_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
-
-    user: Mapped["User"] = relationship(back_populates="sessions")
 
 
 class Dataset(Base):

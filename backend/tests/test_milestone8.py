@@ -2,6 +2,8 @@ import io
 import tempfile
 from uuid import UUID
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -51,16 +53,9 @@ def environment(monkeypatch):
 
 
 def login_workspace(client: TestClient, email: str, slug: str):
-    client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": "a-secure-password",
-        "full_name": "Catalog User",
-    })
-    client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    provision(client, email, "Catalog User")
+    sign_in(client, email)
+    headers = current_headers(client)
     workspace = client.post("/api/v1/workspaces", json={"name": "Catalog", "slug": slug}, headers=headers)
     assert workspace.status_code == 201
     return workspace.json()["id"], headers
@@ -163,7 +158,7 @@ def test_catalog_search_filter_pagination_and_cross_workspace(environment):
     assert search.status_code == 200
     assert search.json()["total"] >= 1
 
-    client.post("/api/v1/auth/logout", headers=headers)
+    client.headers.pop("Authorization", None)
     other_id, other_headers = login_workspace(client, "catalog-other8@example.com", "catalog-other")
     catalog = client.get(
         f"/api/v1/workspaces/{workspace_id}/catalog",

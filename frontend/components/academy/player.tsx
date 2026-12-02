@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, API_URL } from "@/lib/api";
-import { useAuth } from "@/components/auth-provider";
+import { useUser } from "@clerk/nextjs";
 import { SignIn } from "./discovery";
 import {
   Course,
@@ -455,7 +455,8 @@ export function Player({
   section?: string;
   lessonSlug?: string;
 }) {
-  const { user, loading } = useAuth();
+  const { user, isLoaded } = useUser();
+  const loading = !isLoaded;
   const base = root + "/courses/" + slug;
   const href = courses + slug;
   const [course, setCourse] = useState<Course>();

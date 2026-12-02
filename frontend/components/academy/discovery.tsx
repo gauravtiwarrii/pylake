@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/components/auth-provider";
+import { useUser } from "@clerk/nextjs";
 import { api } from "@/lib/api";
 import { Catalog, Progress, courses, intro, root } from "./types";
 
@@ -20,7 +20,8 @@ export function SignIn() {
   );
 }
 export function Discovery({ area }: { area: string }) {
-  const { user, loading } = useAuth();
+  const { user, isLoaded } = useUser();
+  const loading = !isLoaded;
   const [catalog, setCatalog] = useState<Catalog>();
   const [progress, setProgress] = useState<Progress[]>([]);
   const [error, setError] = useState("");

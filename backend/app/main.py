@@ -7,7 +7,6 @@ from app.academy.router import router as academy_router
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.health import router as health_router
 from app.api.v1.auth import router as auth_router
@@ -26,7 +25,6 @@ from app.api.v1.impact import router as impact_router
 from app.api.v1.healing import router as healing_router
 from app.core.config import get_settings
 from app.core.db import Base, engine
-from app.core.security import sha256
 from app.models import entities  # noqa: F401
 from app.core.observability import configure_logging, request_id_ctx
 
@@ -36,10 +34,8 @@ configure_logging(settings.log_level)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.app_env.lower() == "production":
-        if settings.auth_secret == "change-this-secret-before-production":
-            raise RuntimeError("AUTH_SECRET must be configured in production")
-        if not settings.cookie_secure:
-            raise RuntimeError("COOKIE_SECURE must be true in production")
+        if not (settings.clerk_secret_key or settings.clerk_jwks_url):
+            raise RuntimeError("Configure CLERK_SECRET_KEY or CLERK_JWKS_URL in production")
         if "*" in settings.cors_origins:
             raise RuntimeError("CORS_ORIGINS must not contain wildcards in production")
         if settings.database_url.startswith("sqlite"):
@@ -108,25 +104,3 @@ app.include_router(trust_router, prefix=settings.api_v1_prefix)
 app.include_router(ask_router, prefix=settings.api_v1_prefix)
 app.include_router(impact_router, prefix=settings.api_v1_prefix)
 app.include_router(healing_router, prefix=settings.api_v1_prefix)
-
-
-class CsrfMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            path = request.url.path
-            auth_public = path in {
-                f"{settings.api_v1_prefix}/auth/register",
-                f"{settings.api_v1_prefix}/auth/login",
-            }
-            if not auth_public and request.cookies.get(settings.auth_cookie_name):
-                csrf_cookie = request.cookies.get(settings.csrf_cookie_name)
-                csrf_header = request.headers.get("X-CSRF-Token")
-                if not csrf_cookie or not csrf_header or sha256(csrf_cookie) != sha256(csrf_header):
-                    return JSONResponse(
-                        status_code=403,
-                        content={"detail": "CSRF validation failed"},
-                    )
-        return await call_next(request)
-
-
-app.add_middleware(CsrfMiddleware)
