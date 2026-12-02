@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_env: str = "local"
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000"
+    academy_public_url: str = "http://localhost:3000"
     database_url: str = "sqlite:///./pylake.db"
     local_storage_dir: str = "./storage"
     max_upload_size_bytes: int = 100 * 1024 * 1024

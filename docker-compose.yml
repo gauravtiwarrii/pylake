@@ -45,6 +45,7 @@ services:
       MINIO_SECRET_KEY: pylake-local-secret
       MINIO_BUCKET: pylake
       CORS_ORIGINS: http://localhost:3000
+      ACADEMY_PUBLIC_URL: ${ACADEMY_PUBLIC_URL:-http://localhost:3000}
       AI_PROVIDER: ${AI_PROVIDER:-disabled}
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_API_KEY: ${AI_API_KEY:-}
@@ -79,8 +80,8 @@ services:
   frontend:
     build:
       context: ./frontend
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"
     depends_on:

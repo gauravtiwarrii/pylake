@@ -1,0 +1,287 @@
+.learning {
+  --ink: var(--foreground, #182c29);
+  --rule: var(--border, #dbe3df);
+  --paper: var(--surface, #fff);
+  color: var(--ink);
+  min-height: 100vh;
+  background: var(--background);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.learning header {
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.learn-bar,
+.learn-main,
+.learning footer {
+  max-width: 1180px;
+  margin: auto;
+  padding: 0 clamp(16px, 4vw, 60px);
+}
+.learn-bar,
+.learning footer,
+.learn-actions,
+.learning nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.learn-bar {
+  min-height: 72px;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+.learn-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.learn-brand > span:last-child {
+  border-left: 1px solid var(--rule);
+  padding-left: 12px;
+}
+.learning nav a,
+.learning footer {
+  font-size: 0.87rem;
+}
+.learning a:hover {
+  text-decoration: underline;
+}
+.learning footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-block: 24px;
+}
+.learn-main {
+  padding-block: 36px 64px;
+  min-height: 78vh;
+}
+.learning h1,
+.learning h2,
+.learning h3 {
+  line-height: 1.14;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.learning h1 {
+  font-size: clamp(2rem, 4.8vw, 4rem);
+  max-width: 18ch;
+  margin: 12px 0 18px;
+}
+.learning h2 {
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+  margin: 22px 0 12px;
+}
+.learning h3 {
+  font-size: 1.12rem;
+  margin: 12px 0 6px;
+}
+.learning p {
+  line-height: 1.65;
+  max-width: 78ch;
+  margin: 8px 0 16px;
+}
+.learn-kicker,
+.learn-meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.learn-kicker {
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.learn-hero {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  background: #133d34;
+  color: #faf9ef;
+  border-radius: 20px;
+  padding: clamp(26px, 5vw, 58px);
+  align-items: center;
+  gap: 34px;
+}
+.learn-hero .learn-kicker {
+  color: #bbd6c4;
+}
+.learn-hero h1 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+.learn-hero p {
+  color: #e0ede5;
+}
+.learn-hero aside {
+  background: #f4f5eb;
+  color: #143e34;
+  border-radius: 12px;
+  padding: 24px;
+}
+.learn-hero aside p {
+  color: #355449;
+}
+.learn-actions {
+  gap: 10px;
+  margin: 16px 0;
+}
+.learning button,
+.learn-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-radius: 7px;
+  padding: 9px 15px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.learn-hero .learn-button {
+  background: #dff1bc;
+  color: #173b31;
+}
+.learning button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.learning .secondary,
+.learn-tag {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.learn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+.learn-card,
+.learn-panel {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  padding: clamp(16px, 2.5vw, 28px);
+  border-radius: 12px;
+}
+.learn-card {
+  display: block;
+}
+.learn-grid .learn-card h3 {
+  font-size: 1.4rem;
+}
+.learn-player {
+  display: grid;
+  grid-template-columns: minmax(165px, 235px) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.learn-side a {
+  display: block;
+  font-size: 0.92rem;
+  padding: 7px 0;
+}
+.learn-side a[aria-current="page"] {
+  font-weight: bold;
+  color: var(--accent);
+}
+.learn-side small {
+  display: block;
+  color: var(--muted);
+  margin-top: 16px;
+}
+.learning fieldset {
+  padding: 8px 0 16px;
+}
+.learning legend,
+.learning label {
+  font-weight: 550;
+}
+.learning .choice {
+  display: block;
+  padding: 7px 0;
+  font-weight: 400;
+}
+.learning input[type="radio"],
+.learning input[type="checkbox"] {
+  margin-right: 8px;
+}
+.learning textarea,
+.learn-search {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  background: var(--background);
+  border-radius: 6px;
+  color: inherit;
+}
+.learn-code,
+.learning pre {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.learning pre {
+  overflow: auto;
+  background: var(--background);
+  border: 1px solid var(--rule);
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.learning table {
+  width: 100%;
+  font-size: 0.87rem;
+  text-align: left;
+  border-collapse: collapse;
+}
+.learning td,
+.learning th {
+  border-bottom: 1px solid var(--rule);
+  padding: 7px 8px;
+}
+.learn-table {
+  overflow: auto;
+}
+.learn-message {
+  border-left: 3px solid var(--accent);
+  padding: 8px 12px;
+}
+.learn-panel + .learn-panel {
+  margin-top: 14px;
+}
+.learning details {
+  margin: 12px 0;
+}
+.learning summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.learning progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.learning :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .learn-hero,
+  .learn-player {
+    grid-template-columns: 1fr;
+  }
+  .learn-hero {
+    gap: 12px;
+  }
+  .learn-side {
+    max-height: 170px;
+    overflow: auto;
+  }
+  .learn-bar nav {
+    gap: 12px;
+  }
+  .learn-main {
+    padding-top: 20px;
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "slug": "reconciling-order-counts",
+  "version": 1,
+  "title": "Reconciling Order Counts",
+  "summary": "Investigate the difference between delivered records and valid orders, then publish a reconciliation table.",
+  "level": "Beginner",
+  "status": "published",
+  "author": "PyLake Academy",
+  "reviewed": "2026-12-02",
+  "skills": [
+    "Data quality",
+    "SQL"
+  ],
+  "lessons": [
+    {
+      "slug": "count-the-grain",
+      "title": "Count at the right grain",
+      "module": "Reconcile a delivery",
+      "version": 1,
+      "minutes": 8,
+      "objective": "Distinguish raw delivery volume from unique business orders.",
+      "intro": "A source delivered five records but its operator reports four orders. Both numbers can be correct. Before diagnosing data loss, identify which entity each system counts.",
+      "body": "An order ID can appear more than once after a retry. Count all rows to measure delivery volume; count distinct order IDs to measure order identities. If the difference grows rapidly during a retry storm, investigate transport before revising a business metric.",
+      "example_sql": "SELECT COUNT(*) AS deliveries, COUNT(DISTINCT order_id) AS identities FROM orders",
+      "expected": "deliveries = 5, identities = 4",
+      "exercise": "Identify the repeated order. Explain which count would increase if that message arrived a third time.",
+      "pitfall": "Deduplicating on price or region discards independent orders. Use a documented business key.",
+      "check": {
+        "question": "A valid order is delivered three times. How many order identities should it add?",
+        "choices": [
+          "Three",
+          "One",
+          "Zero"
+        ]
+      },
+      "prerequisite": null,
+      "walkthrough": [
+        "Run both counts side by side and identify the repeated order.",
+        "Describe which measure increases if the first message arrives once more."
+      ],
+      "summary": "Delivery count and business count answer different questions even when sourced from the same table.",
+      "production": "Compare the measures after replaying events before accepting a reconciliation rule.",
+      "reference": "/docs/orders-dataset"
+    },
+    {
+      "slug": "reconcile-by-region",
+      "title": "Reconcile valid orders by region",
+      "module": "Publish the reconciliation",
+      "version": 1,
+      "minutes": 12,
+      "objective": "Build a regional count with an explicit validity rule.",
+      "intro": "Counting unique keys still includes incomplete purchases. To answer how many valid purchases each region had, filter by the business rule before counting distinct order IDs.",
+      "body": "The lab treats quantities greater than zero as valid. An unknown quantity is excluded by that predicate. For East, messages with IDs 1, 1 and 2 yield two valid orders. West has one valid order and one incomplete order. Publish both region counts so another engineer can reconcile them with the source.",
+      "example_sql": "SELECT COUNT(DISTINCT order_id) AS valid_orders FROM orders WHERE quantity > 0",
+      "expected": "valid_orders = 3",
+      "exercise": "Write a query returning region and valid_orders. Check that the sum of group counts is three. Build the corresponding pipeline and inspect the persisted output.",
+      "pitfall": "A total can look correct even when rows were assigned to the wrong region. Compare every group and its value.",
+      "check": {
+        "question": "Which comparison detects a swap of the East and West counts?",
+        "choices": [
+          "Only the grand total",
+          "The number of output columns",
+          "Each region and its expected count"
+        ]
+      },
+      "prerequisite": "count-the-grain",
+      "walkthrough": [
+        "Apply the positive-quantity predicate and count distinct IDs.",
+        "Group by region in the lab and compare East and West individually."
+      ],
+      "summary": "Regional reconciliation checks catch errors that cancel out in a global total.",
+      "production": "Store the validity rule with the published result and review changes with its consumers.",
+      "reference": "/docs/orders-dataset"
+    }
+  ]
+}

@@ -94,6 +94,7 @@ def ensure_bronze_version(
     storage: StorageInterface,
     dataset: Dataset,
     user_id: UUID,
+    *, commit: bool = True,
 ) -> DatasetVersion:
     table = db.query(LakehouseTable).filter(
         LakehouseTable.workspace_id == dataset.workspace_id,
@@ -146,7 +147,8 @@ def ensure_bronze_version(
         storage_key=key,
         file_size_bytes=size,
     ))
-    db.commit()
+    if commit:
+        db.commit()
     return version
 
 
