@@ -1,5 +1,7 @@
 "use client";
 
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -513,6 +515,7 @@ function SqlStudio({ workspaceId }: { workspaceId: string }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SquareTerminal size={24} className="text-[var(--accent)]" />SQL Studio</h1>
+            <AutopilotLink workspaceId={workspaceId} label="Plan a SQL pipeline step" objective="Convert this read-only query into a pipeline step." sql={sql} />
             <p className="mt-1 text-xs text-[var(--muted)]">Query the workspace catalog with DuckDB.</p>
           </div>
           <div className="flex items-center gap-2">

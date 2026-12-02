@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import polars as pl
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
@@ -30,6 +30,7 @@ from app.services.lakehouse import copy_source_to_temp
 from app.storage.factory import get_storage
 from app.services.catalog import ensure_dataset_asset, ensure_table_asset
 from app.services.lineage import record_lineage
+from app.services.autopilot_execution import finish_workflow, verify_worker_approval
 from app.services import trust as trust_service
 
 logger = logging.getLogger("pylake.pipeline")
@@ -77,6 +78,7 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
             PipelineRun.status == RunStatus.QUEUED,
             or_(PipelineRun.retry_after.is_(None), PipelineRun.retry_after <= retry_cutoff),
         ).with_for_update(skip_locked=True).order_by(PipelineRun.created_at.asc()).first()
+        eligibility = PipelineRun.status == RunStatus.QUEUED
         if not run:
             run = db.query(PipelineRun).filter(
                 PipelineRun.status == RunStatus.RUNNING,
@@ -84,18 +86,14 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
                 PipelineRun.claimed_at < stale_before,
             ).order_by(PipelineRun.created_at.asc()).first()
             if run:
-                run.status = RunStatus.QUEUED
-                run.started_at = None
-                run.claimed_at = None
-                run.worker_id = None
-                run.retry_after = None
+                eligibility = (PipelineRun.status == RunStatus.RUNNING) & (PipelineRun.claimed_at < stale_before)
         if not run:
             db.commit()
             return None
         claimed_at = utcnow()
         result = db.query(PipelineRun).filter(
             PipelineRun.id == run.id,
-            PipelineRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+            eligibility,
         ).update(
             {
                 PipelineRun.status: RunStatus.RUNNING,
@@ -121,11 +119,18 @@ def claim_next_job(worker_id: str) -> PipelineRun | None:
 def execute_pipeline_run(run_id: uuid.UUID) -> None:
     db = SessionLocal()
     try:
-        run = db.query(PipelineRun).filter(PipelineRun.id == run_id).first()
-        if not run:
+        run = db.query(PipelineRun).filter(PipelineRun.id == run_id).with_for_update().first()
+        if not run or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
             return
         pipeline = db.query(Pipeline).filter(Pipeline.id == run.pipeline_id).first()
         steps = db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline.id).order_by(PipelineStep.execution_order).all()
+        if not verify_worker_approval(db, run, steps):
+            run.status = RunStatus.FAILED
+            run.error_message = "Workflow authorization or approved pipeline definition changed"
+            run.completed_at = utcnow()
+            finish_workflow(db, run)
+            db.commit()
+            return
         if not run.started_at:
             run.started_at = utcnow()
         run.status = RunStatus.RUNNING
@@ -163,7 +168,6 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
             step_runs[step.step_key] = step_run
         db.commit()
 
-        overall_failed = False
         execution_failed = False
         by_key = {step.step_key: step for step in steps}
         processed = set()
@@ -198,6 +202,7 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                 db.commit()
                 continue
 
+            run.claimed_at = utcnow()
             step_run.status = StepStatus.RUNNING
             step_run.started_at = utcnow()
             db.commit()
@@ -213,6 +218,7 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                 step_run.output_metadata_json = metadata
                 step_run.error_message = None
             except Exception as error:
+                db.rollback()
                 step_run.status = StepStatus.FAILED
                 step_run.error_message = str(error)[:1000]
                 execution_failed = True
@@ -221,8 +227,11 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
                 step_run.duration_ms = int((time.perf_counter() - started) * 1000)
                 db.commit()
 
+        db.refresh(run, with_for_update=True)
         retry_scheduled = False
-        if execution_failed:
+        if run.status == RunStatus.CANCELLED:
+            run.retry_after = None
+        elif execution_failed:
             from app.core.audit import record_audit
             from app.healing.diagnose import diagnose_failed_steps, diagnose_run
             from app.healing.recovery import (
@@ -310,6 +319,7 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
         else:
             run.completed_at = utcnow()
             run.duration_ms = elapsed_milliseconds(run.started_at, run.completed_at)
+        finish_workflow(db, run)
         db.commit()
     finally:
         db.close()
@@ -318,6 +328,10 @@ def execute_pipeline_run(run_id: uuid.UUID) -> None:
 def execute_step(db, run_id: uuid.UUID, workspace_id: uuid.UUID, user_id: uuid.UUID | None, step: PipelineStep) -> dict:
     config = step.configuration_json or {}
     storage = get_storage()
+
+    if step.step_type == "MATERIALIZE" and "sql" in config:
+        from app.services.workflow_materialization import materialize_projection
+        return materialize_projection(db, storage, workspace_id, run_id, user_id, step)
 
     if step.step_type == "SOURCE_DATASET":
         dataset_id = config.get("dataset_id")
@@ -347,7 +361,15 @@ def execute_step(db, run_id: uuid.UUID, workspace_id: uuid.UUID, user_id: uuid.U
             execution_id=str(run_id),
             metadata={"step_id": str(step.id), "step_type": step.step_type},
         )
-        return {"dataset_id": str(dataset.id), "row_count": dataset.row_count}
+        source_version = db.query(DatasetVersion.id).filter_by(dataset_id=dataset.id, storage_key=dataset.storage_key,
+            status=LakehouseVersionStatus.COMPLETED).order_by(DatasetVersion.version_number.desc()).first()
+        if not source_version:
+            source_version = db.query(DatasetVersion.id).filter_by(dataset_id=dataset.id, layer=LakehouseLayer.BRONZE,
+                status=LakehouseVersionStatus.COMPLETED).order_by(DatasetVersion.version_number.desc()).first()
+        result = {"dataset_id": str(dataset.id), "row_count": dataset.row_count}
+        if source_version:
+            result["version_id"] = str(source_version.id)
+        return result
 
     if step.step_type == "SQL_QUERY":
         sql = config.get("sql")
@@ -362,8 +384,8 @@ def execute_step(db, run_id: uuid.UUID, workspace_id: uuid.UUID, user_id: uuid.U
             raise ValueError("DATA_QUALITY requires table_name")
         table = db.query(LakehouseTable).filter(
             LakehouseTable.workspace_id == workspace_id,
-            LakehouseTable.name.ilike(table_name),
-        ).first()
+            func.lower(LakehouseTable.name) == table_name.lower(),
+        ).order_by((LakehouseTable.name == table_name).desc(), LakehouseTable.id).first()
         if not table:
             raise ValueError("Table not found in workspace")
         version = db.query(DatasetVersion).filter(
@@ -395,8 +417,8 @@ def execute_step(db, run_id: uuid.UUID, workspace_id: uuid.UUID, user_id: uuid.U
             raise ValueError("Step requires table_name")
         table = db.query(LakehouseTable).filter(
             LakehouseTable.workspace_id == workspace_id,
-            LakehouseTable.name.ilike(table_name),
-        ).first()
+            func.lower(LakehouseTable.name) == table_name.lower(),
+        ).order_by((LakehouseTable.name == table_name).desc(), LakehouseTable.id).first()
         if not table:
             raise ValueError("Table not found in workspace")
         dataset = db.query(Dataset).join(DatasetVersion).filter(

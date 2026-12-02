@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { RevisionEditor, RevisionHistory, WorkflowInspector } from "@/components/autopilot/WorkflowInspector";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Check, CircleAlert, FileText, Play, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useAIPageContext } from "@/components/ai-page-context";
 import { useAuth } from "@/components/auth-provider";
@@ -17,6 +18,8 @@ type Dataset = {
   ingestion_status: string;
   row_count: number | null;
 };
+
+type PlanningSession = { id: string; title: string; turn: number; plan_id: string | null; messages: { role: string; content: string }[] };
 
 type AIStatus = { configured: boolean; provider: string; model: string };
 type PlanListItem = Pick<AutopilotPlan, "id" | "goal" | "status" | "created_at">;
@@ -46,7 +49,7 @@ const actionTemplate = (action: string, datasetId: string): Record<string, unkno
     case "promote_table": return { table_id: "", target_layer: "SILVER", partition_columns: [] };
     case "apply_transformation": return { table_id: "", transformation_type: "deduplicate", configuration: {}, target_layer: "SILVER" };
     case "run_readonly_sql": return { sql: "SELECT * FROM customers LIMIT 100", limit: 100 };
-    case "create_pipeline": return { name: "New pipeline", description: null, steps: [] };
+    case "create_pipeline": return { name: "New pipeline", queue_run: true, steps: [{ step_key: "source", name: "Read dataset", step_type: "SOURCE_DATASET", configuration: { dataset_id: datasetId }, dependencies: [], execution_order: 1 }] };
     case "create_schedule": return { pipeline_id: "", cron_expression: "0 9 * * *", timezone: "UTC", enabled: true };
     case "compute_trust": return { asset_id: "" };
     default: return {};
@@ -69,11 +72,18 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [datasetId, setDatasetId] = useState("");
   const [aiStatus, setAIStatus] = useState<AIStatus | null>(null);
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [filter, setFilter] = useState("");
   const [plans, setPlans] = useState<PlanListItem[]>([]);
   const [plan, setPlan] = useState<AutopilotPlan | null>(null);
+  const [preflight, setPreflight] = useState<{ planId: string; revision: number; findings: { step: number; status: string; detail: string }[]; limitation: string } | null>(null);
   const [report, setReport] = useState<PlanReport | null>(null);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [session, setSession] = useState<PlanningSession | null>(null);
+  const [sessions, setSessions] = useState<PlanningSession[]>([]);
+  const sessionUrl = `/api/v1/workspaces/${workspaceId}/ai/autopilot/sessions`;
   const [goal, setGoal] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
   const [manualAction, setManualAction] = useState("profile_dataset");
@@ -85,11 +95,20 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
 
   useAIPageContext({ page_type: "autopilot", active_view: plan?.status.toLowerCase() ?? "planner", dataset_id: datasetId || undefined });
 
+  const historyRequest = useRef(0);
   const loadPlans = useCallback(async () => {
-    const response = await api<PlanListItem[]>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans`);
+    const request = ++historyRequest.current;
+    const response = await api<PlanListItem[]>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans?q=${encodeURIComponent(search)}&offset=${offset}&limit=20${filter ? `&status_filter=${filter}` : ""}`);
+    if (request !== historyRequest.current) return;
     if (response.error) setError(response.error);
     else setPlans(response.data ?? []);
-  }, [workspaceId]);
+  }, [workspaceId, search, offset, filter]);
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => void loadPlans(), 250);
+    return () => window.clearTimeout(timer);
+  }, [user, loadPlans]);
 
   const loadPlan = useCallback(async (planId: string) => {
     const response = await api<AutopilotPlan>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans/${planId}`);
@@ -116,43 +135,71 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
     let active = true;
     const load = async () => {
       setLoading(true);
-      const [datasetResult, statusResult, planResult] = await Promise.all([
+      const [datasetResult, statusResult, sessionResult] = await Promise.all([
         api<{ items: Dataset[]; total: number }>(`/api/v1/workspaces/${workspaceId}/datasets?page=1&page_size=100`),
         api<AIStatus>(`/api/v1/workspaces/${workspaceId}/ai/status`),
-        api<PlanListItem[]>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans`),
+        api<PlanningSession[]>(sessionUrl),
       ]);
       if (!active) return;
       if (datasetResult.error) setError(datasetResult.error);
       else {
         const availableDatasets = datasetResult.data?.items ?? [];
         setDatasets(availableDatasets);
-        const firstReady = availableDatasets.find((item) => item.ingestion_status === "COMPLETED");
-        if (firstReady) setDatasetId((current) => current || firstReady.id);
+        const linked = new URLSearchParams(window.location.search);
+        setDatasetId(availableDatasets.find(item => item.id === linked.get("dataset_id"))?.id ?? "");
+        const objective = linked.get("goal") ?? sessionStorage.getItem(`pylake:autopilot:${workspaceId}`);
+        sessionStorage.removeItem(`pylake:autopilot:${workspaceId}`);
+        if (objective) setGoal(objective.slice(0, 4000));
       }
+      if (sessionResult.data) setSessions(sessionResult.data);
       if (statusResult.error) setError(statusResult.error);
       else setAIStatus(statusResult.data ?? null);
-      if (planResult.error) setError(planResult.error);
-      else setPlans(planResult.data ?? []);
       setLoading(false);
     };
     void load();
     return () => { active = false; };
-  }, [user, workspaceId]);
+  }, [user, workspaceId, sessionUrl]);
 
   useEffect(() => {
-    if (!datasetId || !user) return;
+    if (!user) return;
     const timeout = window.setTimeout(() => void loadRecommendations(datasetId), 0);
     return () => window.clearTimeout(timeout);
   }, [datasetId, loadRecommendations, user]);
+
+  const selectedPlanId = plan?.id;
+  const workerFinished = useCallback(() => {
+    if (selectedPlanId) void loadPlan(selectedPlanId);
+    void loadPlans();
+  }, [selectedPlanId, loadPlan, loadPlans]);
 
   const selectedDataset = useMemo(() => datasets.find((item) => item.id === datasetId), [datasets, datasetId]);
 
   const makePlan = async (steps?: { action_key: string; title: string; arguments: Record<string, unknown> }[]) => {
     setError("");
     setBusy("create");
-    const body = steps
-      ? { goal: goal.trim(), steps }
-      : { goal: goal.trim(), ...(datasetId ? { dataset_id: datasetId } : {}) };
+    if (!steps) {
+      let thread = session;
+      if (!thread || thread.plan_id) {
+        const created = await api<PlanningSession>(sessionUrl, { method: "POST" });
+        if (!created.data) { setError(created.error ?? "Unable to start session."); setBusy(""); return; }
+        thread = created.data;
+        setSession(thread);
+      }
+      const context = new URLSearchParams(window.location.search);
+      const result = await api<PlanningSession>(`${sessionUrl}/${thread.id}/messages`, {
+        method: "POST", body: JSON.stringify({ message: goal.trim(), turn: thread.turn,
+          dataset_id: datasetId || null, table_id: context.get("table_id"), pipeline_id: context.get("pipeline_id"),
+          catalog_asset_id: context.get("catalog_asset_id") }),
+      });
+      if (result.data) {
+        const updated = result.data;
+        setSession(updated); setGoal(""); setReport(null);
+        setSessions(previous => [updated, ...previous.filter(s => s.id !== updated.id)]);
+        if (updated.plan_id) { await loadPlan(updated.plan_id); await loadPlans(); } else setPlan(null);
+      } else setError(result.error ?? "Unable to generate the workflow.");
+      setBusy(""); return;
+    }
+    const body = { goal: goal.trim(), steps };
     const response = await api<AutopilotPlan>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans`, {
       method: "POST",
       body: JSON.stringify(body),
@@ -199,6 +246,16 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
     setBusy("");
   };
 
+  const dryRun = async () => {
+    if (!plan) return;
+    setBusy("dry-run"); setError("");
+    const result = await api<{ revision: number; limitation: string; findings: { step: number; status: string; detail: string }[] }>(
+      `/api/v1/workspaces/${workspaceId}/ai/autopilot/plans/${plan.id}/dry-run`, { method: "POST" });
+    if (result.data) setPreflight({ planId: plan.id, ...result.data });
+    else setError(result.error ?? "Preflight unavailable.");
+    setBusy("");
+  };
+
   const approve = async () => {
     if (!plan?.plan_hash || plan.status !== "PREVIEWED") return;
     setBusy("approve");
@@ -228,6 +285,7 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
     if (response.error) setError(response.error);
     else if (response.data) {
       setPlan(response.data);
+      if (response.data.status === "RUNNING") { await loadPlans(); setBusy(""); return; }
       const reportResponse = await api<PlanReport>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans/${planId}/report`);
       if (reportResponse.data) setReport(reportResponse.data);
       if (reportResponse.error) setError(reportResponse.error);
@@ -236,11 +294,11 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
     setBusy("");
   };
 
-  const cancel = async () => {
+  const cancel = async (reject = false) => {
     if (!plan) return;
     setBusy("cancel");
     setError("");
-    const response = await api<AutopilotPlan>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans/${plan.id}/cancel`, { method: "POST" });
+    const response = await api<AutopilotPlan>(`/api/v1/workspaces/${workspaceId}/ai/autopilot/plans/${plan.id}/${reject ? "reject" : "cancel"}`, { method: "POST" });
     if (response.error) setError(response.error);
     else if (response.data) { setPlan(response.data); await loadPlans(); }
     setBusy("");
@@ -317,8 +375,16 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
                   </div>
                 )}
 
+                {aiStatus?.configured && !session && <div aria-label="Suggested objectives" className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {["Profile this dataset and recommend quality checks.", "Build a Silver and Gold workflow.", "Investigate a failed pipeline."].map(prompt =>
+                    <button key={prompt} className="rounded border border-[var(--border)] px-2 py-1" onClick={() => setGoal(prompt)}>{prompt}</button>)}
+                </div>}
+                {session && <section aria-label="Planning conversation" className="mt-4 space-y-2">
+                  {session.messages.map((m, i) => <p key={i} className="text-sm"><strong>{m.role === "user" ? "You" : "Autopilot"}</strong> {m.content}</p>)}
+                  <button type="button" disabled={Boolean(busy)} className="text-xs text-[var(--accent)]" onClick={() => { setSession(null); setPlan(null); setGoal(""); setReport(null); }}>Start another session</button>
+                </section>}
                 <label htmlFor="autopilot-goal" className="mt-5 block text-xs font-medium">Plan goal</label>
-                <textarea id="autopilot-goal" value={goal} onChange={(event) => setGoal(event.target.value)} maxLength={4000} rows={3} placeholder="What should Autopilot prepare?" className="mt-2 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]" />
+                <textarea id="autopilot-goal" value={goal} onChange={(event) => setGoal(event.target.value)} maxLength={4000} rows={3} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && goal.trim() && aiStatus?.configured && !busy) { e.preventDefault(); void makePlan(); } }} placeholder="What should Autopilot prepare?" className="mt-2 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]" />
                 <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                   <div>
                     <label htmlFor="autopilot-dataset" className="block text-xs font-medium">Dataset context <span className="font-normal text-[var(--muted)]">(optional)</span></label>
@@ -378,17 +444,28 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
               {plan ? (
                 <section aria-label="Selected Autopilot plan" className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)]">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">Plan {plan.id.slice(0, 8)}</p><h2 className="mt-1 text-lg font-semibold">{plan.goal}</h2><p className="mt-1 text-xs text-[var(--muted)]">{plan.steps.length} steps{plan.ai_provider ? ` · generated by ${plan.ai_provider}${plan.ai_model ? ` / ${plan.ai_model}` : ""}` : " · manual"}</p></div>
+                    <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">Plan {plan.id.slice(0, 8)}</p><h2 className="mt-1 text-lg font-semibold">{plan.goal}</h2><p className="mt-1 text-xs text-[var(--muted)]">{plan.steps.length} {plan.steps.length === 1 ? "action" : "actions"}{plan.ai_provider ? ` · generated by ${plan.ai_provider}${plan.ai_model ? ` / ${plan.ai_model}` : ""}` : " · manual"}</p></div>
                     <StatusPill status={plan.status} />
                   </div>
                   <div className="flex flex-wrap gap-2 border-y border-[var(--border)] py-4">
                     <button type="button" onClick={() => void preview()} disabled={!(["DRAFT", "PREVIEWED"].includes(plan.status)) || Boolean(busy)} className="h-10 rounded-lg border border-[var(--border-strong)] px-4 text-sm font-medium hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-45">{busy === "preview" ? "Previewing…" : "Preview plan"}</button>
+                    {["DRAFT", "PREVIEWED", "APPROVED"].includes(plan.status) && <button disabled={Boolean(busy)} className="px-3 text-sm" onClick={() => { if (window.confirm("Reject this plan and close it for execution?")) void cancel(true); }}>Reject plan</button>}
+                    {["DRAFT", "PREVIEWED"].includes(plan.status) && <button disabled={Boolean(busy)} className="px-3 text-sm" onClick={() => void dryRun()}>Run preflight</button>}
                     <ApproveButton plan={plan} busy={busy === "approve"} onApprove={() => void approve()} />
-                    <button type="button" onClick={() => void execute()} disabled={plan.status !== "APPROVED" || Boolean(busy)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-45"><Play size={14} />{busy === "execute" ? "Executing…" : "Execute approved plan"}</button>
+                    <button type="button" onClick={() => void execute()} disabled={plan.status !== "APPROVED" || Boolean(busy)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-45"><Play size={14} />{busy === "execute" ? "Executing…" : plan.steps.some(s => s.arguments_json.queue_run) ? "Queue approved workflow" : "Execute approved plan"}</button>
                     {canCancel && <button type="button" onClick={() => void cancel()} disabled={Boolean(busy) && busy !== "execute"} className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm text-[var(--muted)] hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-45">{busy === "cancel" ? "Cancelling…" : plan.status === "RUNNING" ? "Cancel run" : "Cancel"}</button>}
                     {terminal && <button type="button" onClick={() => void showReport()} disabled={Boolean(busy)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm hover:bg-[var(--surface-hover)]"><FileText size={14} />{busy === "report" ? "Loading…" : "View report"}</button>}
                   </div>
-                  {plan.plan_hash && <p className="flex items-center gap-2 break-all text-[10px] text-[var(--muted)]"><ShieldCheck size={13} className="shrink-0 text-emerald-400" /> Approval binds to plan hash <code>{plan.plan_hash}</code></p>}
+                  {preflight?.planId === plan.id && preflight.revision === plan.revision && <section aria-label="Preflight findings" className="text-sm">
+                    <p>{preflight.limitation}</p><ul>{preflight.findings.map(f => <li key={f.step}>{f.step}. {f.status} · {f.detail}</li>)}</ul>
+                  </section>}
+                  {aiStatus?.configured && <button type="button" className="text-sm text-[var(--accent)]" onClick={() => window.dispatchEvent(new CustomEvent("pylake:copilot", { detail: { prompt:
+                    `Explain this proposed workflow and its risks. Objective: ${plan.goal}. Steps: ${plan.steps.map(s => s.title + " (" + s.action_key + ")").join(", ")}` } }))}>Discuss this plan with Copilot</button>}
+                  {plan.plan_hash && <p className="flex items-center gap-2 break-all text-[10px] text-[var(--muted)]"><ShieldCheck size={13} className="shrink-0 text-emerald-400" /> <span className="shrink-0">Approval hash</span><code>{plan.plan_hash}</code></p>}
+                  {!!plan.assumptions?.length && <section><h3 className="text-sm font-semibold">Proposed assumptions</h3><ul className="list-disc pl-5 text-sm">{plan.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></section>}
+                  {["DRAFT", "PREVIEWED", "APPROVED"].includes(plan.status) && <RevisionEditor key={`${plan.id}-${plan.revision}`} plan={plan} saved={value => { setPlan(value); setReport(null); void loadPlans(); }} />}
+                  {(plan.revision ?? 1) > 1 && <RevisionHistory key={`${plan.id}-${plan.revision}-${plan.status}`} plan={plan} />}
+                  {plan.steps.filter(s => s.action_key === "create_pipeline").map(s => <WorkflowInspector key={s.id} workspaceId={workspaceId} step={s} onFinished={workerFinished} />)}
                   {plan.steps.length ? <div className="space-y-3">{plan.steps.map((step: PlanStep) => <PlanStepCard key={step.id} step={step} />)}</div> : <p className="text-sm text-[var(--muted)]">This plan has no steps.</p>}
                   {report && (
                     <section aria-label="Execution report" className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-4">
@@ -396,7 +473,7 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
                       {report.error_message && <p className="mt-2 text-sm text-[var(--danger)]">{report.error_message}</p>}
                       <div className="mt-4 grid gap-4 md:grid-cols-2">
                         <div><h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Created resources</h4><ul className="mt-2 space-y-1 text-xs">{Object.entries(report.created ?? {}).flatMap(([kind, ids]) => ids.map((id) => <li key={`${kind}-${id}`}><span className="text-[var(--muted)]">{kind.replaceAll("_", " ")}: </span><code>{id}</code></li>))}</ul></div>
-                        <div><h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Step outcomes</h4><ul className="mt-2 space-y-2">{report.steps.map((item) => <li key={item.step_order} className="text-xs"><div className="flex flex-wrap justify-between gap-2"><span>{item.step_order}. {item.title}</span><span>{item.status} · {item.duration_ms ?? 0} ms</span></div>{item.error_message && <p className="mt-1 text-[var(--danger)]">{item.error_message}</p>}</li>)}</ul></div>
+                        <div><h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Step outcomes</h4><ul className="mt-2 space-y-2">{report.steps.map((item) => <li key={item.step_order} className="text-xs"><div className="flex flex-wrap justify-between gap-2"><span>{item.step_order}. {item.title}</span><span>{item.status} · {item.duration_ms === null ? "" : `${item.duration_ms} ms`}</span></div>{item.error_message && <p className="mt-1 text-[var(--danger)]">{item.error_message}</p>}</li>)}</ul></div>
                       </div>
                       {report.not_done.length > 0 && <p className="mt-4 text-xs text-[var(--muted)]">Skipped or incomplete: {report.not_done.map((item) => `${item.step_order}. ${item.reason}`).join(" · ")}</p>}
                     </section>
@@ -406,8 +483,22 @@ export default function AutopilotPage({ params }: { params: Promise<{ workspaceI
             </div>
 
             <aside className="space-y-6">
+              {sessions.length > 0 && <details className="rounded-xl border border-[var(--border)] p-4"><summary>Recent planning sessions</summary>
+                <ul>{sessions.map(s => <li key={s.id}><button className="text-left text-sm" disabled={Boolean(busy)} onClick={async () => {
+                  const result = await api<PlanningSession>(`${sessionUrl}/${s.id}`);
+                  if (result.data) { setSession(result.data); setGoal(""); setReport(null); setPlan(null); if (result.data.plan_id) await loadPlan(result.data.plan_id); }
+                  else setError(result.error ?? "Unable to open session.");
+                }}>{s.title}</button></li>)}</ul></details>}
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-soft)]">
                 <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Past plans</h2><span className="text-[10px] text-[var(--muted)]">{plans.length}</span></div>
+                <input aria-label="Search plan history" placeholder="Search objectives" className="mt-3 w-full rounded border border-[var(--border)] p-2 text-sm" value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} />
+                <select aria-label="Filter plans by status" value={filter} onChange={e => { setFilter(e.target.value); setOffset(0); }} className="mt-2 rounded border border-[var(--border)] p-1 text-xs">
+                  <option value="">All statuses</option>{["DRAFT","PREVIEWED","APPROVED","RUNNING","SUCCEEDED","FAILED","CANCELLED","REJECTED"].map(status => <option key={status}>{status}</option>)}
+                </select>
+                <nav aria-label="Plan history pages" className="mt-2 flex gap-4 text-xs">
+                  <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Previous</button>
+                  <button disabled={plans.length < 20} onClick={() => setOffset(offset + 20)}>Next</button>
+                </nav>
                 {plans.length === 0 ? <p className="mt-4 text-xs text-[var(--muted)]">No plans in this workspace yet.</p> : (
                   <ul className="mt-3 max-h-80 space-y-1 overflow-y-auto">
                     {plans.map((item) => <li key={item.id}><button type="button" onClick={() => void choosePlan(item.id)} aria-current={plan?.id === item.id ? "true" : undefined} className={`w-full rounded-lg border px-3 py-2 text-left ${plan?.id === item.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-transparent hover:bg-[var(--surface-hover)]"}`}><span className="block truncate text-xs font-medium">{item.goal}</span><span className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[var(--muted)]"><time>{new Date(item.created_at).toLocaleDateString()}</time><StatusPill status={item.status} /></span></button></li>)}

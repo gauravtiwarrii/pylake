@@ -49,11 +49,12 @@ class FakeProvider:
 
 
 @pytest.fixture()
-def environment(monkeypatch):
+def environment(monkeypatch, request):
+    concurrent = getattr(request, "param", None) == "concurrent"
     engine = create_engine(
-        "sqlite://",
+        f"sqlite:///{request.getfixturevalue('tmp_path') / 'workflow.db'}" if concurrent else "sqlite://",
         connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+        **({} if concurrent else {"poolclass": StaticPool}),
     )
     testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=engine)
@@ -396,7 +397,8 @@ def test_unexpected_step_failure_is_safe_and_skips_remaining(environment, monkey
     assert [step["status"] for step in body["steps"]] == ["FAILED", "SKIPPED"]
     assert body["steps"][0]["error_message"] == "Action execution failed"
     assert body["report_json"] is not None
-    assert "private-token-and-stack-detail" in caplog.text
+    assert "Unexpected Autopilot step failure" in caplog.text
+    assert "private-token-and-stack-detail" not in caplog.text
 
 
 def test_ai_and_manual_evidence_are_bounded(environment):

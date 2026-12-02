@@ -11,7 +11,7 @@ import signal
 import socket
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from croniter import croniter
 from sqlalchemy.exc import IntegrityError
@@ -36,11 +36,11 @@ def handle_shutdown(signum, frame):
 def trigger_due_schedules() -> None:
     db = SessionLocal()
     try:
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        instant = datetime.now(timezone.utc)
         schedules = db.query(PipelineSchedule).filter(
             PipelineSchedule.enabled.is_(True),
             PipelineSchedule.next_run_at.is_not(None),
-            PipelineSchedule.next_run_at <= now,
+            PipelineSchedule.next_run_at <= instant.replace(tzinfo=None) + timedelta(hours=14),
         ).all()
         for schedule in schedules:
             try:
@@ -48,7 +48,9 @@ def trigger_due_schedules() -> None:
                 tz = ZoneInfo(schedule.timezone)
             except Exception:
                 continue
-            occurrence = schedule.next_run_at
+            # Existing schedule rows store local wall time. Compare in the same zone.
+            now = instant.astimezone(tz).replace(tzinfo=None)
+            occurrence = schedule.next_run_at.replace(tzinfo=None)
             iterations = 0
             while occurrence and occurrence <= now and iterations < 100:
                 existing = db.query(PipelineRun).filter(

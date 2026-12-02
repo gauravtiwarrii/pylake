@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     auth_rate_limit_attempts: int = 5
     auth_rate_limit_window_seconds: int = 900
     pipeline_step_timeout_seconds: int = 300
+    workflow_approval_ttl_hours: int = Field(default=24, ge=1, le=720)
+    workflow_max_active_runs: int = Field(default=8, ge=1, le=100)
+    workflow_max_output_rows: int = Field(default=100000, ge=1, le=1000000)
     pipeline_max_retries: int = 3
     trust_sample_rows: int = Field(default=100000, ge=1, le=100000)
     ask_max_rows: int = Field(default=200, ge=1, le=1000)

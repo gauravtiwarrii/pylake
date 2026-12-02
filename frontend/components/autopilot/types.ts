@@ -19,11 +19,13 @@ export type PlanStep = {
 };
 
 export type AutopilotPlan = {
+  revision?: number;
+  assumptions?: string[];
   id: string;
   workspace_id: string;
   created_by: string | null;
   goal: string;
-  status: "DRAFT" | "PREVIEWED" | "APPROVED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+  status: "REJECTED" | "DRAFT" | "PREVIEWED" | "APPROVED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
   plan_hash: string | null;
   ai_provider: string | null;
   ai_model: string | null;

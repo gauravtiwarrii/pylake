@@ -1,5 +1,7 @@
 "use client";
 
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -506,6 +508,7 @@ export default function LakehousePage({ params }: { params: Promise<{ workspaceI
               Lakehouse
             </div>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight">Lakehouse Explorer</h2>
+            <AutopilotLink workspaceId={workspaceId} label="Plan a medallion workflow" objective="Plan Silver and Gold outputs for the selected table. Ask me which metrics to calculate." context={{ table_id: selected?.id }} />
             <p className="mt-1 text-sm text-[var(--muted)]">Explore medallion layers, table versions, quality, and lineage.</p>
           </div>
           <button onClick={() => void load()} className="flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm hover:border-[var(--border-strong)]">

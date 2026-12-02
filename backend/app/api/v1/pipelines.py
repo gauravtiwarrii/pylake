@@ -10,6 +10,7 @@ from app.api.dependencies import get_current_user
 from app.api.v1.workspaces import membership, require_role
 from app.core.db import get_db
 from app.models.entities import (
+    AutopilotExecution,
     Pipeline,
     PipelineRun,
     PipelineSchedule,
@@ -42,6 +43,13 @@ def scoped_pipeline(db: Session, workspace_id: UUID, pipeline_id: UUID, *, for_u
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pipeline not found")
     return item
+
+
+def guard_approved_run(db: Session, pipeline: Pipeline) -> None:
+    active = db.query(AutopilotExecution.plan_id).join(PipelineRun, PipelineRun.id == AutopilotExecution.run_id).filter(
+        PipelineRun.pipeline_id == pipeline.id, PipelineRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING])).first()
+    if active:
+        raise HTTPException(409, "The approved workflow is queued or running")
 
 
 def replace_steps(db: Session, pipeline: Pipeline, step_inputs: list) -> None:
@@ -123,6 +131,7 @@ def update_pipeline(workspace_id: UUID, pipeline_id: UUID, payload: PipelineUpda
     if payload.status is not None:
         pipeline.status = PipelineStatus(payload.status)
     if payload.steps is not None:
+        guard_approved_run(db, pipeline)
         steps = [step.model_dump() for step in payload.steps]
         try:
             validate_pipeline_graph(steps)
@@ -139,6 +148,7 @@ def update_pipeline(workspace_id: UUID, pipeline_id: UUID, payload: PipelineUpda
 def delete_pipeline(workspace_id: UUID, pipeline_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_role(db, workspace_id, user, WorkspaceRole.ADMIN)
     pipeline = scoped_pipeline(db, workspace_id, pipeline_id)
+    guard_approved_run(db, pipeline)
     record_audit(db, workspace_id, user.id, "PIPELINE_DELETED", "pipeline", pipeline.id)
     db.delete(pipeline)
     db.commit()
@@ -211,6 +221,8 @@ def cancel_run(workspace_id: UUID, run_id: UUID, db: Session = Depends(get_db), 
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only active runs can be cancelled")
     run.status = RunStatus.CANCELLED
     run.completed_at = datetime.utcnow()
+    from app.services.autopilot_execution import finish_workflow
+    finish_workflow(db, run)
     record_audit(db, workspace_id, user.id, "PIPELINE_CANCELLED", "pipeline_run", run.id)
     db.commit()
     return run

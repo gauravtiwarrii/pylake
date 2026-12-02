@@ -1,5 +1,7 @@
 "use client";
 
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CheckCheck, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
@@ -56,6 +58,6 @@ export default function QualityPage({params,searchParams}:PageProps) {
       {summary.items.map(asset=><Link key={asset.asset_id} href={`/workspaces/${workspaceId}/quality?asset_id=${asset.asset_id}`} scroll={false} aria-current={assetId===asset.asset_id?"true":undefined} className={s.row+" aria-current:bg-[var(--accent-soft)]"}><span><strong>{asset.name}</strong><small>{asset.asset_type.toLowerCase()} · {asset.computed_at ? new Date(asset.computed_at).toLocaleDateString():"No snapshot"}</small></span><span className={s.detail}>{asset.overall_score==null?"Unmeasured":Math.round(asset.overall_score)+" / 100"}</span></Link>)}
       <div className={s.row}><span className={s.detail}>{page*pageSize+1}–{Math.min((page+1)*pageSize,summary.total)} of {summary.total}</span><span className="flex gap-1"><button className={s.smallButton} disabled={page===0} aria-label="Previous assets" onClick={()=>setPage(page-1)}><ChevronLeft size={14}/></button><button className={s.smallButton} disabled={(page+1)*pageSize>=summary.total} aria-label="Next assets" onClick={()=>setPage(page+1)}><ChevronRight size={14}/></button></span></div></>}
     </section>
-    <section className={s.panel+" p-4"}>{assetId ? <><div className="mb-4 flex items-center gap-2 text-sm font-medium"><CheckCheck size={16}/>{summary?.items.find(a=>a.asset_id===assetId)?.name ?? "Asset trust passport"}</div><TrustPassport key={workspaceId+assetId} workspaceId={workspaceId} assetId={assetId} canEdit={canEdit} onComputed={()=>refresh(n=>n+1)}/></> : <InspectorEmpty title="Inspect a trust passport">Choose an asset to see its measured dimensions, historical scores and validation rules.</InspectorEmpty>}</section>
+    <section className={s.panel+" p-4"}>{assetId ? <><div className="mb-4 flex items-center gap-2 text-sm font-medium"><CheckCheck size={16}/>{summary?.items.find(a=>a.asset_id===assetId)?.name ?? "Asset trust passport"}</div><AutopilotLink workspaceId={workspaceId} label="Plan quality checks" objective="Propose quality checks using this asset and its profile." context={{ catalog_asset_id: assetId }} /><TrustPassport key={workspaceId+assetId} workspaceId={workspaceId} assetId={assetId} canEdit={canEdit} onComputed={()=>refresh(n=>n+1)}/></> : <InspectorEmpty title="Inspect a trust passport">Choose an asset to see its measured dimensions, historical scores and validation rules.</InspectorEmpty>}</section>
   </div></main>;
 }

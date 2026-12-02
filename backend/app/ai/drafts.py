@@ -5,9 +5,11 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from sqlalchemy import func
+from app.services.workflow_materialization import Projection, empty_source, preflight_query, project
 
 from app.engines.catalog_resolver import resolve_catalog
-from app.engines.query_validator import SQLValidationError, validate_read_only_sql
+from app.engines.query_validator import validate_read_only_sql
 from app.models.entities import Dataset, DatasetVersion, LakehouseTable, LakehouseVersionStatus
 from app.schemas.lakehouse import TransformRequest
 from app.schemas.pipelines import PipelineCreate
@@ -156,6 +158,7 @@ def validate_pipeline_draft(
     db: Session,
     workspace_id: UUID,
     raw: dict[str, Any],
+    *, strict_config: bool = False,
 ) -> PipelineCreate:
     try:
         draft = PipelineCreate.model_validate(raw)
@@ -175,8 +178,22 @@ def validate_pipeline_draft(
     except (ValidationError, PipelineGraphError) as error:
         raise InvalidAIDraft("The pipeline draft failed validation") from error
 
+    if len({step["execution_order"] for step in ordered}) != len(ordered):
+        raise InvalidAIDraft("Pipeline node execution orders must be unique")
+    source_schemas = {}
+    projected_names = set()
     for step in ordered:
         config = step.get("configuration") or {}
+        permitted = {
+            "SOURCE_DATASET": {"dataset_id"},
+            "TRANSFORM": {"table_name", "operation", "columns", "target_layer", "descending", "value"},
+            "SQL_QUERY": {"sql", "limit"},
+            "MATERIALIZE": {"table_name", "target_layer", "sql", "input_step", "output_name"},
+            "DATA_QUALITY": {"table_name", "max_null_rows", "max_duplicate_rows"},
+        }
+        if strict_config and config.keys() - permitted[step["step_type"]]:
+            raise InvalidAIDraft("Unsupported pipeline configuration field")
+
         step_type = step["step_type"]
         if step_type == "SOURCE_DATASET":
             try:
@@ -184,6 +201,22 @@ def validate_pipeline_draft(
             except (TypeError, ValueError, AttributeError) as error:
                 raise InvalidAIDraft("Pipeline source references an invalid dataset") from error
             _dataset_columns(db, workspace_id, dataset_id)
+            source_schemas[step["step_key"]] = db.get(Dataset, dataset_id).schema_json or {}
+        elif step_type == "MATERIALIZE" and "sql" in config:
+            try:
+                projection = Projection.model_validate(config)
+                name = projection.output_name.lower()
+                if projection.input_step not in step["dependencies"] or projection.input_step not in source_schemas:
+                    raise ValueError("Select a source or projection node as a direct dependency")
+                if name in projected_names or db.query(LakehouseTable.id).filter(
+                    LakehouseTable.workspace_id == workspace_id, func.lower(LakehouseTable.name) == name).first():
+                    raise ValueError("Workflow output name already exists")
+                projected_names.add(name)
+                frame = empty_source(source_schemas[projection.input_step])
+                result = project(projection, frame, validate_only=True)
+                source_schemas[step["step_key"]] = {"columns": [{"name": k, "type": str(v)} for k, v in result.schema.items()]}
+            except (ValueError, KeyError) as error:
+                raise InvalidAIDraft("Invalid SQL materialization or output collision") from error
         elif step_type in {"TRANSFORM", "DATA_QUALITY", "MATERIALIZE"}:
             table_name = config.get("table_name")
             if not isinstance(table_name, str) or not table_name.strip():
@@ -201,7 +234,7 @@ def validate_pipeline_draft(
                     _validate_columns(config.get("columns"), columns, "columns")
                     if not isinstance(config.get("value"), (str, int, float, bool, type(None))):
                         raise InvalidAIDraft("Pipeline fill-null value must be a scalar")
-            if step_type == "MATERIALIZE":
+            if step_type in {"TRANSFORM", "MATERIALIZE"}:
                 target_layer = config.get("target_layer", "GOLD")
                 if not isinstance(target_layer, str) or target_layer not in {"SILVER", "GOLD"}:
                     raise InvalidAIDraft("Pipeline materialization must target Silver or Gold")
@@ -211,13 +244,19 @@ def validate_pipeline_draft(
                     if value is not None and (type(value) is not int or value < 0):
                         raise InvalidAIDraft("Pipeline data-quality thresholds must be non-negative integers")
         elif step_type == "SQL_QUERY":
+            limit = config.get("limit")
+            if limit is not None and (type(limit) is not int or not 1 <= limit <= 1000):
+                raise InvalidAIDraft("SQL row limit must be between 1 and 1000")
             sql = config.get("sql")
             if not isinstance(sql, str):
                 raise InvalidAIDraft("SQL pipeline step requires SQL text")
             try:
-                table_names, _ = validate_read_only_sql(sql)
-                resolve_catalog(db, workspace_id, table_names)
-            except (SQLValidationError, KeyError) as error:
+                if strict_config:
+                    preflight_query(db, workspace_id, sql)
+                else:
+                    table_names, _ = validate_read_only_sql(sql)
+                    resolve_catalog(db, workspace_id, table_names)
+            except (ValueError, KeyError) as error:
                 raise InvalidAIDraft("Pipeline SQL did not pass workspace read-only validation") from error
 
     draft.status = "DRAFT"

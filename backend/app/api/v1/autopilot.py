@@ -1,14 +1,19 @@
-"""Autopilot plan → preview → approve → execute → report API."""
+"""Autopilot plan â†’ preview â†’ approve â†’ execute â†’ report API."""
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
 import time
+from datetime import timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy.exc import IntegrityError
+from app.services.autopilot_approval import canonical_plan_hash as _canonical_plan_hash
+from app.services.autopilot_execution import finish_workflow, queue_workflow
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai.actions import (
@@ -19,8 +24,10 @@ from app.ai.actions import (
     role_satisfies,
     validate_action_arguments,
 )
+from app.ai.context import WorkspaceResourceNotFound, build_workspace_context, redacted_text
 from app.ai.drafts import InvalidAIDraft
 from app.ai.engine import run_structured_task
+from app.ai.prompts import AUTOPILOT_PLANNING_V1
 from app.ai.providers import AIConfigurationError, AIProvider, get_provider, provider_status
 from app.api.dependencies import get_current_user
 from app.api.v1.workspaces import RANK, membership, require_role
@@ -28,6 +35,13 @@ from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.models.entities import (
+    AIConversation,
+    AIMessage,
+    AutopilotSession,
+    AutopilotExecution,
+    AutopilotRevision,
+    PipelineRun,
+    RunStatus,
     AutopilotPlan,
     AutopilotPlanStatus,
     AutopilotRiskLevel,
@@ -41,6 +55,9 @@ from app.models.entities import (
 from app.schemas.autopilot import (
     AutopilotApproveRequest,
     AutopilotPlanCreate,
+    AutopilotPlanEdit,
+    PlanningTurn,
+    PlanningSessionResponse,
     AutopilotPlanResponse,
 )
 from app.services import trust as trust_service
@@ -58,15 +75,6 @@ def _configured_provider(settings: Settings) -> AIProvider:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(error),
         ) from error
-
-
-def _canonical_plan_hash(steps: list[AutopilotStep]) -> str:
-    payload = [
-        {"action_key": step.action_key, "arguments": step.arguments_json or {}}
-        for step in sorted(steps, key=lambda item: item.step_order)
-    ]
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _step_json(step: AutopilotStep) -> dict[str, Any]:
@@ -94,6 +102,9 @@ def _plan_json(plan: AutopilotPlan) -> dict[str, Any]:
     return {
         "id": plan.id,
         "workspace_id": plan.workspace_id,
+        "revision": plan.revision,
+        "context_snapshot_id": plan.context_snapshot_id,
+        "assumptions": plan.assumptions or [],
         "created_by": plan.created_by,
         "goal": plan.goal,
         "status": plan.status.value if hasattr(plan.status, "value") else plan.status,
@@ -122,6 +133,13 @@ def _scoped_plan(db: Session, workspace_id: UUID, plan_id: UUID) -> AutopilotPla
     if not plan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Autopilot plan not found")
     return plan
+
+
+def _lock_plan(db: Session, workspace_id: UUID, plan_id: UUID) -> AutopilotPlan:
+    # An UPDATE serializes lifecycle mutations on both SQLite and PostgreSQL.
+    db.query(AutopilotPlan).filter_by(id=plan_id, workspace_id=workspace_id).update(
+        {AutopilotPlan.updated_at: AutopilotPlan.updated_at}, synchronize_session=False)
+    return _scoped_plan(db, workspace_id, plan_id)
 
 
 def _sanitize_text(value: str, limit: int = 4000) -> str:
@@ -196,7 +214,9 @@ def _plan_from_ai(
     goal: str,
     dataset_id: UUID | None,
     table_id: UUID | None,
-) -> tuple[list[dict[str, Any]], str | None, str | None]:
+    pipeline_id: UUID | None = None,
+    catalog_asset_id: UUID | None = None,
+) -> tuple[list[dict[str, Any]], str, str, str, list[str]]:
     settings = get_settings()
     status_info = provider_status(settings)
     if not status_info["configured"]:
@@ -205,9 +225,32 @@ def _plan_from_ai(
             detail="AI planning is unavailable because the AI provider is disabled. Supply steps manually.",
         )
 
+    if dataset_id or table_id or pipeline_id or catalog_asset_id:
+        from app.models.entities import Dataset, LakehouseTable, Pipeline
+        for model, identifier in ((Dataset, dataset_id), (LakehouseTable, table_id), (Pipeline, pipeline_id), (CatalogAsset, catalog_asset_id)):
+            if identifier and not db.query(model.id).filter_by(workspace_id=workspace_id, id=identifier).first():
+                raise HTTPException(404, "Selected resource not found in workspace")
+    if goal.strip(" .!?").casefold() in {"clean my data", "clean this dataset", "clean my dataset", "clean the data"}:
+        question = "Which cleaning rules should apply to duplicates and missing values?"
+        if not dataset_id and not table_id:
+            question = "Which dataset should be cleaned? " + question
+        raise HTTPException(422, "Clarification required. " + question)
     allowlist = sorted(ACTION_REGISTRY.keys())
 
     def validator(raw: dict[str, Any]) -> dict[str, Any]:
+        if questions := raw.get("clarification_questions"):
+            if set(raw) != {"clarification_questions"} or not isinstance(questions, list) or not 1 <= len(questions) <= 5 or not all(
+                isinstance(q, str) and 0 < len(q.strip()) <= 400 for q in questions
+            ):
+                raise InvalidAIDraft("Invalid clarification questions")
+            return {"questions": questions}
+        assumptions = raw.get("assumptions", [])
+        if not isinstance(assumptions, list) or len(assumptions) > 10 or not all(
+            isinstance(a, str) and 0 < len(a.strip()) <= 500 for a in assumptions
+        ):
+            raise InvalidAIDraft("Invalid assumptions")
+        if set(raw) - {"steps", "assumptions"}:
+            raise InvalidAIDraft("Unknown plan fields")
         steps = raw.get("steps")
         if not isinstance(steps, list) or not steps:
             raise InvalidAIDraft("Plan must include a non-empty steps array")
@@ -215,10 +258,10 @@ def _plan_from_ai(
             raise InvalidAIDraft("Plan exceeds the step limit")
         accepted: list[dict[str, Any]] = []
         for index, item in enumerate(steps, start=1):
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or item.keys() - {"action_key", "title", "rationale", "arguments", "evidence", "risk_level"}:
                 raise InvalidAIDraft(f"Step {index} is invalid")
             action_key = item.get("action_key")
-            arguments = item.get("arguments") or {}
+            arguments = item.get("arguments", {})
             if not isinstance(action_key, str) or action_key not in ACTION_REGISTRY:
                 raise InvalidAIDraft(f"Step {index} rejected: unknown action")
             if not isinstance(arguments, dict):
@@ -240,33 +283,47 @@ def _plan_from_ai(
                 "risk_level": action.risk_level,
                 "requires_approval": action.requires_approval,
             })
-        return {"steps": accepted}
+        return {"steps": accepted, "assumptions": [redacted_text(a) for a in assumptions]}
 
-    result = run_structured_task(
-        db,
-        workspace_id,
-        user,
-        settings,
-        provider=_configured_provider(settings),
-        task="Create a PyLake Autopilot plan using only allowlisted actions and real workspace IDs",
-        request=(
-            f"Goal (untrusted user text):\n{_sanitize_text(goal)}\n\n"
-            f"Return only JSON with key steps (array). Each step must have action_key, title, "
-            f"rationale, arguments, and optional evidence. Allowed action_key values: {allowlist}. "
-            "Use only dataset/table/pipeline IDs present in the workspace context. "
-            "Do not invent IDs. Do not include delete/drop/overwrite actions."
-        ),
-        validator=validator,
-        dataset_id=dataset_id,
-        table_id=table_id,
-        page_type="autopilot",
-        reject_detail="Generated Autopilot plan did not pass validation",
-        audit_rejected_action="AI_AUTOPILOT_PLAN_REJECTED",
-    )
-    return result.value["steps"], result.provider.name, result.provider.model
+    def generate():
+        return run_structured_task(
+            db,
+            workspace_id,
+            user,
+            settings,
+            provider=_configured_provider(settings),
+            task="Create a PyLake Autopilot plan using only allowlisted actions and real workspace IDs",
+            request=(
+                f"Goal (untrusted user text):\n{_sanitize_text(goal)}\n\n"
+                f"Return only JSON with key steps (array). Each step must have action_key, title, "
+                f"rationale, arguments, and optional evidence. Allowed action_key values: {allowlist}. "
+                "Use only dataset/table/pipeline IDs present in the workspace context. "
+                f"{AUTOPILOT_PLANNING_V1}"
+            ),
+            validator=validator,
+            dataset_id=dataset_id,
+            table_id=table_id,
+            pipeline_id=pipeline_id,
+            catalog_asset_id=catalog_asset_id,
+            page_type="autopilot",
+            reject_detail="Generated Autopilot plan did not pass validation",
+            audit_rejected_action="AI_AUTOPILOT_PLAN_REJECTED",
+        )
+    try:
+        result = generate()
+    except HTTPException as error:
+        if error.status_code != 422 or not settings.ai_max_retries:
+            raise
+        result = generate()
+    if "questions" in result.value:
+        raise HTTPException(422, "Clarification required. " + " ".join(result.value["questions"]))
+    snapshot = hashlib.sha256(json.dumps(result.context, sort_keys=True).encode()).hexdigest()
+    return result.value["steps"], result.provider.name, result.provider.model, snapshot, result.value["assumptions"]
 
 
 def _persist_steps(db: Session, plan: AutopilotPlan, steps: list[dict[str, Any]]) -> None:
+    if len(steps) > 1 and any(s["action_key"] == "create_pipeline" and s["arguments"].get("queue_run") for s in steps):
+        raise HTTPException(422, "Put all workflow nodes in a single queued pipeline DAG")
     for index, item in enumerate(steps, start=1):
         db.add(AutopilotStep(
             plan_id=plan.id,
@@ -294,19 +351,30 @@ def create_plan(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     membership(db, workspace_id, user.id)
-    goal = _sanitize_text(payload.goal.strip())
+    goal = redacted_text(payload.goal.strip(), 4000) or ""
     if not goal:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Goal cannot be blank")
 
+    if payload.steps is not None and (payload.dataset_id or payload.table_id):
+        from app.models.entities import Dataset, LakehouseTable
+        for model, identifier in ((Dataset, payload.dataset_id), (LakehouseTable, payload.table_id)):
+            if identifier and not db.query(model.id).filter_by(workspace_id=workspace_id, id=identifier).first():
+                raise HTTPException(404, "Selected resource not found in workspace")
     if payload.steps is not None:
         steps = _validate_manual_steps(db, workspace_id, payload.steps)
         provider_name = None
         model_name = None
+        snapshot = None
+        assumptions = []
     else:
-        steps, provider_name, model_name = _plan_from_ai(
+        steps, provider_name, model_name, snapshot, assumptions = _plan_from_ai(
             db, workspace_id, user, goal, payload.dataset_id, payload.table_id,
         )
 
+    return _save_draft(db, workspace_id, user, goal, steps, provider_name, model_name, snapshot, assumptions)
+
+
+def _save_draft(db, workspace_id, user, goal, steps, provider_name, model_name, snapshot, assumptions, *, commit=True):
     plan = AutopilotPlan(
         workspace_id=workspace_id,
         created_by=user.id,
@@ -314,14 +382,19 @@ def create_plan(
         status=AutopilotPlanStatus.DRAFT,
         ai_provider=provider_name,
         ai_model=model_name,
+        context_snapshot_id=snapshot,
+        assumptions=assumptions,
     )
     db.add(plan)
     db.flush()
     _persist_steps(db, plan, steps)
     record_audit(db, workspace_id, user.id, "AUTOPILOT_PLAN_CREATED", "autopilot_plan", plan.id, {
         "step_count": len(steps),
-        "manual": payload.steps is not None,
+        "manual": provider_name is None,
     })
+    if not commit:
+        db.flush()
+        return plan
     db.commit()
     return _plan_json(_scoped_plan(db, workspace_id, plan.id))
 
@@ -329,6 +402,8 @@ def create_plan(
 @router.get("/{workspace_id}/ai/autopilot/plans", response_model=list[AutopilotPlanResponse])
 def list_plans(
     workspace_id: UUID,
+    status_filter: AutopilotPlanStatus | None = None,
+    q: str = Query("", max_length=200), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
@@ -337,7 +412,12 @@ def list_plans(
         joinedload(AutopilotPlan.steps),
     ).filter(
         AutopilotPlan.workspace_id == workspace_id,
-    ).order_by(AutopilotPlan.created_at.desc()).limit(50).all()
+    )
+    if status_filter:
+        plans = plans.filter_by(status=status_filter)
+    if q.strip():
+        plans = plans.filter(AutopilotPlan.goal.icontains(q.strip(), autoescape=True))
+    plans = plans.order_by(AutopilotPlan.created_at.desc(), AutopilotPlan.id).offset(offset).limit(limit).all()
     return [_plan_json(plan) for plan in plans]
 
 
@@ -352,6 +432,7 @@ def get_plan(
     return _plan_json(_scoped_plan(db, workspace_id, plan_id))
 
 
+@router.post("/{workspace_id}/ai/autopilot/plans/{plan_id}/validate", response_model=AutopilotPlanResponse)
 @router.post("/{workspace_id}/ai/autopilot/plans/{plan_id}/preview", response_model=AutopilotPlanResponse)
 def preview_plan(
     workspace_id: UUID,
@@ -360,7 +441,7 @@ def preview_plan(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     membership(db, workspace_id, user.id)
-    plan = _scoped_plan(db, workspace_id, plan_id)
+    plan = _lock_plan(db, workspace_id, plan_id)
     if plan.status not in {AutopilotPlanStatus.DRAFT, AutopilotPlanStatus.PREVIEWED}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -398,7 +479,7 @@ def approve_plan(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     member = membership(db, workspace_id, user.id)
-    plan = _scoped_plan(db, workspace_id, plan_id)
+    plan = _lock_plan(db, workspace_id, plan_id)
     if plan.status != AutopilotPlanStatus.PREVIEWED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -413,6 +494,11 @@ def approve_plan(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient workspace permissions",
         )
+    for step in steps:
+        try:
+            validate_action_arguments(db, workspace_id, step.action_key, step.arguments_json)
+        except ActionValidationError as error:
+            raise HTTPException(422, str(error)) from error
     expected = _canonical_plan_hash(steps)
     if not plan.plan_hash or payload.plan_hash != plan.plan_hash or payload.plan_hash != expected:
         raise HTTPException(
@@ -430,9 +516,92 @@ def approve_plan(
     return _plan_json(_scoped_plan(db, workspace_id, plan.id))
 
 
+@router.patch("/{workspace_id}/ai/autopilot/plans/{plan_id}", response_model=AutopilotPlanResponse)
+def revise_plan(workspace_id: UUID, plan_id: UUID, payload: AutopilotPlanEdit,
+                db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
+    plan = _lock_plan(db, workspace_id, plan_id)
+    if plan.status not in {AutopilotPlanStatus.DRAFT, AutopilotPlanStatus.PREVIEWED, AutopilotPlanStatus.APPROVED} or plan.revision != payload.revision:
+        raise HTTPException(409, "This revision is no longer editable")
+    goal = redacted_text(payload.goal.strip(), 4000) or ""
+    if not goal:
+        raise HTTPException(422, "Goal cannot be blank")
+    steps = _validate_manual_steps(db, workspace_id, payload.steps)
+    db.add(AutopilotRevision(plan_id=plan.id, revision=plan.revision, snapshot=jsonable_encoder(_plan_json(plan))))
+    plan.steps.clear()
+    db.flush()
+    if plan.assumptions is None:
+        plan.assumptions = []
+    plan.revision += 1
+    plan.status = AutopilotPlanStatus.DRAFT
+    plan.plan_hash = plan.approved_at = plan.approved_by = None
+    plan.goal = goal
+    if payload.assumptions is not None:
+        plan.assumptions = [redacted_text(item, 500) for item in payload.assumptions]
+    _persist_steps(db, plan, steps)
+    record_audit(db, workspace_id, user.id, "AUTOPILOT_PLAN_REVISED", "autopilot_plan", plan.id, {"revision": plan.revision})
+    db.commit()
+    return _plan_json(_scoped_plan(db, workspace_id, plan_id))
+
+
+@router.get("/{workspace_id}/ai/autopilot/plans/{plan_id}/revisions", response_model=list[AutopilotPlanResponse])
+def plan_revisions(workspace_id: UUID, plan_id: UUID, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50),
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    membership(db, workspace_id, user.id)
+    plan = _scoped_plan(db, workspace_id, plan_id)
+    history = db.query(AutopilotRevision).filter_by(plan_id=plan.id).order_by(AutopilotRevision.revision.desc())
+    current = [_plan_json(plan)] if offset == 0 else []
+    return current + [r.snapshot for r in history.offset(max(0, offset - 1)).limit(limit - len(current))]
+
+
+@router.post("/{workspace_id}/ai/autopilot/plans/{plan_id}/reject", response_model=AutopilotPlanResponse)
+def reject_plan(workspace_id: UUID, plan_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
+    plan = _lock_plan(db, workspace_id, plan_id)
+    if plan.status not in {AutopilotPlanStatus.DRAFT, AutopilotPlanStatus.PREVIEWED, AutopilotPlanStatus.APPROVED}:
+        raise HTTPException(409, "Only an unexecuted plan can be rejected")
+    plan.status = AutopilotPlanStatus.REJECTED
+    plan.completed_at = utcnow()
+    for step in plan.steps:
+        step.status = AutopilotStepStatus.SKIPPED
+    record_audit(db, workspace_id, user.id, "AUTOPILOT_PLAN_REJECTED", "autopilot_plan", plan.id,
+                 {"revision": plan.revision, "plan_hash": plan.plan_hash})
+    db.commit()
+    return _plan_json(plan)
+
+
+@router.get("/{workspace_id}/ai/autopilot/context")
+def planning_context(workspace_id: UUID, dataset_id: UUID | None = None, table_id: UUID | None = None,
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    membership(db, workspace_id, user.id)
+    try:
+        context, _ = build_workspace_context(db, workspace_id, user.id, get_settings(), dataset_id=dataset_id,
+                                             table_id=table_id, page_type="autopilot")
+    except WorkspaceResourceNotFound as error:
+        raise HTTPException(404, "Selected resource not found in workspace") from error
+    return {"metadata": context, "supported_actions": sorted(ACTION_REGISTRY)}
+
+
+@router.post("/{workspace_id}/ai/autopilot/plans/{plan_id}/dry-run")
+def dry_run(workspace_id: UUID, plan_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    membership(db, workspace_id, user.id)
+    plan = _scoped_plan(db, workspace_id, plan_id)
+    findings = []
+    for step in plan.steps:
+        try:
+            validate_action_arguments(db, workspace_id, step.action_key, step.arguments_json)
+        except (ActionValidationError, OSError) as error:
+            findings.append({"step": step.step_order, "status": "BLOCKING_ERROR", "detail": str(error)})
+        else:
+            findings.append({"step": step.step_order, "status": "PASSED", "detail": "Configuration preflight passed"})
+    return {"revision": plan.revision, "findings": findings, "data_executed": False,
+            "limitation": "Preflight validates configuration and binds workflow projection SQL against empty input schemas. Actual rows are processed only after approval."}
+
+
 def _build_report(plan: AutopilotPlan) -> dict[str, Any]:
     steps = sorted(plan.steps, key=lambda item: item.step_order)
     created: dict[str, list[str]] = {
+        "run_ids": [],
         "version_ids": [],
         "pipeline_ids": [],
         "schedule_ids": [],
@@ -454,6 +623,8 @@ def _build_report(plan: AutopilotPlan) -> dict[str, Any]:
             "result": step.result_json,
         })
         result = step.result_json or {}
+        if result.get("run_id"):
+            created["run_ids"].append(result["run_id"])
         if step.status == AutopilotStepStatus.SUCCEEDED:
             if result.get("version_id"):
                 created["version_ids"].append(str(result["version_id"]))
@@ -489,7 +660,11 @@ def execute_plan(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     member = membership(db, workspace_id, user.id)
-    plan = _scoped_plan(db, workspace_id, plan_id)
+    plan = _lock_plan(db, workspace_id, plan_id)
+    workflow = len(plan.steps) == 1 and plan.steps[0].action_key == "create_pipeline" and plan.steps[0].arguments_json.get("queue_run")
+    if workflow and db.get(AutopilotExecution, plan.id):
+        require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
+        return _plan_json(plan)
     if plan.status != AutopilotPlanStatus.APPROVED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -509,6 +684,27 @@ def execute_plan(
             status_code=status.HTTP_409_CONFLICT,
             detail="Plan arguments changed after approval; re-preview and approve again",
         )
+
+    if workflow:
+        approved_at = plan.approved_at
+        if not approved_at or approved_at.replace(tzinfo=approved_at.tzinfo or timezone.utc) + timedelta(
+            hours=get_settings().workflow_approval_ttl_hours) <= utcnow():
+            plan.status = AutopilotPlanStatus.DRAFT
+            plan.approved_at = plan.approved_by = plan.plan_hash = None
+            record_audit(db, workspace_id, user.id, "AUTOPILOT_APPROVAL_EXPIRED", "autopilot_plan", plan.id,
+                         {"revision": plan.revision})
+            db.commit()
+            raise HTTPException(409, "Approval expired. Preview the workflow and approve it again.")
+        try:
+            queue_workflow(db, plan, user)
+            db.commit()
+        except ActionValidationError as error:
+            db.rollback()
+            raise HTTPException(409, str(error)) from error
+        except IntegrityError as error:
+            db.rollback()
+            raise HTTPException(409, "Workflow preflight failed. Review the current resources and revise the plan.") from error
+        return _plan_json(_scoped_plan(db, workspace_id, plan_id))
 
     started_at = utcnow()
     claimed = db.query(AutopilotPlan).filter(
@@ -547,6 +743,9 @@ def execute_plan(
                 remaining.status = AutopilotStepStatus.SKIPPED
                 remaining.completed_at = utcnow()
             break
+        db.refresh(plan)
+        if plan.status == AutopilotPlanStatus.CANCELLED:
+            return _plan_json(_scoped_plan(db, workspace_id, plan.id))
         step.status = AutopilotStepStatus.RUNNING
         step.started_at = utcnow()
         db.commit()
@@ -601,7 +800,7 @@ def execute_plan(
             db.commit()
         except Exception:
             db.rollback()
-            logger.exception("Unexpected Autopilot step failure plan_id=%s step=%s", plan.id, step.step_order)
+            logger.error("Unexpected Autopilot step failure plan_id=%s step=%s", plan.id, step.step_order)
             step.status = AutopilotStepStatus.FAILED
             step.error_message = "Action execution failed"
             step.completed_at = utcnow()
@@ -620,7 +819,10 @@ def execute_plan(
                 remaining.completed_at = utcnow()
             db.commit()
 
-    plan = _scoped_plan(db, workspace_id, plan_id)
+    plan = _lock_plan(db, workspace_id, plan_id)
+    db.refresh(plan)
+    if plan.status == AutopilotPlanStatus.CANCELLED:
+        return _plan_json(plan)
     plan.completed_at = utcnow()
     plan.updated_at = utcnow()
     if failed:
@@ -648,7 +850,7 @@ def cancel_plan(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
-    plan = _scoped_plan(db, workspace_id, plan_id)
+    plan = _lock_plan(db, workspace_id, plan_id)
     if plan.status not in {
         AutopilotPlanStatus.DRAFT,
         AutopilotPlanStatus.PREVIEWED,
@@ -659,6 +861,12 @@ def cancel_plan(
             status_code=status.HTTP_409_CONFLICT,
             detail="Plan cannot be cancelled in its current status",
         )
+    link = db.get(AutopilotExecution, plan.id)
+    if link:
+        run = db.get(PipelineRun, link.run_id)
+        run.status = RunStatus.CANCELLED
+        run.completed_at = utcnow()
+        finish_workflow(db, run)
     if plan.status == AutopilotPlanStatus.RUNNING:
         for step in plan.steps:
             if step.status in {AutopilotStepStatus.PENDING, AutopilotStepStatus.RUNNING}:
@@ -690,3 +898,86 @@ def get_report(
     if plan.report_json:
         return plan.report_json
     return _build_report(plan)
+
+
+def _session_query(db, workspace_id, user):
+    membership(db, workspace_id, user.id)
+    return db.query(AutopilotSession, AIConversation).join(
+        AIConversation, AIConversation.id == AutopilotSession.id).filter(
+            AIConversation.workspace_id == workspace_id, AIConversation.user_id == user.id)
+
+
+def _session_view(db, session, conversation, include_messages=True):
+    messages = db.query(AIMessage).filter_by(conversation_id=session.id).order_by(
+        AIMessage.created_at, AIMessage.id).all() if include_messages else []
+    state = "PLANNED" if session.plan_id else ("NEEDS_CLARIFICATION" if session.turn else "DRAFT")
+    return {"id": session.id, "status": state, "turn": session.turn, "plan_id": session.plan_id, "title": conversation.title,
+            "messages": [{"role": m.role, "content": m.content} for m in messages]}
+
+
+@router.post("/{workspace_id}/ai/autopilot/sessions", response_model=PlanningSessionResponse, status_code=201)
+def start_session(workspace_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    membership(db, workspace_id, user.id)
+    conversation = AIConversation(workspace_id=workspace_id, user_id=user.id, title="New workflow")
+    db.add(conversation)
+    db.flush()
+    session = AutopilotSession(id=conversation.id)
+    db.add(session)
+    db.commit()
+    return _session_view(db, session, conversation)
+
+
+@router.get("/{workspace_id}/ai/autopilot/sessions", response_model=list[PlanningSessionResponse])
+def list_sessions(workspace_id: UUID, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50),
+                  db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    query = _session_query(db, workspace_id, user).order_by(AIConversation.updated_at.desc())
+    return [_session_view(db, s, c, False) for s, c in query.offset(offset).limit(limit)]
+
+
+@router.get("/{workspace_id}/ai/autopilot/sessions/{session_id}", response_model=PlanningSessionResponse)
+def read_session(workspace_id: UUID, session_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    row = _session_query(db, workspace_id, user).filter(AutopilotSession.id == session_id).first()
+    if not row:
+        raise HTTPException(404, "Planning session not found")
+    return _session_view(db, *row)
+
+
+@router.post("/{workspace_id}/ai/autopilot/sessions/{session_id}/messages", response_model=PlanningSessionResponse)
+def submit_turn(workspace_id: UUID, session_id: UUID, payload: PlanningTurn, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)):
+    row = _session_query(db, workspace_id, user).filter(AutopilotSession.id == session_id).first()
+    if not row:
+        raise HTTPException(404, "Planning session not found")
+    session, conversation = row
+    if session.turn != payload.turn or session.plan_id or session.turn >= 20:
+        raise HTTPException(409, "The session has changed or is complete")
+    message = redacted_text(payload.message.strip(), 4000)
+    if not message:
+        raise HTTPException(422, "Enter an engineering objective or clarification")
+    transcript = _session_view(db, session, conversation)["messages"]
+    objective = "\n".join([m["role"] + ": " + m["content"] for m in transcript] + [message])
+    if len(objective) > 4000:
+        raise HTTPException(422, "Summarize the requirements in a new session")
+    try:
+        steps, provider, model, snapshot, assumptions = _plan_from_ai(db, workspace_id, user, objective, payload.dataset_id, payload.table_id, payload.pipeline_id, payload.catalog_asset_id)
+        answer = "The draft is ready for review and validation."
+    except HTTPException as error:
+        if error.status_code != 422 or not str(error.detail).startswith("Clarification required. "):
+            raise
+        steps = None
+        answer = redacted_text(str(error.detail), 2000)
+    claimed = db.query(AutopilotSession).filter_by(id=session_id, turn=payload.turn, plan_id=None).update(
+        {AutopilotSession.turn: payload.turn + 1}, synchronize_session=False)
+    if not claimed:
+        raise HTTPException(409, "Another reply has been saved. Reload the session.")
+    if steps:
+        plan = _save_draft(db, workspace_id, user, objective, steps, provider, model, snapshot, assumptions, commit=False)
+        session.plan_id = plan.id
+    if not payload.turn:
+        conversation.title = message[:200]
+    conversation.updated_at = utcnow()
+    db.add(AIMessage(conversation_id=session_id, role="user", content=message))
+    db.flush()
+    db.add(AIMessage(conversation_id=session_id, role="assistant", content=answer))
+    db.commit()
+    return _session_view(db, session, conversation)
