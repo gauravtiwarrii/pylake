@@ -13,14 +13,33 @@ COURSES = {
 }
 INTRO = "introduction-to-data-engineering"
 COUNTS = "reconciling-order-counts"
+RECEIVING = "receiving-retail-orders"
 PATH = {
     "slug": "data-engineering-foundations",
     "title": "Data Engineering Foundations",
     "summary": "Start with a retail pipeline and continue into order reconciliation.",
     "courses": [INTRO, COUNTS],
 }
-CHECKS = {INTRO: [0, 1, 2, 0, 1, 2, 0, 1, 2, 0], COUNTS: [1, 2]}
+PATHS = [PATH, {
+    "slug": "data-ingestion-engineering",
+    "title": "Data Ingestion Engineering",
+    "summary": "Receive a retail delivery, inspect the source contract and publish a completeness report.",
+    "courses": [RECEIVING],
+}]
+CHECKS = {INTRO: [0, 1, 2, 0, 1, 2, 0, 1, 2, 0], COUNTS: [1, 2], RECEIVING: [1, 0, 2, 1]}
 QUESTIONS = {
+    RECEIVING: [
+        ("receipt", "A supplier says it sent five rows. Which evidence reconciles the receipt before cleaning?",
+         ["Four distinct order IDs", "Five rows in the completed source with the expected columns", "Two groups in Gold"], 1),
+        ("representation", "The quantity field contains an empty cell. What should a receiving contract preserve?",
+         ["An unknown value distinguishable from a recorded zero", "A zero for every empty cell", "Only rows with a quantity"], 0),
+        ("inference", "This week's inferred schema marks a column non-nullable. What may you conclude?",
+         ["All future deliveries must populate it", "Every value satisfies its business range", "The inspector found no null in that column of this file"], 2),
+        ("denominator", "Two identical receipts both lack quantity. At delivery grain, how much should the missing count increase?",
+         ["One because they share an order ID", "Two because both received rows are incomplete", "Zero because neither has a measured quantity"], 1),
+        ("coverage", "A region with 30 complete deliveries disappears from a completeness report. Which change restores coverage?",
+         ["Group all deliveries before computing the missing count", "Filter to missing quantities before grouping", "Replace the region with the overall total"], 0),
+    ],
     INTRO: [
         (
             "grain",
@@ -127,6 +146,14 @@ def lesson_for(slug, lesson_slug):
 
 def exercise(slug):
     course_for(slug)
+    if slug == RECEIVING:
+        return {
+            "metric": "missing_quantity",
+            "title": "Audit a retail delivery",
+            "brief": "Receive the supplied orders.csv in a dedicated workspace. Publish region and missing_quantity for every region, including those with zero missing quantities. Count delivered rows, including retries.",
+            "hint": "COUNT(*) includes every delivered row. COUNT(quantity) includes each row with a recorded quantity, including zero.",
+            "requires_upload": True,
+        }
     if slug == INTRO:
         return {
             "metric": "revenue",

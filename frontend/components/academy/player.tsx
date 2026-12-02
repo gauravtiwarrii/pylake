@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { api, API_URL } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { SignIn } from "./discovery";
+import { CompletenessDiagram, FieldGuide } from "./field-guide";
+import { LessonTutor } from "./lesson-tutor";
 import {
   Course,
   Lesson,
@@ -47,8 +49,19 @@ type Act = (
   method?: string,
 ) => Promise<Record<string, unknown> | undefined>;
 
+function ReceivingWorkspace({ progress, act, pending }: { progress?: Progress; act: Act; pending: boolean }) {
+  return <div className="learn-actions">
+    <a className="learn-button secondary" href={API_URL + root + "/datasets/orders.csv"}>Download orders.csv</a>
+    {progress && (progress.workspace_id
+      ? <Link className="learn-button" href={"/workspaces/" + progress.workspace_id + "/data"}>Open Data Explorer</Link>
+      : <button disabled={pending} onClick={() => act("/receiving-workspace")}>Create receiving workspace</button>)}
+  </div>;
+}
+
 function LessonBody({
   lesson,
+  course,
+  previous,
   progress,
   act,
   next,
@@ -56,6 +69,8 @@ function LessonBody({
   dataset,
 }: {
   dataset: Result;
+  course: Course;
+  previous?: string;
   lesson: Lesson;
   progress?: Progress;
   act: Act;
@@ -77,6 +92,10 @@ function LessonBody({
       <strong>{lesson.objective}</strong>
       <p>{lesson.intro}</p>
       <p>{lesson.body}</p>
+      {course.lab.requires_upload && <ReceivingWorkspace {...{ progress, act, pending }} />}
+      {lesson.sections?.map(([heading, body]) => <section key={heading}><h2>{heading}</h2><p>{body}</p></section>)}
+      <FieldGuide course={course.slug} lesson={lesson.slug} />
+      {lesson.diagram === "delivery-completeness" && <CompletenessDiagram />}
       <h3>Work through the example</h3>
       <p className="learn-meta">SQL · DuckDB · Academy orders dataset</p>
       <details>
@@ -106,6 +125,8 @@ function LessonBody({
       <p>{lesson.production}</p>
       <h3>Practice</h3>
       <p>{lesson.exercise}</p>
+      {lesson.interview && <details><summary>Interview question</summary><p>{lesson.interview}</p></details>}
+      {progress && <LessonTutor course={course.slug} lesson={lesson.slug} />}
       <details>
         <summary>Common pitfall</summary>
         <p>{lesson.pitfall}</p>
@@ -114,6 +135,10 @@ function LessonBody({
         <strong>Takeaway</strong> · {lesson.summary}
       </p>
       <Link href={lesson.reference}>Read the platform guide →</Link>
+      <nav className="learn-actions" aria-label="Lesson navigation">
+        {previous && <Link href={previous}>← Previous lesson</Link>}
+        <Link href={next}>Read on →</Link>
+      </nav>
       {progress && (
         <>
           <fieldset>
@@ -218,7 +243,7 @@ function Lab({
         submit
           ? r.passed
             ? "SQL passed the sample and grading cases."
-            : "Check the metric, retries and nonpositive quantities."
+            : "Compare each regional result with the metric definition and check which rows contribute."
           : "Query finished.",
       );
     }
@@ -230,14 +255,19 @@ function Lab({
       <p>{course.lab.brief}</p>
       <h3>Source table · orders</h3>
       <Rows data={course.dataset} />
-      <div className="learn-actions">
+      {course.lab.requires_upload ? <>
+        <h3>Receive the source file</h3>
+        <p>Create your course workspace, open Data Explorer and upload the downloaded orders.csv. Inspect the preview and schema, then return here to submit your SQL. Build and run pipeline checks your latest completed orders.csv against the five supplied rows.</p>
+        <ReceivingWorkspace {...{ progress, act, pending }} />
+        <details><summary>Evaluation criteria</summary><p>Receive the original delivery in your own course workspace. Return a numeric missing_quantity for every region on both grading fixtures. Publish and verify the worker output. The expected Gold rows are East with 0 and West with 1.</p></details>
+      </> : <div className="learn-actions">
         <a href={API_URL + root + "/datasets/orders.csv"}>
           Download orders CSV
         </a>
         <a download href="/academy/reconcile_orders.py">
           Download Python practice file
         </a>
-      </div>
+      </div>}
       <details>
         <summary>Show a hint</summary>
         <p>{course.lab.hint}</p>
@@ -315,6 +345,12 @@ function Lab({
                 Continue to assessment →
               </Link>
             </p>
+          )}
+          {progress.lab_passed && course.lab.requires_upload && (
+            <details><summary>Compare with the reference solution</summary>
+              <pre>{"SELECT region, COUNT(*) - COUNT(quantity) AS missing_quantity\nFROM orders\nGROUP BY region\nORDER BY region"}</pre>
+              <p>Both counts use the same regional population. Their difference isolates the rows where a quantity is missing.</p>
+            </details>
           )}
         </>
       )}
@@ -631,6 +667,8 @@ export function Player({
             <Assessment {...{ course, progress, act, pending }} />
           ) : lesson ? (
             <LessonBody
+              course={course}
+              previous={course.lessons.indexOf(lesson) > 0 ? href + "/lessons/" + course.lessons[course.lessons.indexOf(lesson) - 1].slug : undefined}
               dataset={course.dataset}
               key={lesson.slug + !!progress}
               {...{ lesson, progress, act, pending }}

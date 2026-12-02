@@ -24,7 +24,7 @@ async function main() {
     });
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
-    const screenshotDir = path.resolve(__dirname, "../../docs/academy");
+    const screenshotDir = process.env.REVIEW_SCREENSHOT_DIR || path.resolve(__dirname, "../../docs/academy");
     await mkdir(screenshotDir, { recursive: true });
     const button = (name) => page.getByRole("button", { name, exact: true });
     const link = (name) => page.getByRole("link", { name, exact: true });
@@ -58,7 +58,9 @@ async function main() {
     await button("Sign in").click();
     await button("Enroll in course").click();
     await link("Resume learning").click();
-    for (const answer of [0, 1, 2, 0, 1, 2, 0, 1, 2, 0]) {
+    const lessonSlugs = ["engineering", "responsibilities", "roles", "representations", "batch-stream", "lifecycle", "stack", "architecture", "pylake", "first-pipeline"];
+    for (const [i, answer] of [0, 1, 2, 0, 1, 2, 0, 1, 2, 0].entries()) {
+      await page.waitForURL("**/lessons/" + lessonSlugs[i]);
       await page.getByRole("radio").nth(answer).check();
       await button("Check answer").click();
       await link("Continue →").click();

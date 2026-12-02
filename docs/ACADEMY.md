@@ -1,5 +1,7 @@
 # PyLake Academy implementation and verification
 
+The 3 December release adds the retail ingestion course, registered screenshots, lesson search and Academy tutoring. See the [current completion manifest and local setup](ACADEMY_INGESTION.md). The inventory below records the 2 December foundation release.
+
 ## Delivered learning experience
 
 A new learner can start at `/academy`, explore Data Engineering Foundations, register, sign in and finish a course. Completion requires saved lesson checks, a graded SQL submission, a verified Gold Parquet output from a real PyLake worker and at least 80% on the final assessment. Passing issues a private course certificate. The learner controls public verification and can continue into the next course.

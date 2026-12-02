@@ -9,7 +9,8 @@ from fastapi import HTTPException
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from app.academy.curriculum import COLUMNS, INTRO, ROWS, exercise
+from app.academy.curriculum import COLUMNS, INTRO, RECEIVING, ROWS, exercise
+from app.api.v1.workspaces import membership
 from app.core.config import get_settings
 from app.models.entities import (
     Dataset,
@@ -88,8 +89,10 @@ def matches(result, rows, slug):
     ):
         return False
     totals = {}
-    for _, region, quantity, price in set(rows):
-        if quantity and quantity > 0:
+    for _, region, quantity, price in (rows if slug == RECEIVING else set(rows)):
+        if slug == RECEIVING:
+            totals[region] = totals.get(region, 0) + int(quantity is None)
+        elif quantity and quantity > 0:
             totals[region] = totals.get(region, 0) + (
                 quantity * price if slug == INTRO else 1
             )
@@ -110,6 +113,8 @@ def practice(sql, slug, submit):
         (12, "West", 4, 3),
         (13, "South", None, 1),
     ]
+    if slug == RECEIVING:
+        hidden.extend([(13, "South", None, 1), (14, "South", 0, 5)])
     try:
         visible = project(config, frame(ROWS), validate_only=False)
         passed = (
@@ -127,8 +132,7 @@ def practice(sql, slug, submit):
     return {"columns": visible.columns, "rows": visible.rows(), "passed": passed}
 
 
-def provision(db, enrollment):
-    storage = get_storage()
+def provision_workspace(db, enrollment):
     workspace = Workspace(
         id=uuid5(enrollment.id, "workspace"),
         name="Academy · " + exercise(enrollment.course)["title"],
@@ -144,6 +148,13 @@ def provision(db, enrollment):
             role=WorkspaceRole.OWNER,
         )
     )
+    enrollment.workspace_id = workspace.id
+    return workspace
+
+
+def provision(db, enrollment):
+    storage = get_storage()
+    workspace = provision_workspace(db, enrollment)
     dataset_id = uuid5(enrollment.id, "orders")
     key = (
         f"workspaces/{workspace.id}/bronze/{dataset_id}/versions/1/data/orders.parquet"
@@ -175,6 +186,31 @@ def provision(db, enrollment):
     enrollment.workspace_id, enrollment.dataset_id = workspace.id, dataset_id
 
 
+def received_source(db, enrollment):
+    """Use only the learner's own latest orders.csv from their assigned workspace."""
+    if not enrollment.workspace_id:
+        raise HTTPException(409, "Create your receiving workspace and upload orders.csv first.")
+    membership(db, enrollment.workspace_id, enrollment.user_id)
+    dataset = db.query(Dataset).filter_by(
+        workspace_id=enrollment.workspace_id, uploaded_by=enrollment.user_id,
+        original_filename="orders.csv", file_format="csv", ingestion_status=DatasetStatus.COMPLETED,
+    ).order_by(Dataset.created_at.desc(), Dataset.id.desc()).first()
+    if not dataset or dataset.file_size_bytes > 4096:
+        raise HTTPException(409, "Upload the supplied orders.csv into your receiving workspace.")
+    storage = get_storage()
+    if storage.exists(dataset.storage_key):
+        with storage.download(dataset.storage_key) as source:
+            content = source.read(4097)
+        if len(content) <= 4096:
+            try:
+                delivered = pl.read_csv(BytesIO(content))
+                if delivered.columns == COLUMNS and delivered.sort(COLUMNS).equals(frame(ROWS).sort(COLUMNS)):
+                    return dataset.id
+            except pl.exceptions.PolarsError:
+                pass
+    raise HTTPException(409, "The delivered file differs from the practice source. Upload a fresh copy of orders.csv.")
+
+
 def queue(db, enrollment):
     if not enrollment.passed_sql:
         raise HTTPException(409, "Pass the SQL exercise before starting the pipeline.")
@@ -184,7 +220,9 @@ def queue(db, enrollment):
         or previous.status in (RunStatus.SUCCEEDED, RunStatus.RUNNING, RunStatus.QUEUED)
     ):
         return previous
-    if not enrollment.workspace_id:
+    if enrollment.course == RECEIVING:
+        enrollment.dataset_id = received_source(db, enrollment)
+    elif not enrollment.workspace_id:
         provision(db, enrollment)
     if not enrollment.dataset_id:
         raise HTTPException(

@@ -1,5 +1,16 @@
 export const guides = [
   {
+    slug: "retail-ingestion",
+    title: "Receive and inspect a retail CSV",
+    summary: "Upload the Academy fixture, inspect field types and identify the source used by the receiving lab.",
+    sections: [
+      ["Create the receiving workspace", "Enroll in Receiving Retail Orders. Select Create receiving workspace in the lesson or lab. Open Data Explorer takes you to the dedicated course workspace. Download orders.csv and keep its filename."],
+      ["Inspect the receipt", "Choose Upload dataset, browse to the downloaded file and submit. Select the completed dataset. Overview contains its metadata and original download. Preview shows a bounded sample. Schema lists the observed field names, types and nullability."],
+      ["Source selection", "When you build the pipeline, the lab checks the latest completed orders.csv uploaded by your account in the assigned workspace. The four headers and the five supplied rows must match, including the repeat and the missing field. The worker consumes that dataset. Reupload a fresh copy in the course workspace if source validation fails."],
+      ["Expected report", "Grouping all deliveries gives East three delivered and three measured quantities, and West two delivered and one measured. Gold should contain East with zero missing quantities and West with one. Verify the stored result after the worker succeeds."],
+    ],
+  },
+  {
     slug: "getting-started",
     title: "Start your first course",
     summary: "Create an account and resume a lesson.",

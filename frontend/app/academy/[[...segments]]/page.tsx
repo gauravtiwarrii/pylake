@@ -32,12 +32,11 @@ export default async function AcademyPage({
     (segments.length <= 1 &&
       (!area || ["paths", "courses", "dashboard"].includes(area))) ||
     (segments.length === 2 &&
-      area === "paths" &&
-      slug === "data-engineering-foundations")
+      area === "paths")
   ) {
     return (
       <LearningFrame>
-        <Discovery area={area ?? "home"} />
+        <Discovery area={area ?? "home"} pathSlug={slug} />
       </LearningFrame>
     );
   }

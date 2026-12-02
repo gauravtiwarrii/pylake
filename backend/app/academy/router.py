@@ -9,6 +9,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.academy import lab
+from app.academy.tutor import TutorRequest, coach
 from app.academy.certificates import certificate_pdf
 from app.academy.curriculum import (
     CHECKS,
@@ -17,7 +18,8 @@ from app.academy.curriculum import (
     COURSES,
     ROWS,
     INTRO,
-    PATH,
+    PATHS,
+    RECEIVING,
     QUESTIONS,
     course_for,
     lesson_for,
@@ -89,6 +91,7 @@ def state(db, item):
         "notes": item.notes,
         "passed_sql": item.passed_sql,
         "workspace_id": item.workspace_id,
+        "dataset_id": item.dataset_id,
         "run_id": item.run_id,
         "run_status": run.status if run else None,
         "lab_passed": bool(item.lab_passed_at),
@@ -127,11 +130,15 @@ def orders_csv():
 @router.get("/catalog")
 def catalog():
     return {
-        "paths": [PATH],
+        "paths": PATHS,
         "courses": [
             {
                 **{k: v for k, v in c.items() if k != "lessons"},
                 "lesson_count": len(c["lessons"]),
+                "lesson_index": [
+                    {key: lesson[key] for key in ("slug", "title", "module")}
+                    for lesson in c["lessons"]
+                ],
                 "minutes": sum(l["minutes"] for l in c["lessons"]),
             }
             for c in COURSES.values()
@@ -195,6 +202,13 @@ def note(slug: str, lesson: str, payload: Note, db: DB, user: Learner):
     return {"saved": True}
 
 
+@router.post("/courses/{slug}/lessons/{lesson}/tutor")
+def lesson_tutor(slug: str, lesson: str, payload: TutorRequest, db: DB, user: Learner):
+    item = enrollment(db, user, slug)
+    _, content = lesson_for(slug, lesson)
+    return coach(db, user, item, content, payload.mode)
+
+
 @router.post("/courses/{slug}/sql")
 def sql(slug: str, payload: Query, db: DB, user: Learner):
     enrollment(db, user, slug)
@@ -218,6 +232,17 @@ def start_lab(slug: str, db: DB, user: Learner):
     run = lab.queue(db, item)
     db.commit()
     return {"run_id": run.id, "status": run.status}
+
+
+@router.post("/courses/{slug}/receiving-workspace")
+def receiving_workspace(slug: str, db: DB, user: Learner):
+    if slug != RECEIVING:
+        raise HTTPException(404, "Receiving lab not found")
+    item = enrollment(db, user, slug, write=True)
+    if not item.workspace_id:
+        lab.provision_workspace(db, item)
+    db.commit()
+    return {"workspace_id": item.workspace_id}
 
 
 @router.post("/courses/{slug}/lab/verify")

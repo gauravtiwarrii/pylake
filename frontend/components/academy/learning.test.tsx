@@ -1,14 +1,29 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { afterLogin } from "@/components/auth-provider";
 import { Verification } from "./verification";
+import { CompletenessDiagram, FieldGuide } from "./field-guide";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
 
 beforeEach(() => {
   window.sessionStorage.clear();
   vi.clearAllMocks();
+});
+it("keeps recorded zeroes distinct from missing deliveries", () => {
+  render(<CompletenessDiagram />);
+  fireEvent.click(screen.getByLabelText("Replay the incomplete order"));
+  expect(screen.getByText("3 − 1")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Receive a measured zero"));
+  expect(screen.getByText("4 − 2")).toBeInTheDocument();
+});
+it("moves between registered images with their corresponding annotations", () => {
+  render(<FieldGuide course="receiving-retail-orders" lesson="receive-a-delivery" />);
+  expect(screen.getByRole("button", { name: "Previous image" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+  expect(screen.getByRole("button", { name: "Enlarge Submit the retail delivery" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Next image" })).toBeDisabled();
 });
 it("returns the learner to a local course route after signing in", () => {
   window.sessionStorage.setItem(
