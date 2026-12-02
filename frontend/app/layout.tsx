@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppShell } from "@/components/app-shell";
+import { ClerkProvider } from "@clerk/nextjs";
 
 export const metadata: Metadata = {
   title: {
@@ -30,14 +31,25 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body>
-        <ThemeProvider>
-          <AuthProvider>
-            <AppShell>{children}</AppShell>
-          </AuthProvider>
-        </ThemeProvider>
-      </body>
-    </html>
+    // ClerkProvider is mounted here for Stage 1 (dual-run).
+    // It is intentionally a no-op when NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is
+    // absent or empty: Clerk components simply won't render, and the existing
+    // AuthProvider/useAuth() cookie flow continues to work without change.
+    // Do NOT remove AuthProvider or useAuth() — they remain the active auth
+    // path until Stage 3 cutover.
+    <ClerkProvider
+      publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ""}
+      dynamic
+    >
+      <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+        <body>
+          <ThemeProvider>
+            <AuthProvider>
+              <AppShell>{children}</AppShell>
+            </AuthProvider>
+          </ThemeProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
