@@ -492,3 +492,5 @@ Preview downstream effects of catalog and pipeline changes using recorded lineag
 ## Self-Healing Pipelines
 
 Pipeline failures include evidence-based diagnoses and bounded retries. Only explicitly opted-in `MISSING_SOURCE` steps use delayed, audited auto-recovery; other repair suggestions remain drafts. See [docs/SELF_HEALING_PIPELINES.md](docs/SELF_HEALING_PIPELINES.md) for the configuration and retry limits.
+
+<!-- deploy -->
