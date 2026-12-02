@@ -2,6 +2,8 @@ import tempfile
 from collections.abc import Iterator, Sequence
 from uuid import UUID
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 import polars as pl
 from fastapi import HTTPException
@@ -54,9 +56,9 @@ def ask_env(monkeypatch):
 
 
 def workspace(client, email="ask@example.com", slug="ask-space"):
-    assert client.post("/api/v1/auth/register", json={"email": email, "password": "a-secure-password", "full_name": "Ask User"}).status_code == 201
-    assert client.post("/api/v1/auth/login", json={"email": email, "password": "a-secure-password"}).status_code == 200
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    assert provision(client, email, "Ask User").status_code == 200
+    assert sign_in(client, email).status_code == 200
+    headers = current_headers(client)
     result = client.post("/api/v1/workspaces", json={"name": "Ask Space", "slug": slug}, headers=headers)
     assert result.status_code == 201, result.text
     return result.json()["id"], headers
@@ -119,7 +121,6 @@ def test_unresolved_data_question_returns_table_candidates_not_500(ask_env):
     )
 
     with TestClient(app, raise_server_exceptions=True) as debug_client:
-        debug_client.cookies.update(client.cookies)
         response = debug_client.post(
             f"/api/v1/workspaces/{workspace_id}/ask",
             json={"question": "top 3 foo by bar", "table_id": bronze_table["id"]},
@@ -367,8 +368,8 @@ def test_sql_analyze_rejects_foreign_tables_and_allows_viewers(ask_env):
         member = db.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == UUID(workspace_id)).one()
         member.role = WorkspaceRole.VIEWER
         db.commit()
-    assert client.post("/api/v1/auth/login", json={"email": "analyze-member@example.com", "password": "a-secure-password"}).status_code == 200
-    headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    assert sign_in(client, "analyze-member@example.com").status_code == 200
+    headers = current_headers(client)
     url = f"/api/v1/workspaces/{workspace_id}/sql/analyze"
     allowed = client.post(url, json={"sql": "SELECT product FROM sales LIMIT 5"}, headers=headers)
     assert allowed.status_code == 200, allowed.text
@@ -379,20 +380,20 @@ def test_sql_analyze_rejects_foreign_tables_and_allows_viewers(ask_env):
     assert outsider.status_code == 404
 
 
-def test_viewer_allowed_nonmember_csrf_and_rate_limit(ask_env, monkeypatch):
+def test_viewer_allowed_nonmember_auth_and_rate_limit(ask_env, monkeypatch):
     client, sessions, _ = ask_env
     workspace_id, headers = workspace(client, "ask-viewer@example.com", "ask-viewer")
     assert client.get(f"/api/v1/workspaces/{workspace_id}/ask/suggestions?page_type=sql", headers=headers).status_code == 200
-    assert client.post(f"/api/v1/workspaces/{workspace_id}/ask", json={"question": "Tell a joke"}).status_code == 403
+    assert client.post(f"/api/v1/workspaces/{workspace_id}/ask", json={"question": "Tell a joke"}, headers={"Authorization": ""}).status_code == 401
     with sessions() as db:
         member = db.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == UUID(workspace_id)).one()
         member.role = WorkspaceRole.VIEWER
         db.commit()
     assert client.post(f"/api/v1/workspaces/{workspace_id}/ask", json={"question": "Tell a joke"}, headers=headers).status_code == 200
     other = TestClient(app)
-    other.post("/api/v1/auth/register", json={"email": "ask-outsider@example.com", "password": "a-secure-password", "full_name": "Outsider"})
-    other.post("/api/v1/auth/login", json={"email": "ask-outsider@example.com", "password": "a-secure-password"})
-    outside = other.post(f"/api/v1/workspaces/{workspace_id}/ask", json={"question": "Tell a joke"}, headers={"X-CSRF-Token": other.cookies["pylake_csrf"]})
+    provision(other, "ask-outsider@example.com", "Outsider")
+    sign_in(other, "ask-outsider@example.com")
+    outside = other.post(f"/api/v1/workspaces/{workspace_id}/ask", json={"question": "Tell a joke"}, headers=current_headers(other))
     assert outside.status_code == 404
     original = ask_api.check_database_rate_limit
     def limited(*args, **kwargs): raise HTTPException(status_code=429, detail="Too many attempts")

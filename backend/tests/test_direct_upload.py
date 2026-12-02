@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from uuid import UUID
 
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -26,7 +28,6 @@ from app.storage.local import LocalFileStorage
 # ---------------------------------------------------------------------------
 
 SMALL_CSV = b"id,name,amount\n1,Ada,12.5\n2,Lin,9.0\n"
-_PASSWORD = "a-secure-password"  # 16 chars — satisfies min_length=12
 
 
 class FakeStorage:
@@ -101,13 +102,10 @@ def environment(monkeypatch):
 
 
 def _register_login(client: TestClient, email: str) -> dict[str, str]:
-    r = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": _PASSWORD, "full_name": "Test User"},
-    )
-    assert r.status_code == 201, f"register failed: {r.text}"
-    client.post("/api/v1/auth/login", json={"email": email, "password": _PASSWORD})
-    return {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    r = provision(client, email, "Test User")
+    assert r.status_code == 200, r.text
+    sign_in(client, email)
+    return current_headers(client)
 
 
 def _create_workspace(client: TestClient, headers: dict, slug: str = "test-ws") -> str:
@@ -206,16 +204,16 @@ def test_upload_url_requires_auth(environment):
     assert r.status_code == 401
 
 
-def test_upload_url_requires_csrf(environment):
+def test_upload_url_requires_bearer(environment):
     client, _, _ = environment
     headers = _register_login(client, "upurl-csrf@example.com")
     ws = _create_workspace(client, headers, "upurl-csrf")
-    # Send without the CSRF header.
+    client.headers.pop("Authorization")
     r = client.post(
         f"/api/v1/workspaces/{ws}/datasets/upload-url",
         json={"filename": "x.csv", "size_bytes": 100, "content_type": "text/csv"},
     )
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 def test_upload_url_requires_editor_role(environment):
@@ -224,15 +222,12 @@ def test_upload_url_requires_editor_role(environment):
     ws = _create_workspace(client, owner_headers, "upurl-role")
 
     # Register viewer.
-    client.post(
-        "/api/v1/auth/register",
-        json={"email": "upurl-viewer@example.com", "password": _PASSWORD, "full_name": "Viewer"},
-    )
+    provision(client, "upurl-viewer@example.com", "Viewer")
     _add_member(client, owner_headers, ws, "upurl-viewer@example.com", "VIEWER")
 
-    client.post("/api/v1/auth/logout", headers=owner_headers)
-    client.post("/api/v1/auth/login", json={"email": "upurl-viewer@example.com", "password": _PASSWORD})
-    viewer_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    client.headers.pop("Authorization", None)
+    sign_in(client, "upurl-viewer@example.com")
+    viewer_headers = current_headers(client)
 
     r = client.post(
         f"/api/v1/workspaces/{ws}/datasets/upload-url",
@@ -247,9 +242,9 @@ def test_upload_url_non_member_gets_404(environment):
     owner_headers = _register_login(client, "upurl-nm-owner@example.com")
     ws = _create_workspace(client, owner_headers, "upurl-nonmember")
 
-    client.post("/api/v1/auth/logout", headers=owner_headers)
+    client.headers.pop("Authorization", None)
     _register_login(client, "upurl-nonmember@example.com")
-    other_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    other_headers = current_headers(client)
 
     r = client.post(
         f"/api/v1/workspaces/{ws}/datasets/upload-url",
@@ -463,15 +458,12 @@ def test_viewer_cannot_call_upload_complete(environment):
 
     dataset_id, _ = _create_pending_dataset(client, storage, owner_headers, ws)
 
-    client.post(
-        "/api/v1/auth/register",
-        json={"email": "complete-viewer@example.com", "password": _PASSWORD, "full_name": "Viewer"},
-    )
+    provision(client, "complete-viewer@example.com", "Viewer")
     _add_member(client, owner_headers, ws, "complete-viewer@example.com", "VIEWER")
 
-    client.post("/api/v1/auth/logout", headers=owner_headers)
-    client.post("/api/v1/auth/login", json={"email": "complete-viewer@example.com", "password": _PASSWORD})
-    viewer_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    client.headers.pop("Authorization", None)
+    sign_in(client, "complete-viewer@example.com")
+    viewer_headers = current_headers(client)
 
     r = client.post(
         f"/api/v1/workspaces/{ws}/datasets/{dataset_id}/upload-complete",
@@ -521,10 +513,7 @@ def test_list_members_returns_email_and_full_name(environment):
     ws = _create_workspace(client, headers, "members-test")
 
     # Add a second member.
-    client.post(
-        "/api/v1/auth/register",
-        json={"email": "members-editor@example.com", "password": _PASSWORD, "full_name": "Ed Itor"},
-    )
+    provision(client, "members-editor@example.com", "Ed Itor")
     _add_member(client, headers, ws, "members-editor@example.com", "EDITOR")
 
     r = client.get(f"/api/v1/workspaces/{ws}/members", headers=headers)
@@ -548,9 +537,9 @@ def test_list_members_non_member_gets_404(environment):
     owner_headers = _register_login(client, "members-nm-owner@example.com")
     ws = _create_workspace(client, owner_headers, "members-nonmember")
 
-    client.post("/api/v1/auth/logout", headers=owner_headers)
+    client.headers.pop("Authorization", None)
     _register_login(client, "members-nm-other@example.com")
-    other_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    other_headers = current_headers(client)
 
     r = client.get(f"/api/v1/workspaces/{ws}/members", headers=other_headers)
     assert r.status_code == 404

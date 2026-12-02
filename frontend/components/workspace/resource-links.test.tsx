@@ -1,10 +1,10 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DataExplorerPage from "@/app/workspaces/[workspaceId]/data/page";
 import PipelinesPage from "@/app/workspaces/[workspaceId]/pipelines/page";
-import { api } from "@/lib/api";
+import { api, downloadFile } from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({ api: vi.fn(), API_URL: "" }));
+vi.mock("@/lib/api", () => ({ api: vi.fn(), API_URL: "", downloadFile: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/components/ai-page-context", () => ({ useAIPageContext: () => {} }));
 vi.mock("@/components/auth-provider", () => {
@@ -44,9 +44,8 @@ describe("command palette destinations", () => {
     const searchParams = Promise.resolve({ dataset_id: dataset.id });
     await act(async () => { render(<DataExplorerPage params={params} searchParams={searchParams} />); });
     expect(await screen.findByText("historical-sales.csv")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Download original" })).toHaveAttribute(
-      "href", base + "/datasets/older-dataset/download",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Download original" }));
+    expect(downloadFile).toHaveBeenCalledWith(base + "/datasets/older-dataset/download", "historical-sales.csv");
     expect(scroll.mock.contexts).toContain(screen.getByRole("complementary"));
   });
 

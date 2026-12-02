@@ -118,7 +118,7 @@ def test_name_only_matches_are_separate_from_parsed_dependencies(ask_env):
     assert all(item["confidence"] == "INFERRED_NAME" for item in body["inferred_name_matches"])
 
 
-def test_workspace_scope_viewer_csrf_and_simulation_does_not_change_data(ask_env):
+def test_workspace_scope_viewer_auth_and_simulation_does_not_change_data(ask_env):
     client, sessions, _ = ask_env
     workspace_id, headers = workspace(client, "impact-viewer@example.com", "impact-viewer")
     _, table, asset = data_asset(client, workspace_id, headers)
@@ -132,7 +132,7 @@ def test_workspace_scope_viewer_csrf_and_simulation_does_not_change_data(ask_env
         db.commit()
     url = f"/api/v1/workspaces/{workspace_id}/impact/simulate"
     payload = {"asset_id": asset["id"], "change": {"type": "rename_column", "column": "revenue", "new_name": "amount"}}
-    assert client.post(url, json=payload).status_code == 403
+    assert client.post(url, json=payload, headers={"Authorization": ""}).status_code == 401
     assert client.post(url, headers=headers, json=payload).status_code == 200
     with sessions() as db:
         Version = __import__("app.models.entities", fromlist=["DatasetVersion"]).DatasetVersion

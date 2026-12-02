@@ -2,7 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/components/auth-provider";
+import { useUser } from "@clerk/nextjs";
 import { api } from "@/lib/api";
 import { Catalog, Progress, courses, intro, root } from "./types";
 
@@ -21,7 +21,8 @@ export function SignIn() {
   );
 }
 export function Discovery({ area, pathSlug }: { area: string; pathSlug?: string }) {
-  const { user, loading } = useAuth();
+  const { user, isLoaded } = useUser();
+  const loading = !isLoaded;
   const [catalog, setCatalog] = useState<Catalog>();
   const [dashboard, setDashboard] = useState<{ userId: string; progress: Progress[] }>();
   const [error, setError] = useState("");

@@ -135,7 +135,7 @@ def test_learning_path(environment, monkeypatch, tmp_path):
             client.patch(cert, json={"public": True}, headers=headers).status_code
             == 200
         )
-        client.cookies.clear()
+        del client.headers["Authorization"]
         assert client.get(verify).json()["course"] == course["title"]
         assert client.get(cert + "/pdf").status_code == 401
         headers = login(client, "learner@example.com")

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import openpyxl
 import polars as pl
+from clerk_sessions import current_headers, provision, sign_in
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -43,16 +45,9 @@ def environment(monkeypatch):
 
 
 def register_login(client: TestClient, email: str, role: str = "OWNER"):
-    client.post("/api/v1/auth/register", json={
-        "email": email,
-        "password": "a-secure-password",
-        "full_name": "Dataset User",
-    })
-    client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "a-secure-password",
-    })
-    return {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    provision(client, email, "Dataset User")
+    sign_in(client, email)
+    return current_headers(client)
 
 
 def create_workspace(client: TestClient, headers: dict[str, str], slug: str = "ingestion"):
@@ -214,12 +209,8 @@ def test_viewer_rejection_cross_workspace_and_failed_state(environment):
     owner_headers = register_login(client, "owner3@example.com")
     workspace_id = create_workspace(client, owner_headers)
 
-    register_response = client.post("/api/v1/auth/register", json={
-        "email": "viewer3@example.com",
-        "password": "a-secure-password",
-        "full_name": "Viewer",
-    })
-    assert register_response.status_code == 201
+    register_response = provision(client, "viewer3@example.com", "Viewer")
+    assert register_response.status_code == 200
 
     member = client.post(
         f"/api/v1/workspaces/{workspace_id}/members",
@@ -228,9 +219,9 @@ def test_viewer_rejection_cross_workspace_and_failed_state(environment):
     )
     assert member.status_code == 201
 
-    client.post("/api/v1/auth/logout", headers=owner_headers)
-    client.post("/api/v1/auth/login", json={"email": "viewer3@example.com", "password": "a-secure-password"})
-    viewer_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    client.headers.pop("Authorization", None)
+    sign_in(client, "viewer3@example.com")
+    viewer_headers = current_headers(client)
     upload = client.post(
         f"/api/v1/workspaces/{workspace_id}/datasets/upload",
         files={"file": ("data.csv", b"id\n1\n", "text/csv")},
@@ -238,9 +229,9 @@ def test_viewer_rejection_cross_workspace_and_failed_state(environment):
     )
     assert upload.status_code == 403
 
-    client.post("/api/v1/auth/logout", headers=viewer_headers)
+    client.headers.pop("Authorization", None)
     register_login(client, "other3@example.com")
-    other_headers = {"X-CSRF-Token": client.cookies["pylake_csrf"]}
+    other_headers = current_headers(client)
     assert client.get(
         f"/api/v1/workspaces/{workspace_id}/datasets",
         headers=other_headers,

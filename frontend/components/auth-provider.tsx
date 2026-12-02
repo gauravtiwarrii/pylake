@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 export type User = {
@@ -12,63 +11,33 @@ export type User = {
   created_at: string;
 };
 
-type AuthContextValue = {
-  user: User | null;
-  loading: boolean;
-  refresh: () => Promise<void>;
-};
+const ProfileContext = createContext<User | null>(null);
 
-const AuthContext = createContext<AuthContextValue>({
-  user: null,
-  loading: true,
-  refresh: async () => {},
-});
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+// Membership APIs use PyLake UUIDs. Load the local profile for workspace consumers.
+export function WorkspaceProfile({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [authInitialized, setAuthInitialized] = useState(false);
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const result = await api<User>("/api/v1/auth/me");
-    setUser(result.data ?? null);
-    setLoading(false);
-    setAuthInitialized(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<User>("/api/v1/auth/me", { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return;
+      if (result.data) setUser(result.data);
+      else setError(result.error ?? "Unable to load your workspace profile.");
+    });
+    return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    if (!["/login", "/register"].includes(pathname)) window.sessionStorage.removeItem("academy-return");
-    if (pathname === "/" || authInitialized) return;
-    const timeout = window.setTimeout(() => {
-      void refresh();
-    }, 0);
-    return () => window.clearTimeout(timeout);
-  }, [authInitialized, pathname, refresh]);
-
-  useEffect(() => {
-    if (loading) return;
-    const learningRoute = /^\/(academy|docs|verify)(\/|$)/.test(pathname);
-    const publicRoute = learningRoute || pathname === "/" || pathname === "/login" || pathname === "/register";
-    const authRoute = pathname === "/login" || pathname === "/register";
-    if (!user && !publicRoute) router.replace("/login");
-    if (user && authRoute) router.replace(afterLogin());
-  }, [loading, pathname, router, user]);
-
-  return (
-    <AuthContext.Provider value={{ user, loading, refresh }}>
-      {children}
-    </AuthContext.Provider>
-  );
-}
-
-export function afterLogin() {
-  const target = window.sessionStorage.getItem("academy-return") ?? "";
-  return /^\/academy(?:\/[a-z0-9-]+)*$/.test(target) ? target : "/workspaces";
+  if (error) return <main role="alert">{error}</main>;
+  if (!user) return <main className="obs-loading" role="status">Loading workspace profile…</main>;
+  return <ProfileContext.Provider value={user}>{children}</ProfileContext.Provider>;
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  return { user: useContext(ProfileContext) };
+}
+
+export function afterLogin() {
+  if (typeof window === "undefined") return "/workspaces";
+  const target = window.sessionStorage.getItem("academy-return") ?? "";
+  return /^\/academy(?:\/[a-z0-9-]+)*$/.test(target) ? target : "/workspaces";
 }

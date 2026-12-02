@@ -19,7 +19,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { api, API_URL, describeHttpError } from "@/lib/api";
+import { api, API_URL, describeHttpError, sessionToken, downloadFile } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
 import { TrustPassport } from "@/components/trust/TrustPassport";
@@ -66,11 +66,6 @@ type WorkspaceMember = {
   user_id: string;
   role: "OWNER" | "ADMIN" | "EDITOR" | "VIEWER";
 };
-
-function csrfToken(): string {
-  const match = document.cookie.split("; ").find((entry) => entry.startsWith("pylake_csrf="));
-  return match?.slice("pylake_csrf=".length) ?? "";
-}
 
 function sizeLabel(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -326,14 +321,21 @@ export default function DataExplorerPage({ params, searchParams }: {
   };
 
   /** Legacy multipart upload — used when direct_upload is false or config not yet loaded. */
-  const uploadMultipart = (file: File) => {
+  const uploadMultipart = async (file: File) => {
     const form = new FormData();
     form.append("file", file);
     form.append("name", file.name.replace(/\.[^.]+$/, ""));
     const request = new XMLHttpRequest();
     request.open("POST", `${API_URL}/api/v1/workspaces/${workspaceId}/datasets/upload`);
-    request.withCredentials = true;
-    request.setRequestHeader("X-CSRF-Token", csrfToken());
+    try {
+      const token = await sessionToken();
+      if (!token) throw new Error();
+      request.setRequestHeader("Authorization", `Bearer ${token}`);
+    } catch {
+      setProgress(null);
+      setUploadError("Unable to authenticate the upload. Please sign in again.");
+      return;
+    }
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
     };
@@ -541,9 +543,9 @@ export default function DataExplorerPage({ params, searchParams }: {
                       <DetailRow label="Updated" value={formatDate(selected.updated_at)} />
                       <DetailRow label="Status" value={selected.ingestion_status} />
                       {selected.ingestion_error && <p className="rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] p-3 text-xs text-[var(--danger)]">{selected.ingestion_error}</p>}
-                      <a href={`${API_URL}/api/v1/workspaces/${workspaceId}/datasets/${selected.id}/download`} className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--border)] text-sm hover:border-[var(--border-strong)]">
+                      <button onClick={() => void downloadFile(`/api/v1/workspaces/${workspaceId}/datasets/${selected.id}/download`, selected.original_filename).catch(() => setError("Unable to download the dataset."))} className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--border)] text-sm hover:border-[var(--border-strong)]">
                         <Download size={15} /> Download original
-                      </a>
+                      </button>
                       <Link href={`/workspaces/${workspaceId}/ai?dataset_id=${selected.id}`} className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--border)] text-sm hover:border-[var(--border-strong)]">
                         Ask Copilot about this dataset
                       </Link>

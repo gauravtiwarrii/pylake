@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useAuth } from "./auth-provider";
+import { useAuth, RedirectToSignIn } from "@clerk/nextjs";
+import { WorkspaceProfile } from "./auth-provider";
 
 const WorkspaceShell = dynamic(() => import("./workspace-shell"), { loading: () => <LoadingWorkspace /> });
 
@@ -12,9 +13,13 @@ function LoadingWorkspace() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { userId, isLoaded } = useAuth();
   if (!pathname.startsWith("/workspaces")) return <>{children}</>;
-  if (loading) return <LoadingWorkspace />;
-  if (!user) return <main className="obs-loading" role="status">Opening sign in…</main>;
-  return <WorkspaceShell key={pathname.split("/")[2] ?? "directory"}>{children}</WorkspaceShell>;
+  if (!isLoaded) return <LoadingWorkspace />;
+  if (!userId) return <RedirectToSignIn />;
+  return (
+    <WorkspaceProfile key={userId}>
+      <WorkspaceShell key={pathname.split("/")[2] ?? "directory"}>{children}</WorkspaceShell>
+    </WorkspaceProfile>
+  );
 }
