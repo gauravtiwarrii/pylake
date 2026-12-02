@@ -1,0 +1,69 @@
+.graph {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.graphbar, .tools, .graphbar strong, .find, .tool {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.graphbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tools { flex-wrap: wrap; }
+.find, .tools button, .tool {
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+.find input { width: 8rem; min-width: 0; }
+.tools button:hover, .tool:hover, .matches button:hover { background: var(--surface-hover); }
+.tools button:disabled { opacity: 0.5; }
+
+.matches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--secondary);
+}
+
+.viewport { position: relative; }
+.canvas { display: block; width: 100%; cursor: grab; touch-action: none; }
+.canvas:active { cursor: grabbing; }
+.node { cursor: pointer; }
+.node:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
+.flow { stroke: var(--accent); stroke-dasharray: 5 3; }
+
+.minimap {
+  position: absolute;
+  inset: auto 0.5rem 0.5rem auto;
+  width: min(7rem, 28%);
+  height: 3.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  pointer-events: none;
+}
+
+.graphEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  color: var(--secondary);
+  text-align: center;
+}

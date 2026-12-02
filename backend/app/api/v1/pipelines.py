@@ -34,26 +34,38 @@ from app.core.audit import record_audit
 router = APIRouter(prefix="/workspaces", tags=["pipelines"])
 
 
-def scoped_pipeline(db: Session, workspace_id: UUID, pipeline_id: UUID) -> Pipeline:
-    item = db.query(Pipeline).filter(Pipeline.id == pipeline_id, Pipeline.workspace_id == workspace_id).first()
+def scoped_pipeline(db: Session, workspace_id: UUID, pipeline_id: UUID, *, for_update: bool = False) -> Pipeline:
+    query = db.query(Pipeline).filter(Pipeline.id == pipeline_id, Pipeline.workspace_id == workspace_id)
+    if for_update:
+        query = query.with_for_update()
+    item = query.first()
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pipeline not found")
     return item
 
 
 def replace_steps(db: Session, pipeline: Pipeline, step_inputs: list) -> None:
-    db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline.id).delete()
+    existing = {step.step_key: step for step in
+                db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline.id).all()}
+    target_orders = {step.step_key: step.execution_order for step in step_inputs}
+    for key, record in existing.items():
+        if key not in target_orders:
+            db.delete(record)
+        elif record.execution_order != target_orders[key]:
+            # Valid positions start at 1. Park movers in unique negative slots until all destinations are free.
+            record.execution_order = -record.execution_order
     db.flush()
+
     for step in sorted(step_inputs, key=lambda item: item.execution_order):
-        db.add(PipelineStep(
-            pipeline_id=pipeline.id,
-            step_key=step.step_key,
-            name=step.name,
-            step_type=step.step_type,
-            configuration_json=step.configuration,
-            dependencies_json=step.dependencies,
-            execution_order=step.execution_order,
-        ))
+        record = existing.get(step.step_key)
+        if record is None:
+            record = PipelineStep(pipeline_id=pipeline.id, step_key=step.step_key)
+            db.add(record)
+        record.name = step.name
+        record.step_type = step.step_type
+        record.configuration_json = step.configuration
+        record.dependencies_json = step.dependencies
+        record.execution_order = step.execution_order
 
 
 @router.post("/{workspace_id}/pipelines", status_code=status.HTTP_201_CREATED)
@@ -100,7 +112,7 @@ def get_pipeline(workspace_id: UUID, pipeline_id: UUID, db: Session = Depends(ge
 @router.patch("/{workspace_id}/pipelines/{pipeline_id}")
 def update_pipeline(workspace_id: UUID, pipeline_id: UUID, payload: PipelineUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
-    pipeline = scoped_pipeline(db, workspace_id, pipeline_id)
+    pipeline = scoped_pipeline(db, workspace_id, pipeline_id, for_update=True)
     if payload.name is not None:
         duplicate = db.query(Pipeline).filter(Pipeline.workspace_id == workspace_id, Pipeline.name == payload.name, Pipeline.id != pipeline.id).first()
         if duplicate:

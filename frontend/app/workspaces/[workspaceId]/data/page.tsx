@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -85,11 +86,19 @@ function formatIcon(format: string) {
   return FileText;
 }
 
-export default function DataExplorerPage({ params }: { params: Promise<{ workspaceId: string }> }) {
+export default function DataExplorerPage({ params, searchParams }: {
+  params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ dataset_id?: string | string[] }>;
+}) {
   const { workspaceId } = use(params);
+  const query = use(searchParams);
+  const datasetId = Array.isArray(query.dataset_id) ? query.dataset_id[0] : query.dataset_id;
+  const router = useRouter();
+  const detailsRef = useRef<HTMLElement>(null);
   const { user } = useAuth();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [selected, setSelected] = useState<Dataset | null>(null);
+  const [loadedDataset, setLoadedDataset] = useState<Dataset | null>(null);
+  const selected = loadedDataset?.id === datasetId ? loadedDataset : null;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [schema, setSchema] = useState<{ format: string; columns: { name: string; type: string; nullable: boolean }[] } | null>(null);
   const [search, setSearch] = useState("");
@@ -159,24 +168,42 @@ export default function DataExplorerPage({ params }: { params: Promise<{ workspa
     });
   }, [user, workspaceId]);
 
-  const selectDataset = async (dataset: Dataset) => {
-    setSelected(dataset);
-    setDetailTab("overview");
-    setPreview(null);
-    setSchema(null);
-    setError("");
-    const [schemaResult, previewResult] = await Promise.all([
-      api<{ format: string; columns: { name: string; type: string; nullable: boolean }[] }>(
-        `/api/v1/workspaces/${workspaceId}/datasets/${dataset.id}/schema`,
-      ),
-      dataset.ingestion_status === "COMPLETED"
-        ? api<Preview>(`/api/v1/workspaces/${workspaceId}/datasets/${dataset.id}/preview?limit=100`)
-        : Promise.resolve({} as { data?: Preview; error?: string }),
-    ]);
-    if (schemaResult.data) setSchema(schemaResult.data);
-    if (previewResult.data) setPreview(previewResult.data);
-    if (previewResult.error) setError(previewResult.error);
-  };
+  useEffect(() => {
+    if (!user || !datasetId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const path = `/api/v1/workspaces/${workspaceId}/datasets/${encodeURIComponent(datasetId)}`;
+    async function loadDetails() {
+      const result = await api<Dataset>(path, { signal });
+      if (signal.aborted) return;
+      if (!result.data) {
+        setLoadedDataset(null);
+        setError(result.error ?? "Dataset unavailable.");
+        return;
+      }
+      setLoadedDataset(result.data);
+      setDetailTab("overview");
+      setPreview(null);
+      setSchema(null);
+      setError("");
+      const [schemaResult, previewResult] = await Promise.all([
+        api<NonNullable<typeof schema>>(`${path}/schema`, { signal }),
+        result.data.ingestion_status === "COMPLETED"
+          ? api<Preview>(`${path}/preview?limit=100`, { signal })
+          : undefined,
+      ]);
+      if (signal.aborted) return;
+      if (schemaResult.data) setSchema(schemaResult.data);
+      if (previewResult?.data) setPreview(previewResult.data);
+      if (previewResult?.error) setError(previewResult.error);
+    }
+    void loadDetails();
+    return () => controller.abort();
+  }, [datasetId, user, workspaceId]);
+
+  useEffect(() => {
+    if (selected) detailsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   const [uploadConfig, setUploadConfig] = useState<UploadConfig | null>(null);
 
@@ -354,7 +381,8 @@ export default function DataExplorerPage({ params }: { params: Promise<{ workspa
     if (result.error) setError(result.error);
     else {
       setNotice("Dataset deleted.");
-      setSelected(null);
+      setLoadedDataset(null);
+      router.replace(`/workspaces/${workspaceId}/data`, { scroll: false });
       setPreview(null);
       setSchema(null);
       setDeleteTarget(null);
@@ -449,7 +477,7 @@ export default function DataExplorerPage({ params }: { params: Promise<{ workspa
                     {datasets.map((dataset) => {
                       const Icon = formatIcon(dataset.file_format);
                       return (
-                        <tr key={dataset.id} onClick={() => void selectDataset(dataset)} className={`cursor-pointer text-sm transition-colors ${selected?.id === dataset.id ? "bg-[var(--surface-hover)]" : "hover:bg-[var(--surface-raised)]"}`}>
+                        <tr key={dataset.id} onClick={() => router.push(`?dataset_id=${encodeURIComponent(dataset.id)}`, { scroll: false })} className={`cursor-pointer text-sm transition-colors ${selected?.id === dataset.id ? "bg-[var(--surface-hover)]" : "hover:bg-[var(--surface-raised)]"}`}>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)]"><Icon size={16} /></div>
@@ -478,7 +506,7 @@ export default function DataExplorerPage({ params }: { params: Promise<{ workspa
             )}
           </section>
 
-          <aside className="min-w-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <aside ref={detailsRef} className="min-w-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
             {!selected ? (
               <div className="grid min-h-[620px] place-items-center p-8 text-center">
                 <div><p className="font-medium">Dataset details</p><p className="mt-1 text-sm text-[var(--muted)]">Select a dataset to inspect metadata and preview data.</p></div>

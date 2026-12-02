@@ -41,6 +41,21 @@ from app.engines.catalog_resolver import resolve_catalog
 router = APIRouter(prefix="/workspaces", tags=["sql"])
 
 
+@router.post("/{workspace_id}/sql/format")
+def format_sql(
+    workspace_id: UUID,
+    payload: SQLAnalyzeRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    membership(db, workspace_id, user.id)
+    try:
+        validate_read_only_sql(payload.sql)
+    except SQLValidationError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=safe_error(error)) from error
+    return {"sql": sqlglot.parse_one(payload.sql, dialect="duckdb").sql(dialect="duckdb", pretty=True)}
+
+
 @router.post("/{workspace_id}/sql/analyze")
 def analyze_sql(
     workspace_id: UUID,

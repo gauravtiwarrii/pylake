@@ -172,6 +172,33 @@ def test_catalog_search_filter_pagination_and_cross_workspace(environment):
     assert catalog.status_code == 404
 
 
+def test_pipeline_update_swaps_existing_steps_and_reuses_removed_position(environment):
+    client, _ = environment
+    workspace_id, headers = login_workspace(client, "reorder@example.com", "pipeline-reorder")
+    steps = [
+        {"step_key": key, "name": key, "step_type": "SOURCE_DATASET", "execution_order": order}
+        for order, key in enumerate(["first", "second", "obsolete"], start=1)
+    ]
+    collection = f"/api/v1/workspaces/{workspace_id}/pipelines"
+    created = client.post(collection, json={"name": "Reorder", "steps": steps}, headers=headers)
+    assert created.status_code == 201, created.text
+    url = f"{collection}/{created.json()['id']}"
+    originals = {step["step_key"]: step["id"] for step in client.get(url).json()["steps"]}
+
+    steps[0]["execution_order"] = 2
+    steps[1]["execution_order"] = 1
+    steps[2] = {**steps[2], "step_key": "replacement", "name": "Replacement"}
+    updated = client.patch(url, json={"steps": steps}, headers=headers)
+    assert updated.status_code == 200, updated.text
+
+    result = client.get(url).json()["steps"]
+    assert [(step["step_key"], step["execution_order"]) for step in result] == [
+        ("second", 1), ("first", 2), ("replacement", 3)
+    ]
+    assert [step["id"] for step in result[:2]] == [originals["second"], originals["first"]]
+    assert result[2]["id"] not in originals.values()
+
+
 def test_upload_pipeline_worker_gold_materialization_and_sql(environment):
     client, _ = environment
     workspace_id, headers = login_workspace(client, "pipeline-e2e@example.com", "pipeline-e2e")

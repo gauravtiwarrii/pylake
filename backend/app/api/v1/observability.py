@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -10,6 +11,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.models.entities import (
     AuditLog,
+    Pipeline,
     PipelineRun,
     PipelineStepRun,
     RunStatus,
@@ -19,6 +21,41 @@ from app.models.entities import (
 )
 
 router = APIRouter(prefix="/workspaces", tags=["observability"])
+
+
+@router.get("/{workspace_id}/activity")
+def workspace_activity(
+    workspace_id: UUID,
+    days: int = Query(default=7, ge=1, le=30),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    membership(db, workspace_id, user.id)
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = today - timedelta(days=days - 1)
+    day = func.date(PipelineRun.created_at)
+    counts = db.query(day, PipelineRun.status, func.count(PipelineRun.id)).filter(
+        PipelineRun.workspace_id == workspace_id,
+        PipelineRun.created_at >= start,
+    ).group_by(day, PipelineRun.status).all()
+    buckets = {
+        (start + timedelta(days=offset)).date().isoformat(): {status.value: 0 for status in RunStatus}
+        for offset in range(days)
+    }
+    for date, status, count in counts:
+        if str(date) in buckets:
+            buckets[str(date)][status.value] = count
+    latest = db.query(PipelineRun, Pipeline.name).join(Pipeline).filter(
+        PipelineRun.workspace_id == workspace_id,
+    ).order_by(PipelineRun.created_at.desc()).limit(6).all()
+    return {
+        "days": [{"date": date, "counts": counts} for date, counts in buckets.items()],
+        "recent": [
+            {"id": run.id, "pipeline_id": run.pipeline_id, "name": name, "status": run.status,
+             "duration_ms": run.duration_ms, "created_at": run.created_at}
+            for run, name in latest
+        ],
+    }
 
 
 @router.get("/{workspace_id}/pipelines/metrics")

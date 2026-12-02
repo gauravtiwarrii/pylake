@@ -1,86 +1,30 @@
-import { useId } from "react";
+type MarkProps = { size?: number; className?: string; label?: string };
+type WordmarkProps = { theme?: "dark" | "light"; className?: string };
 
-type PyLakeIconProps = {
-  size?: number;
-  className?: string;
-  label?: string;
-};
-
-type PyLakeWordmarkProps = {
-  theme?: "dark" | "light";
-  className?: string;
-};
-
-type PyLakeLogoProps = {
-  theme?: "dark" | "light";
-  size?: number;
-  className?: string;
-};
-
-export function PyLakeIcon({ size = 32, className, label }: PyLakeIconProps) {
-  const gradientId = `pylake-mark-${useId()}`;
-
+export function PyLakeIcon({ size = 32, className, label }: MarkProps) {
   return (
-    <svg
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
-      className={className}
-      fill="none"
-      height={size}
-      role={label ? "img" : undefined}
-      viewBox="0 0 64 64"
-      width={size}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <linearGradient id={gradientId} x1="7" x2="56" y1="8" y2="56" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#12C8ED" />
-          <stop offset=".48" stopColor="#168BFF" />
-          <stop offset="1" stopColor="#773BFF" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M12 52V11h22a15 15 0 1 1 0 30H18"
-        stroke={`url(#${gradientId})`}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="8"
-      />
-      <path
-        d="M9 46c7-8 14-9 22-5s15 3 24-4M9 55c7-7 14-8 22-4s15 2 24-4"
-        stroke={`url(#${gradientId})`}
-        strokeLinecap="round"
-        strokeWidth="4"
-      />
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className}
+      role={label ? "img" : undefined} aria-hidden={label ? undefined : true} aria-label={label}>
+      <path d="M20 2 37 13 20 38 3 13Z" fill="#5F548B" />
+      <path d="m20 2 5 11H3Z" fill="#D4CFFC" />
+      <path d="m20 2 17 11H25Z" fill="#9082C3" />
+      <path d="m3 13 12 2 5 23Z" fill="#8276BB" />
+      <path d="m15 15 10-2-5 25Z" fill="#B5A7F3" />
+      <path d="m25 13 12 0-17 25Z" fill="#51456F" />
+      <path d="m3 13 12 2L20 2" stroke="#F2EEFF" strokeOpacity=".62" strokeWidth=".65" />
     </svg>
   );
 }
 
-export function PyLakeWordmark({ theme = "dark", className }: PyLakeWordmarkProps) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex items-baseline font-semibold tracking-[-0.06em] ${
-        theme === "dark" ? "text-white" : "text-[#0B0B12]"
-      } ${className ?? ""}`}
-    >
-      <span>Py</span>
-      <span className="bg-gradient-to-r from-[#12C8ED] via-[#168BFF] to-[#773BFF] bg-clip-text text-transparent">
-        Lake
-      </span>
-    </span>
-  );
+export function PyLakeWordmark({ className }: WordmarkProps) {
+  return <span aria-hidden="true" className={`font-semibold tracking-[-0.055em] ${className ?? ""}`}>PyLake</span>;
 }
 
-export function PyLakeLogo({ theme = "dark", size = 32, className }: PyLakeLogoProps) {
+export function PyLakeLogo({ size = 32, className }: WordmarkProps & MarkProps) {
   return (
-    <span
-      aria-label="PyLake"
-      className={`inline-flex items-center gap-2.5 ${className ?? ""}`}
-      role="img"
-    >
+    <span role="img" aria-label="PyLake" className={`inline-flex items-center gap-2 ${className ?? ""}`}>
       <PyLakeIcon size={size} />
-      <PyLakeWordmark theme={theme} className="text-[1.05rem]" />
+      <PyLakeWordmark className="text-[1.22rem]" />
     </span>
   );
 }

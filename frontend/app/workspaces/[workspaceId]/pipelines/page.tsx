@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
@@ -13,11 +14,21 @@ type Run = { id: string; status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" |
 type StepRun = { id: string; status: string; duration_ms: number | null; rows_processed: number | null; output_metadata_json: Record<string, unknown>; error_message: string | null };
 type RepeatedFailures = { repeated: boolean; consecutive_failures: number; classification: string | null };
 
-export default function PipelinesPage({ params }: { params: Promise<{ workspaceId: string }> }) {
+export default function PipelinesPage({ params, searchParams }: {
+  params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ pipeline?: string | string[] }>;
+}) {
   const { workspaceId } = use(params);
+  const query = use(searchParams);
+  const pipelineId = Array.isArray(query.pipeline) ? query.pipeline[0] : query.pipeline;
+  const router = useRouter();
+  const detailsRef = useRef<HTMLElement>(null);
+  const runRequest = useRef<AbortController | null>(null);
   const { user } = useAuth();
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [selected, setSelected] = useState<Pipeline | null>(null);
+  const [loadedPipeline, setLoadedPipeline] = useState<Pipeline | null>(null);
+  const selected = loadedPipeline?.id === pipelineId ? loadedPipeline : null;
+  const [revision, setRevision] = useState(0);
   const [steps, setSteps] = useState<Step[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
@@ -72,7 +83,7 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
     else {
       setStepName("");
       setStepConfig("{}");
-      await selectPipeline(selected);
+      setRevision((version) => version + 1);
     }
   };
 
@@ -92,22 +103,36 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
     return () => window.clearTimeout(timeout);
   }, [load, user]);
 
-  const selectPipeline = async (pipeline: Pipeline) => {
-    setSelected(pipeline);
-    setActiveRun(null);
-    setDiagnosis(null);
-    setStepRuns([]);
-    setError("");
-    const [detail, runList] = await Promise.all([
-      api<{ pipeline: Pipeline; steps: Step[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}`),
-      api<Run[]>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}/runs`),
-    ]);
-    const repeated = await api<RepeatedFailures>(`/api/v1/workspaces/${workspaceId}/pipelines/${pipeline.id}/repeated-failures`);
-    if (detail.error) setError(detail.error);
-    else setSteps(detail.data?.steps ?? []);
-    if (!runList.error) setRuns(runList.data ?? []);
-    setRepeatedFailures(repeated.error ? null : repeated.data ?? null);
-  };
+  useEffect(() => {
+    if (!user || !pipelineId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const path = `/api/v1/workspaces/${workspaceId}/pipelines/${encodeURIComponent(pipelineId)}`;
+    Promise.all([
+      api<{ pipeline: Pipeline; steps: Step[] }>(path, { signal }),
+      api<Run[]>(`${path}/runs`, { signal }),
+      api<RepeatedFailures>(`${path}/repeated-failures`, { signal }),
+    ]).then(([detail, runList, repeated]) => {
+      if (signal.aborted) return;
+      setLoadedPipeline(detail.data?.pipeline ?? null);
+      setSteps(detail.data?.steps ?? []);
+      setRuns(runList.data ?? []);
+      setRepeatedFailures(repeated.data ?? null);
+      setActiveRun(null);
+      setDiagnosis(null);
+      setStepRuns([]);
+      setError(detail.error ?? runList.error ?? "");
+    });
+    return () => {
+      controller.abort();
+      runRequest.current?.abort();
+    };
+  }, [pipelineId, revision, user, workspaceId]);
+
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (selectedId) detailsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selectedId]);
 
   const createPipeline = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -130,19 +155,24 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
     setError("");
     const response = await api<Run>(`/api/v1/workspaces/${workspaceId}/pipelines/${selected.id}/runs`, { method: "POST" });
     if (response.error) setError(response.error);
-    else await selectPipeline(selected);
+    else setRevision((version) => version + 1);
   };
 
   const viewRun = async (run: Run) => {
+    runRequest.current?.abort();
+    const controller = new AbortController();
+    runRequest.current = controller;
+    const { signal } = controller;
     setActiveRun(run);
     setDiagnosis(null);
     setDiagnosisLoading(run.status === "FAILED");
     const [response, diagnosisResponse] = await Promise.all([
-      api<{ run: Run; steps: StepRun[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/logs`),
+      api<{ run: Run; steps: StepRun[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/logs`, { signal }),
       run.status === "FAILED"
-        ? api<FailureDiagnosis>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/diagnosis`)
+        ? api<FailureDiagnosis>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/diagnosis`, { signal })
         : Promise.resolve({ data: null, error: null }),
     ]);
+    if (signal.aborted) return;
     if (response.error) setError(response.error);
     else {
       setActiveRun(response.data?.run ?? run);
@@ -187,7 +217,7 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
             {pipelines.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted)]">No pipelines created.</div>
             ) : pipelines.map((pipeline) => (
-              <button key={pipeline.id} onClick={() => void selectPipeline(pipeline)} aria-pressed={selected?.id === pipeline.id} className={`w-full rounded-xl border p-4 text-left transition-colors ${selected?.id === pipeline.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"}`}>
+              <button key={pipeline.id} onClick={() => router.push(`?pipeline=${encodeURIComponent(pipeline.id)}`, { scroll: false })} aria-pressed={selected?.id === pipeline.id} className={`w-full rounded-xl border p-4 text-left transition-colors ${selected?.id === pipeline.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"}`}>
                 <p className="font-medium">{pipeline.name}</p>
                 <p className="mt-1 text-xs text-[var(--muted)]">{pipeline.status}</p>
                 {pipeline.description && <p className="mt-3 text-sm text-[var(--muted)]">{pipeline.description}</p>}
@@ -195,7 +225,7 @@ export default function PipelinesPage({ params }: { params: Promise<{ workspaceI
             ))}
           </section>
 
-          <section className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)]">
+          <section ref={detailsRef} className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)]">
             {!selected ? (
               <p className="text-sm text-[var(--muted)]">Select a pipeline to view steps and runs.</p>
             ) : (
