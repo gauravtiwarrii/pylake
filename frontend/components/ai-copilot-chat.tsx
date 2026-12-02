@@ -43,6 +43,7 @@ type Draft = {
 type Mode = "simple" | "detailed" | "technical";
 
 type Props = {
+  suggestion?: {text:string;version:number};
   workspaceId: string;
   compact?: boolean;
   onClose?: () => void;
@@ -150,7 +151,7 @@ function renderAssistantMarkdown(content: string): ReactNode[] {
   return blocks;
 }
 
-export function AICopilotChat({ workspaceId, compact = false, onClose, pageContext }: Props) {
+export function AICopilotChat({ workspaceId, compact = false, onClose, pageContext, suggestion }: Props) {
   const pathname = usePathname();
   const searchString = useSyncExternalStore(
     subscribeToSearchString,
@@ -164,6 +165,11 @@ export function AICopilotChat({ workspaceId, compact = false, onClose, pageConte
   const [conversationId, setConversationId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
+  useEffect(() => {
+    if (!suggestion?.text) return;
+    const timer = setTimeout(() => setPrompt(suggestion.text), 0);
+    return () => clearTimeout(timer);
+  }, [suggestion]);
   const [mode, setMode] = useState<Mode>("detailed");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);

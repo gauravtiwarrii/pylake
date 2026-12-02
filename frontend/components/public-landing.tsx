@@ -1,597 +1,158 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Github, Menu, X } from "lucide-react";
-import { PyLakeIcon, PyLakeLogo } from "@/components/pylake-brand";
+import { useEffect, useRef, useState } from "react";
+import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Boxes, Braces, Check, ChevronDown, Code2, Database, FileText, GitBranch, Github, GraduationCap, Layers3, Menu, Moon, Network, Play, Sparkles, Sun, Users, Workflow, X } from "lucide-react";
+import { PyLakeLogo } from "@/components/pylake-brand";
+import { useTheme } from "@/components/theme-provider";
+import { PublicDemo } from "./public-demo";
 import styles from "./public-landing.module.css";
 
-const repositoryUrl = "https://github.com/gauravtiwarrii/pylake";
-const documentationUrl = `${repositoryUrl}#readme`;
-
-const navigation: { label: string; href: string; external?: boolean }[] = [
-  { label: "Platform", href: "#platform" },
-  { label: "Features", href: "#features" },
-  { label: "Documentation", href: documentationUrl, external: true },
-  { label: "About", href: "#about" },
+const repo = "https://github.com/gauravtiwarrii/pylake";
+const readme = repo + "#readme";
+const docs = (file: string) => `${repo}/blob/main/docs/${file}.md`;
+const nav = [
+  ["Product", "#product"], ["Solutions", "#solutions"], ["Developers", "#developers"],
+  ["Resources", "#resources"], ["Documentation", readme],
 ];
+
+const layers = [
+  { name: "Bronze", label: "Raw ingestion", text: "Keep the original upload and its source metadata.", asset: "orders.csv", x: 20, y: 72 },
+  { name: "Silver", label: "Refined tables", text: "Clean, type, and version your data as Parquet.", asset: "silver.orders", x: 59, y: 50 },
+  { name: "Gold", label: "Analytics-ready", text: "Publish versioned tables for analytics and SQL.", asset: "gold.orders", x: 73, y: 27 },
+];
+function TerrainExplorer() {
+  const [selected, setSelected] = useState(1);
+  const layer = layers[selected];
+  return <figure className={styles.terrain}>
+    <div className={styles.terrainStage} role="img" aria-label={`Lakehouse terrain showing ${layer.name} selected. ${layer.text}`}>
+      <div className={styles.terrainImage} />
+      <svg className={styles.streams} viewBox="0 0 760 560" aria-hidden="true">
+        <path d="M6 356h58l72 41h88l54-31 39 22h90l78-46h126l72-42h74" />
+        <path d="m23 383 62 36h103l52 30h77l92-54h93l50-29h112l78-45" />
+      </svg>
+      <span aria-hidden="true" className={styles.terrainPin} style={{left: layer.x + "%", top: layer.y + "%"}}><i />{layer.asset}</span>
+    </div>
+    <figcaption>
+      <div className={styles.layerTabs} aria-label="Explore lakehouse layers">{layers.map((item, index) =>
+        <button type="button" onClick={() => setSelected(index)} aria-pressed={selected === index} key={item.name}><i />{item.name}</button>
+      )}</div>
+      <span className={styles.terrainDetail} aria-live="polite"><strong>{layer.label}</strong> {layer.text}</span>
+    </figcaption>
+  </figure>;
+}
 
 const capabilities = [
-  {
-    number: "01",
-    title: "Data Engineering",
-    description:
-      "Ingest CSV, JSON, NDJSON, Parquet, and XLSX datasets, then follow each source through its lifecycle.",
-    label: "INGEST · TRACE · SHAPE",
-  },
-  {
-    number: "02",
-    title: "Lakehouse Architecture",
-    description:
-      "Keep immutable Bronze, Silver, and Gold versions connected with schema, quality, and lineage details.",
-    label: "BRONZE · SILVER · GOLD",
-  },
-  {
-    number: "03",
-    title: "SQL Analytics",
-    description:
-      "Explore Silver and Gold tables with guarded, read-only SQL powered by DuckDB.",
-    label: "DUCKDB · SQLGLOT",
-  },
-  {
-    number: "04",
-    title: "Workflow Orchestration",
-    description:
-      "Compose dependency-aware pipeline steps, schedule runs, and inspect run logs and status.",
-    label: "PIPELINES · SCHEDULES",
-  },
-  {
-    number: "05",
-    title: "AI Everywhere",
-    description:
-      "Optional workspace-aware AI assists with dataset analysis and SQL, transformation, and pipeline drafts. Suggestions are validated, never auto-run.",
-    label: "OPTIONAL AI COPILOT",
-  },
-  {
-    number: "06",
-    title: "Data Quality & Governance",
-    description:
-      "Inspect schemas, nulls, duplicates, version history, lineage, and workspace-scoped audit activity.",
-    label: "QUALITY · LINEAGE · AUDIT",
-  },
+  { title: "Ingest & refine", text: "Bring files into Bronze. Clean, type, and promote new versions without losing the source.", icon: ArrowDownToLine, href: repo + "#milestone-3-data-ingestion" },
+  { title: "Query & explore", text: "Write read-only SQL against Silver and Gold tables with a workspace-aware catalog.", icon: Braces, href: "#sql" },
+  { title: "Build & operate", text: "Compose pipeline steps, schedule work, and trace a failed run to its recorded evidence.", icon: Workflow, href: "#pipelines" },
 ];
 
-const architecture = [
-  { number: "01", title: "Ingest", detail: "CSV · JSON · Parquet · XLSX" },
-  { number: "02", title: "Version", detail: "Bronze · Silver · Gold" },
-  { number: "03", title: "Transform", detail: "Polars · DuckDB" },
-  { number: "04", title: "Orchestrate", detail: "Dependency-aware pipelines" },
-  { number: "05", title: "Analyze", detail: "Guarded, read-only SQL" },
-  { number: "06", title: "Assist", detail: "Optional AI Copilot" },
-];
-
-function EcosystemArtwork() {
-  return (
-    <div className={styles.artworkFrame}>
-      <div className={styles.artworkGlow} aria-hidden="true" />
-      <svg
-        className={styles.artwork}
-        viewBox="0 0 720 620"
-        role="img"
-        aria-labelledby="ecosystem-title ecosystem-description"
-      >
-        <title id="ecosystem-title">PyLake connected data ecosystem</title>
-        <desc id="ecosystem-description">
-          Three medallion layers orbit a lakehouse core, connected by fine data
-          flows.
-        </desc>
-        <defs>
-          <radialGradient id="core-light">
-            <stop offset="0" stopColor="#12C8ED" stopOpacity=".22" />
-            <stop offset=".52" stopColor="#168BFF" stopOpacity=".08" />
-            <stop offset="1" stopColor="#773BFF" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="flow-blue" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#12C8ED" stopOpacity=".16" />
-            <stop offset=".52" stopColor="#168BFF" stopOpacity=".88" />
-            <stop offset="1" stopColor="#773BFF" stopOpacity=".12" />
-          </linearGradient>
-          <linearGradient id="flow-violet" x1="1" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#773BFF" stopOpacity=".1" />
-            <stop offset=".55" stopColor="#12C8ED" stopOpacity=".76" />
-            <stop offset="1" stopColor="#168BFF" stopOpacity=".08" />
-          </linearGradient>
-          <filter id="soft-glow" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="9" />
-          </filter>
-        </defs>
-
-        <circle cx="370" cy="304" r="248" fill="url(#core-light)" />
-        <circle
-          cx="370"
-          cy="304"
-          r="207"
-          fill="none"
-          stroke="#168BFF"
-          strokeOpacity=".13"
-        />
-        <circle
-          cx="370"
-          cy="304"
-          r="168"
-          fill="none"
-          stroke="#d7d2c4"
-          strokeOpacity=".1"
-          strokeDasharray="1 9"
-        />
-        <ellipse
-          cx="370"
-          cy="304"
-          rx="280"
-          ry="112"
-          transform="rotate(-28 370 304)"
-          fill="none"
-          stroke="url(#flow-blue)"
-          strokeWidth="1.2"
-        />
-        <ellipse
-          cx="370"
-          cy="304"
-          rx="254"
-          ry="92"
-          transform="rotate(32 370 304)"
-          fill="none"
-          stroke="url(#flow-violet)"
-          strokeWidth="1"
-        />
-        <path
-          d="M92 380C178 342 208 186 329 167c116-18 169 89 285 34"
-          fill="none"
-          stroke="#773BFF"
-          strokeOpacity=".54"
-          strokeWidth="1"
-        />
-        <path
-          d="M130 221c84 88 125 218 250 235 96 14 150-83 235-87"
-          fill="none"
-          stroke="#12C8ED"
-          strokeOpacity=".38"
-          strokeWidth="1"
-        />
-        <path
-          d="M172 130c112 53 131 156 217 174s119-79 197-115"
-          fill="none"
-          stroke="#168BFF"
-          strokeOpacity=".32"
-          strokeWidth="1"
-        />
-        <circle cx="370" cy="304" r="83" fill="#0B0B12" stroke="#168BFF" strokeOpacity=".45" />
-        <circle cx="370" cy="304" r="68" fill="none" stroke="#A1A1AA" strokeOpacity=".12" />
-        <circle cx="370" cy="304" r="91" fill="#168BFF" fillOpacity=".08" filter="url(#soft-glow)" />
-        <path
-          d="M338 306l32-19 32 19-32 19-32-19Z"
-          fill="none"
-          stroke="#12C8ED"
-          strokeOpacity=".84"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M338 306v18l32 19 32-19v-18M370 325v18"
-          fill="none"
-          stroke="#773BFF"
-          strokeOpacity=".52"
-          strokeWidth="1.1"
-        />
-        <text
-          x="370"
-          y="374"
-          textAnchor="middle"
-          fill="#A1A1AA"
-          fontSize="9"
-          letterSpacing="3"
-        >
-          PYLAKE CORE
-        </text>
-
-        <g className={styles.orbit}>
-          <circle cx="155" cy="186" r="22" fill="#0B0B12" stroke="#773BFF" strokeOpacity=".68" />
-          <circle cx="155" cy="186" r="4" fill="#773BFF" />
-        </g>
-        <g>
-          <circle cx="574" cy="204" r="18" fill="#0B0B12" stroke="#12C8ED" strokeOpacity=".76" />
-          <circle cx="574" cy="204" r="3.5" fill="#12C8ED" />
-        </g>
-        <g>
-          <circle cx="552" cy="453" r="24" fill="#0B0B12" stroke="#168BFF" strokeOpacity=".72" />
-          <circle cx="552" cy="453" r="4" fill="#168BFF" />
-        </g>
-        <circle cx="262" cy="104" r="2" fill="#12C8ED" />
-        <circle cx="481" cy="115" r="1.6" fill="#773BFF" />
-        <circle cx="116" cy="300" r="1.8" fill="#168BFF" />
-        <circle cx="620" cy="347" r="1.8" fill="#12C8ED" />
-        <circle cx="290" cy="508" r="1.6" fill="#773BFF" />
-
-        <g fill="#A1A1AA" fontSize="10" letterSpacing="1.5">
-          <text x="114" y="150">BRONZE</text>
-          <text x="596" y="201">SILVER</text>
-          <text x="580" y="469">GOLD</text>
-        </g>
-      </svg>
-      <div className={styles.artworkCaption}>
-        <span>ONE CONNECTED DATA FLOW</span>
-        <span>BRONZE <i /> SILVER <i /> GOLD</span>
-      </div>
+function ProductFeatures() {
+  return <section className={styles.section} id="product">
+    <div className={styles.heading}><p className={styles.eyebrow}>Platform capabilities</p><h2>One workspace, from<br />source to insight.</h2></div>
+    <div className={styles.caps}>{capabilities.map(({ title, text, icon: Icon, href }) =>
+      <a key={title} href={href}><span className={styles.capIcon}><Icon size={23} strokeWidth={1.5} /></span><h3>{title}</h3><p>{text}</p><ArrowUpRight size={16} className={styles.cardArrow} /></a>)}</div>
+    <div className={styles.sqlSection} id="sql">
+      <div className={styles.heading}><p className={styles.eyebrow}>SQL Studio</p><h2>Explore the data yourself.</h2><p>Choose a query, inspect the source, and run it against eight sample orders.</p></div>
+      <PublicDemo />
     </div>
-  );
+    <div className={styles.products}>
+      <article id="pipelines">
+        <div className={styles.featureArt} aria-hidden="true"><span><Database />Source</span><i /><span><Workflow />Transform</span><i /><span><Check />Validate</span></div>
+        <div><h3>Pipeline orchestration</h3><p>Connect dependencies, set retry limits, and inspect each step in a run.</p><a href={docs("SELF_HEALING_PIPELINES")}>Read the pipeline guide <ArrowRight size={14} /></a></div>
+      </article>
+      <article>
+        <div className={styles.featureArt} aria-hidden="true"><span><Sparkles />Copilot</span><i /><span><Braces />SQL draft</span><i /><span><Check />Review</span></div>
+        <div><h3>Context-aware AI</h3><p>Ask about a dataset or draft a SQL query using an optional provider configured by your operator.</p><a href={docs("AI_COPILOT_USER_GUIDE")}>Explore Copilot <ArrowRight size={14} /></a></div>
+      </article>
+      <article>
+        <div className={styles.featureArt} aria-hidden="true"><span><Activity />Run events</span><i /><span><FileText />Audit log</span></div>
+        <div><h3>Operational observability</h3><p>Review worker health, pipeline outcomes, and workspace audit events in context.</p><a href={repo + "#milestone-7-observability-and-hardening"}>View observability docs <ArrowRight size={14} /></a></div>
+      </article>
+      <article>
+        <div className={styles.featureArt} aria-hidden="true"><span><Layers3 />Versions</span><i /><span><Network />Lineage</span><i /><span><Boxes />Catalog</span></div>
+        <div><h3>Catalog & governance</h3><p>Discover assets, trace upstream dependencies, and review the evidence behind trust scores.</p><a href={docs("TRUST_PASSPORT")}>Read about trust passports <ArrowRight size={14} /></a></div>
+      </article>
+    </div>
+  </section>;
+}
+
+const audiences = [
+  { icon: Code2, title: "Developers", text: "Use FastAPI, DuckDB, and Polars to build and inspect a local data workflow.", href: docs("ARCHITECTURE"), link: "Explore the architecture" },
+  { icon: GraduationCap, title: "Students", text: "Follow one file from its original format to a clean table and your first analytical query.", href: docs("STUDENT_BETA_ONBOARDING"), link: "Follow the walkthrough" },
+  { icon: Users, title: "Data teams", text: "Organize shared assets, pipeline history, and lineage inside role-scoped workspaces.", href: repo + "#milestone-8-data-catalog-and-lineage", link: "Explore catalog and lineage" },
+];
+const faqs = [
+  ["What can I import?", "Upload CSV, JSON, NDJSON, Parquet, and XLSX files. PyLake inspects the schema and stores the original source in the Bronze layer."],
+  ["Can I run PyLake locally?", "Yes. The repository includes Docker Compose and host setup instructions for local development. Choose the setup that fits your environment in the getting-started guide."],
+  ["Do I need an AI provider?", "AI features are optional. Ingestion, SQL, lakehouse tables, pipelines, and trust measurements work independently. An operator can enable a provider for Copilot and generated plans."],
+  ["How are workspace permissions handled?", "Workspaces use Owner, Admin, Editor, and Viewer roles. The backend checks membership and the required role for data, pipeline, and administrative operations."],
+];
+
+function PublicNav() {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const { theme, setTheme } = useTheme();
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+    }
+    function resize() { if (window.innerWidth > 1100) setOpen(false); }
+    window.addEventListener("keydown", dismiss);
+    window.addEventListener("resize", resize);
+    return () => { window.removeEventListener("keydown", dismiss); window.removeEventListener("resize", resize); };
+  }, [open]);
+  const docNav = nav.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>);
+  return <header className={styles.header}><div className={styles.navInner}>
+    <Link className={styles.brand} href="/" aria-label="PyLake home"><PyLakeLogo size={33} /></Link>
+    <nav className={styles.desktopNav} aria-label="Main navigation">{docNav}</nav>
+    <div className={styles.navActions}>
+      <a href={repo} className={styles.repoLink} aria-label="PyLake on GitHub"><Github size={17} /></a>
+      <button type="button" className={styles.iconButton} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`Use ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+      <Link className={styles.signIn} href="/login">Sign in</Link>
+      <Link className={styles.navStart} href="/register">Get started <ArrowRight size={14} /></Link>
+      <button ref={trigger} type="button" className={styles.menuToggle} aria-expanded={open} aria-controls="public-menu" aria-label={open ? "Close navigation" : "Open navigation"} onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+    </div>
+  </div>{open && <nav id="public-menu" className={styles.mobileNav} aria-label="Mobile navigation">{docNav}<a href={repo}>GitHub <ArrowUpRight size={14} /></a><Link href="/login">Sign in</Link></nav>}</header>;
 }
 
 export default function PublicLanding() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !("IntersectionObserver" in window)
-    ) {
-      return;
-    }
-
-    document.documentElement.classList.add("landing-motion-ready");
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add(styles.isVisible);
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12 },
-    );
-    document.querySelectorAll<HTMLElement>("[data-landing-reveal]").forEach((item) => {
-      observer.observe(item);
-    });
-
-    return () => {
-      observer.disconnect();
-      document.documentElement.classList.remove("landing-motion-ready");
-    };
-  }, []);
-
-  return (
-    <div className={styles.site}>
-      <a className={styles.skipLink} href="#main-content">
-        Skip to content
-      </a>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Link className={styles.brand} href="/" aria-label="PyLake home">
-            <PyLakeLogo size={36} />
-          </Link>
-
-          <nav className={styles.desktopNav} aria-label="Main navigation">
-            {navigation.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                target={item.external ? "_blank" : undefined}
-                rel={item.external ? "noreferrer" : undefined}
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className={styles.headerActions}>
-            <a className={styles.githubLink} href={repositoryUrl} target="_blank" rel="noreferrer">
-              <Github size={15} strokeWidth={1.7} />
-              <span>GitHub</span>
-            </a>
-            <Link className={styles.signIn} href="/login">
-              Sign in <ArrowUpRight size={14} />
-            </Link>
-            <Link className={styles.getStarted} href="/register">
-              Get started
-            </Link>
-            <button
-              className={styles.menuButton}
-              type="button"
-              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-navigation"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
+  return <div className={styles.site}>
+    <a className={styles.skip} href="#main">Skip to content</a><PublicNav />
+    <main id="main" tabIndex={-1}>
+      <section className={styles.hero}>
+        <div className={styles.heroInner}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}><i />Open-source lakehouse</p>
+            <h1>The Intelligence<br />Layer for<br /><em>Modern Data</em></h1>
+            <p className={styles.heroText}>Bring raw files, SQL, pipelines, and AI-assisted exploration into one versioned data workspace.</p>
+            <div className={styles.actions}><Link className={styles.primary} href="/register">Get started <ArrowRight size={16} /></Link><a className={styles.secondary} href="#sql"><Play size={13} /> Explore demo</a></div>
           </div>
+          <TerrainExplorer />
         </div>
-        <nav
-          className={styles.mobileNav}
-          id="mobile-navigation"
-          aria-label="Mobile navigation"
-          hidden={!menuOpen}
-        >
-          {navigation.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              target={item.external ? "_blank" : undefined}
-              rel={item.external ? "noreferrer" : undefined}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-              {item.external && <ArrowUpRight size={14} />}
-            </a>
-          ))}
-          <Link href="/login" onClick={() => setMenuOpen(false)}>
-            Sign in <ArrowUpRight size={14} />
-          </Link>
-          <Link className={styles.mobileGetStarted} href="/register" onClick={() => setMenuOpen(false)}>
-            Get started <ArrowRight size={14} />
-          </Link>
-        </nav>
-      </header>
-
-      <main id="main-content">
-        <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={styles.heroAtmosphere} aria-hidden="true" />
-          <div className={styles.heroInner}>
-            <div className={styles.heroCopy}>
-              <p className={styles.eyebrow}>
-                <span className={styles.eyebrowLine} />
-                THE NEXT GENERATION OF DATA ENGINEERING
-              </p>
-              <h1 id="hero-title">
-                Your Data.
-                <br />
-                Your Intelligence.
-                <br />
-                <em>One Platform.</em>
-              </h1>
-              <p className={styles.heroDescription}>
-                Unify data engineering, lakehouse analytics and AI-powered
-                intelligence in one platform built for the next generation of
-                data teams.
-              </p>
-              <div className={styles.heroActions}>
-                <a className={styles.primaryAction} href="#platform">
-                  Explore PyLake <ArrowRight size={16} />
-                </a>
-                <Link className={styles.secondaryAction} href="/register">
-                  Get Started <ArrowUpRight size={16} />
-                </Link>
-              </div>
-              <div className={styles.heroFootnote}>
-                <span>BUILD. ANALYZE. INNOVATE.</span>
-                <span className={styles.footnoteDot} />
-                <span>AI-POWERED LAKEHOUSE PLATFORM</span>
-              </div>
-            </div>
-            <div className={styles.heroVisual}>
-              <EcosystemArtwork />
-            </div>
-          </div>
-          <a className={styles.scrollCue} href="#platform" aria-label="Scroll to platform">
-            <span>SCROLL TO EXPLORE</span>
-            <span className={styles.scrollLine} />
-          </a>
-        </section>
-
-        <section className={`${styles.platformSection} ${styles.reveal}`} id="platform" data-landing-reveal>
-          <div className={styles.sectionEyebrow}>AI-POWERED LAKEHOUSE PLATFORM</div>
-          <div className={styles.platformGrid}>
-            <h2>
-              One Platform.
-              <br />
-              Every Data.
-              <br />
-              <em>Infinite Possibilities.</em>
-            </h2>
-            <div className={styles.platformCopy}>
-              <p>
-                Build and operate data products in one place. Move from source
-                files to versioned lakehouse tables, guarded SQL, repeatable
-                pipelines, and optional AI assistance without losing context.
-              </p>
-              <a href="#features" className={styles.textLink}>
-                See what connects <ArrowRight size={15} />
-              </a>
-            </div>
-          </div>
-          <div className={styles.flowRule} aria-hidden="true">
-            <span>INGEST</span>
-            <i />
-            <span>REFINE</span>
-            <i />
-            <span>UNDERSTAND</span>
-            <i />
-            <span>DELIVER</span>
-          </div>
-        </section>
-
-        <section className={`${styles.featuresSection} ${styles.reveal}`} id="features" data-landing-reveal>
-          <div className={styles.sectionHeading}>
-            <div>
-              <div className={styles.sectionEyebrow}>THE PLATFORM</div>
-              <h2>
-                One flow.
-                <br />
-                <em>Every essential.</em>
-              </h2>
-            </div>
-            <p>
-              A focused set of tools for the real work of building and operating
-              data products.
-            </p>
-          </div>
-          <div className={styles.capabilityList}>
-            {capabilities.map((capability) => (
-              <article className={styles.capability} key={capability.number}>
-                <span className={styles.capabilityNumber}>{capability.number}</span>
-                <div className={styles.capabilityMain}>
-                  <span className={styles.capabilityLabel}>{capability.label}</span>
-                  <h3>{capability.title}</h3>
-                </div>
-                <p>{capability.description}</p>
-                <span className={styles.capabilityArrow} aria-hidden="true">
-                  <ArrowUpRight size={16} />
-                </span>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className={`${styles.layersSection} ${styles.reveal}`} data-landing-reveal>
-          <div className={styles.layersIntro}>
-            <div className={styles.sectionEyebrow}>THE MEDALLION MODEL</div>
-            <h2>
-              Raw to ready.
-              <br />
-              <em>With the story intact.</em>
-            </h2>
-            <p>
-              Each layer adds meaning while keeping its source and version
-              connected. Move forward with context, not copies you can’t trace.
-            </p>
-          </div>
-          <div className={styles.layerFlow}>
-            <article className={`${styles.layer} ${styles.bronze}`}>
-              <span className={styles.layerIndex}>01 / SOURCE</span>
-              <span className={styles.layerOrb} aria-hidden="true">
-                <span />
-              </span>
-              <h3>Bronze</h3>
-              <p>Original ingested data, preserved as the starting point.</p>
-              <span className={styles.layerMeta}>LAND AS RECEIVED</span>
-            </article>
-            <div className={styles.layerConnector} aria-hidden="true">
-              <span />
-              <ArrowRight size={15} />
-            </div>
-            <article className={`${styles.layer} ${styles.silver}`}>
-              <span className={styles.layerIndex}>02 / REFINE</span>
-              <span className={styles.layerOrb} aria-hidden="true">
-                <span />
-              </span>
-              <h3>Silver</h3>
-              <p>Cleaned and transformed versions, with quality in view.</p>
-              <span className={styles.layerMeta}>SHAPE WITH CONTEXT</span>
-            </article>
-            <div className={styles.layerConnector} aria-hidden="true">
-              <span />
-              <ArrowRight size={15} />
-            </div>
-            <article className={`${styles.layer} ${styles.gold}`}>
-              <span className={styles.layerIndex}>03 / ANALYZE</span>
-              <span className={styles.layerOrb} aria-hidden="true">
-                <span />
-              </span>
-              <h3>Gold</h3>
-              <p>Analytics-ready tables for read-only SQL and downstream work.</p>
-              <span className={styles.layerMeta}>MAKE IT USEFUL</span>
-            </article>
-          </div>
-        </section>
-
-        <section className={`${styles.architectureSection} ${styles.reveal}`} id="architecture" data-landing-reveal>
-          <div className={styles.sectionHeading}>
-            <div>
-              <div className={styles.sectionEyebrow}>UNDER THE SURFACE</div>
-              <h2>
-                A clear path
-                <br />
-                <em>through the stack.</em>
-              </h2>
-            </div>
-            <p>
-              Familiar, open technologies. A straightforward path from source
-              files to workspace analytics.
-            </p>
-          </div>
-          <ol className={styles.architectureFlow}>
-            {architecture.map((step, index) => (
-              <li className={styles.architectureStep} key={step.number}>
-                <span className={styles.architectureNumber}>{step.number}</span>
-                <h3>{step.title}</h3>
-                <p>{step.detail}</p>
-                {index < architecture.length - 1 && (
-                  <span className={styles.architectureArrow} aria-hidden="true">
-                    <ArrowRight size={14} />
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-          <p className={styles.architectureNote}>
-            The API and worker share workspace-scoped metadata and execution
-        state. Storage can use local files or private MinIO.
-          </p>
-        </section>
-
-        <section className={`${styles.openSourceSection} ${styles.reveal}`} id="about" data-landing-reveal>
-          <div className={styles.openSourceMark} aria-hidden="true">
-            <PyLakeIcon size={64} />
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className={styles.openSourceCopy}>
-            <div className={styles.sectionEyebrow}>OPEN BY DESIGN</div>
-            <h2>
-              Built in the open.
-              <br />
-              <em>Made to move forward.</em>
-            </h2>
-            <p>
-              PyLake is an open-source project. Explore the code, follow the
-              roadmap, or help shape what comes next.
-            </p>
-            <div className={styles.openSourceActions}>
-              <a className={styles.primaryAction} href={repositoryUrl} target="_blank" rel="noreferrer">
-                Explore the repository <ArrowUpRight size={16} />
-              </a>
-              <a className={styles.textLink} href={`${repositoryUrl}/issues`} target="_blank" rel="noreferrer">
-                Contribute on GitHub <ArrowUpRight size={15} />
-              </a>
-            </div>
-          </div>
-          <div className={styles.stackList}>
-            <span>THE STACK</span>
-            <p>Next.js <i /> FastAPI <i /> PostgreSQL</p>
-            <p>DuckDB <i /> Polars <i /> MinIO</p>
-            <a href={`${repositoryUrl}/blob/main/LICENSE`} target="_blank" rel="noreferrer">
-              MIT LICENSE <ArrowUpRight size={12} />
-            </a>
-          </div>
-        </section>
-      </main>
-
-      <footer className={styles.footer}>
-        <div className={styles.footerTop}>
-          <Link className={styles.brand} href="/" aria-label="PyLake home">
-            <PyLakeLogo size={34} />
-          </Link>
-          <p>One Platform. Every Data. Infinite Possibilities.</p>
-          <div className={styles.footerLinks}>
-            <a href="#platform">Platform</a>
-            <a href="#features">Features</a>
-            <a href="#about">About</a>
-            <a href={documentationUrl} target="_blank" rel="noreferrer">
-              Docs
-            </a>
-            <a href={repositoryUrl} target="_blank" rel="noreferrer">
-              GitHub <ArrowUpRight size={12} />
-            </a>
-          </div>
+      </section>
+      <div className={styles.stackStrip}><span>Built with</span><strong><Database />DuckDB</strong><strong><Layers3 />Polars</strong><strong><Workflow />FastAPI</strong><strong><Boxes />PostgreSQL</strong></div>
+      <ProductFeatures />
+      <section className={styles.solutionSection} id="solutions"><div className={styles.section}>
+        <div className={styles.heading}><p className={styles.eyebrow}>Solutions</p><h2>A place for your data work.</h2></div>
+        <div className={styles.audiences}>{audiences.map(({ icon: Icon, title, text, href, link }) => <article key={title}><Icon size={25} strokeWidth={1.5} /><h3>{title}</h3><p>{text}</p><a href={href}>{link} <ArrowUpRight size={14} /></a></article>)}</div>
+      </div></section>
+      <section className={styles.section} id="developers"><div className={styles.openSource}>
+        <div className={styles.heading}><p className={styles.eyebrow}><GitBranch size={14} />Open source</p><h2>Look under the hood.</h2><p>Inspect the source, run the stack locally, or contribute improvements. PyLake is available under the MIT license.</p>
+          <div className={styles.actions}><a className={styles.secondary} href={repo}><Github size={16} /> View on GitHub</a><a className={styles.inlineLink} href={repo + "/issues"}>Browse issues <ArrowUpRight size={14} /></a></div>
         </div>
-        <div className={styles.footerBottom}>
-          <span>© 2026 PyLake contributors</span>
-          <a href={`${repositoryUrl}/blob/main/LICENSE`} target="_blank" rel="noreferrer">
-            Open source under MIT
-          </a>
-          <Link href="/login">Sign in</Link>
-        </div>
-      </footer>
-    </div>
-  );
+        <div className={styles.terminal}><div><Code2 size={15} /> Local development</div><code><b>$</b> git clone https://github.com/gauravtiwarrii/pylake.git</code><code><b>$</b> cd pylake</code><a href={repo + "#local-development"}>Continue with local setup <ArrowRight size={14} /></a></div>
+      </div></section>
+      <section className={styles.section} id="resources"><div className={styles.resources}>
+        <div className={styles.heading}><p className={styles.eyebrow}>Resources</p><h2>Getting started.</h2><p>Start with a workspace or follow a guide to build your first data workflow.</p><a className={styles.inlineLink} href={readme}><BookOpen size={15} /> Browse documentation <ArrowUpRight size={14} /></a></div>
+        <div className={styles.resourceLinks}>{[["Set up PyLake", "Local development prerequisites and installation", repo + "#local-development"],["Import your first dataset", "Upload, inspect, and promote a source file",docs("STUDENT_BETA_ONBOARDING")],["Configure Copilot", "Providers, consent, and workspace settings",docs("AI_COPILOT_SETUP")]].map(([title, desc, href]) => <a href={href} key={title}><div><strong>{title}</strong><span>{desc}</span></div><ArrowUpRight size={18} /></a>)}</div>
+      </div></section>
+      <section className={styles.section}><div className={styles.faq}><div className={styles.heading}><p className={styles.eyebrow}>FAQ</p><h2>Common questions.</h2></div><div>{faqs.map(([q,a]) => <details key={q}><summary>{q}<ChevronDown size={16} /></summary><p>{a}</p></details>)}</div></div></section>
+    </main>
+    <footer className={styles.footer}><div><Link href="/" aria-label="PyLake home"><PyLakeLogo size={30} /></Link><span>Open-source lakehouse platform</span></div>
+      <nav aria-label="Footer navigation"><a href="#product">Product</a><a href={readme}>Documentation</a><a href={repo}>GitHub</a><a href={repo + "/blob/main/LICENSE"}>MIT license</a><Link href="/login">Sign in</Link></nav>
+    </footer>
+  </div>;
 }

@@ -35,6 +35,7 @@ const AIPageContextValueStore = createContext<AIPageContextValue | null>(null);
 const AIPageContextSetter = createContext<((value: AIPageContextValue) => void) | null>(null);
 
 export function pageTypeFromPath(pathname: string): AIPageType {
+  if (pathname.endsWith("/quality")) return "quality";
   if (pathname.includes("/data")) return "data";
   if (pathname.includes("/lakehouse")) return "lakehouse";
   if (pathname.includes("/sql")) return "sql";

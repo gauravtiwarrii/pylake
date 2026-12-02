@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  CSSProperties,
   FormEvent,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
@@ -17,6 +18,13 @@ import {
   FileClock,
   History,
   Layers3,
+  AlignLeft,
+  ChevronsUpDown,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  Sparkles,
+  SquareTerminal,
   ListChecks,
   LoaderCircle,
   Play,
@@ -31,8 +39,10 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
+import styles from "@/components/sql/studio.module.css";
+import { StudioDialog } from "@/components/studio-dialog";
 
-const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
+const Editor = dynamic(() => import("@/components/sql/monaco-sql"), { ssr: false });
 
 type Layer = "BRONZE" | "SILVER" | "GOLD";
 type Role = "OWNER" | "ADMIN" | "EDITOR" | "VIEWER";
@@ -87,6 +97,17 @@ type SaveDraft = { id: string | null; name: string; description: string };
 type DeleteTarget = { kind: "saved" | "history"; id: string; label: string };
 type DragOrigin = { pointerId: number; y: number; height: number };
 
+type QueryTab = {
+  id: number; sql: string; savedId: string | null; result: SqlResult | null;
+  analysis: SqlAnalysis | null; analysisError: string; queryError: string;
+  running: boolean; analyzing: boolean; formatting: boolean;
+};
+
+function newTab(id: number, sql: string): QueryTab {
+  return { id, sql, savedId: null, result: null, analysis: null, analysisError: "",
+    queryError: "", running: false, analyzing: false, formatting: false };
+}
+
 const initialSql = "-- Select a table from the workspace catalog\nSELECT 1 AS value";
 const layerStyles: Record<Layer, string> = {
   BRONZE: "text-[var(--layer-bronze)] border-[color-mix(in_srgb,var(--layer-bronze)_35%,transparent)] bg-[color-mix(in_srgb,var(--layer-bronze)_8%,transparent)]",
@@ -125,42 +146,66 @@ export default function SqlWorkspacePage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
+  return <Suspense fallback={<p role="status" className="p-6">Opening SQL Studio…</p>}><SqlStudio key={workspaceId} workspaceId={workspaceId} /></Suspense>;
+}
+
+function SqlStudio({ workspaceId }: { workspaceId: string }) {
   const { user } = useAuth();
+  const locationSearch = useSearchParams().toString();
   const { theme } = useTheme();
   const [catalog, setCatalog] = useState<CatalogTable[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [saved, setSaved] = useState<SavedQuery[]>([]);
   const [role, setRole] = useState<Role | null>(null);
-  const [sql, setSql] = useState(initialSql);
+  const [tabs, setTabs] = useState(() => [newTab(1, initialSql)]);
+  const [activeId, setActiveId] = useState(1);
+  const nextId = useRef(2);
+  const tab = tabs.find((item) => item.id === activeId) ?? tabs[0];
+  const { sql, result, analysis, analyzing, analysisError, savedId: selectedSavedId, running, queryError } = tab;
+  const updateTab = useCallback((changes: Partial<QueryTab>) => {
+    setTabs((items) => items.map((item) => item.id === activeId ? { ...item, ...changes } : item));
+  }, [activeId]);
+  const setSelectedSavedId = (savedId: string | null) => updateTab({ savedId });
+  const addTab = () => {
+    const id = nextId.current++;
+    setTabs((items) => [...items, newTab(id, "")]);
+    setActiveId(id);
+  };
+  const closeTab = (id: number) => {
+    const index = tabs.findIndex((item) => item.id === id);
+    if (tabs.length <= 1 || index === -1) return;
+    if (id === activeId) setActiveId(tabs[index ? index - 1 : 1].id);
+    setTabs((items) => items.filter((item) => item.id !== id));
+  };
   const [aiSqlText, setAiSqlText] = useState(initialSql);
-  const [result, setResult] = useState<SqlResult | null>(null);
-  const [analysis, setAnalysis] = useState<SqlAnalysis | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analysisError, setAnalysisError] = useState("");
-  const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
   const [panel, setPanel] = useState<ExplorerPanel>("catalog");
   const [search, setSearch] = useState("");
   const [layerFilter, setLayerFilter] = useState<Layer | "ALL">("ALL");
   const [historyFilter, setHistoryFilter] = useState<"ALL" | HistoryItem["execution_status"]>("ALL");
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
-  const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [queryError, setQueryError] = useState("");
   const [actionError, setActionError] = useState("");
   const [saveDraft, setSaveDraft] = useState<SaveDraft | null>(null);
   const [saveError, setSaveError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [editorHeight, setEditorHeight] = useState(400);
+  const [editorHeight, setEditorHeight] = useState(304);
+  const [schemaWidth, setSchemaWidth] = useState(260);
+  const [mobileExplorer, setMobileExplorer] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [resultsExpanded, setResultsExpanded] = useState(false);
+  const [nativeEditor, setNativeEditor] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
+  const nativeRef = useRef<HTMLTextAreaElement>(null);
+  const appliedLocation = useRef<string | null>(null);
+  const schemaDrag = useRef<{ x: number; width: number } | null>(null);
   const editorInsertRef = useRef<((text: string) => void) | null>(null);
   const executeRef = useRef<() => Promise<void>>(async () => {});
   const openSaveDialogRef = useRef<(saveAsNew?: boolean, query?: SavedQuery) => void>(() => {});
   const dragOriginRef = useRef<DragOrigin | null>(null);
   const updateSqlDraft = (value: string) => {
-    setSql(value);
-    setAnalysis(null);
-    setAnalysisError("");
+    updateTab({ sql: value, analysis: null, analysisError: "" });
   };
   useEffect(() => {
     const timeout = window.setTimeout(() => setAiSqlText(sql), 250);
@@ -223,6 +268,19 @@ export default function SqlWorkspacePage({
       setHistory(historyResult.data ?? []);
       setSaved(savedResult.data ?? []);
       setRole(membersResult.data?.find((member) => member.user_id === user?.id)?.role ?? null);
+      if (appliedLocation.current !== locationSearch) {
+        appliedLocation.current = locationSearch;
+        const requested = new URLSearchParams(locationSearch);
+        const linked = savedResult.data?.find((item) => item.id === requested.get("saved"));
+        const imported = requested.get("sql") ?? requested.get("sql_text");
+        if (linked || imported !== null) {
+          const id = nextId.current++;
+          const draft = { ...newTab(id, linked?.sql_text ?? imported ?? ""), savedId: linked?.id ?? null };
+          setTabs((items) => items.length === 1 && items[0].sql === initialSql ? [draft] : [...items, draft]);
+          setActiveId(id);
+          if (linked) setPanel("saved");
+        }
+      }
     } catch {
       setLoadError("Unable to load this workspace's SQL tools. Check your connection and try again.");
       setCatalog([]);
@@ -232,7 +290,7 @@ export default function SqlWorkspacePage({
     } finally {
       setWorkspaceLoading(false);
     }
-  }, [user?.id, workspaceId]);
+  }, [locationSearch, user?.id, workspaceId]);
 
   useEffect(() => {
     if (!user) return;
@@ -241,18 +299,10 @@ export default function SqlWorkspacePage({
       setHistory([]);
       setSaved([]);
       setRole(null);
-      setResult(null);
-      setAnalysis(null);
-      setAnalysisError("");
-      const params = new URLSearchParams(window.location.search);
-      const importedSql = params.get("sql") ?? params.get("sql_text");
-      setSql(importedSql ?? initialSql);
-      setSelectedSavedId(null);
       setPanel("catalog");
       setSearch("");
       setLayerFilter("ALL");
       setHistoryFilter("ALL");
-      setQueryError("");
       setActionError("");
       setLoadError("");
       setSaveDraft(null);
@@ -261,6 +311,14 @@ export default function SqlWorkspacePage({
     }, 0);
     return () => window.clearTimeout(timeout);
   }, [load, user]);
+
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setExpanded(false); setResultsExpanded(false); }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
 
   const openSaveDialog = useCallback((saveAsNew = false, query?: SavedQuery) => {
     if (!canManageSaved) return;
@@ -310,46 +368,51 @@ export default function SqlWorkspacePage({
 
   const execute = useCallback(async () => {
     if (!sql.trim() || running) return;
-    setRunning(true);
-    setQueryError("");
+    updateTab({ running: true, queryError: "", result: null, analysis: null, analysisError: "" });
     setActionError("");
-    setResult(null);
-    setAnalysis(null);
-    setAnalysisError("");
     try {
       const response = await api<SqlResult>(`/api/v1/workspaces/${workspaceId}/sql/execute`, {
         method: "POST",
         body: JSON.stringify({ sql, query_name: selectedSaved?.name ?? null }),
       });
-      if (response.error) setQueryError(response.error);
-      else if (response.data) setResult(response.data);
-      else setQueryError("The SQL service returned no result.");
+      if (response.data) updateTab({ result: response.data });
+      else updateTab({ queryError: response.error ?? "The SQL service returned no result." });
       await load();
     } catch {
-      setQueryError("Unable to reach the SQL service. Check your connection and try again.");
+      updateTab({ queryError: "Unable to reach the SQL service. Check your connection and try again." });
     } finally {
-      setRunning(false);
+      updateTab({ running: false });
     }
-  }, [load, running, selectedSaved, sql, workspaceId]);
+  }, [load, running, selectedSaved, sql, updateTab, workspaceId]);
 
   const analyze = async () => {
     if (!sql.trim() || analyzing) return;
-    setAnalyzing(true);
-    setAnalysisError("");
-    setAnalysis(null);
+    updateTab({ analyzing: true, analysisError: "", analysis: null });
     try {
       const response = await api<SqlAnalysis>(`/api/v1/workspaces/${workspaceId}/sql/analyze`, {
         method: "POST",
         body: JSON.stringify({ sql }),
       });
-      if (response.error) setAnalysisError(response.error);
-      else if (response.data) setAnalysis(response.data);
-      else setAnalysisError("The SQL analyzer returned no result.");
+      setTabs((items) => items.map((item) => item.id === activeId && item.sql === sql
+        ? { ...item, analysis: response.data ?? null, analysisError: response.error ?? "" } : item));
     } catch {
-      setAnalysisError("Unable to reach the SQL analyzer. Check your connection and try again.");
+      updateTab({ analysisError: "Unable to reach the SQL analyzer. Check your connection and try again." });
     } finally {
-      setAnalyzing(false);
+      updateTab({ analyzing: false });
     }
+  };
+
+  const formatQuery = async () => {
+    if (!sql.trim() || tab.formatting) return;
+    updateTab({ formatting: true, analysisError: "" });
+    const response = await api<{ sql: string }>(`/api/v1/workspaces/${workspaceId}/sql/format`, {
+      method: "POST", body: JSON.stringify({ sql }),
+    });
+    setTabs((items) => items.map((item) => {
+      if (item.id !== activeId) return item;
+      if (item.sql !== sql) return { ...item, formatting: false };
+      return { ...item, formatting: false, sql: response.data?.sql ?? item.sql, analysisError: response.error ?? "" };
+    }));
   };
 
   useEffect(() => {
@@ -408,7 +471,14 @@ export default function SqlWorkspacePage({
   };
 
   const insertAtCursor = (text: string) => {
-    editorInsertRef.current?.(text);
+    if (nativeEditor || !editorReady) {
+      const input = nativeRef.current;
+      if (!input) return;
+      const start = input.selectionStart;
+      updateSqlDraft(sql.slice(0, start) + text + sql.slice(input.selectionEnd));
+      input.focus();
+      requestAnimationFrame(() => input.setSelectionRange(start + text.length, start + text.length));
+    } else editorInsertRef.current?.(text);
   };
 
   const onDividerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -438,19 +508,17 @@ export default function SqlWorkspacePage({
   ];
 
   return (
-    <main className="min-h-[calc(100vh-64px)] px-3 py-4 md:px-5 md:py-5">
+    <main className={`${styles.studio} ${expanded ? styles.expanded : ""}`}>
       <div className="mx-auto max-w-[1900px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <Link href={`/workspaces/${workspaceId}`} className="text-xs text-[var(--muted)] transition-colors hover:text-[var(--accent)]">
-              Workspace / Overview
-            </Link>
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Query Studio</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">SQL Workspace</h1>
+            <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SquareTerminal size={24} className="text-[var(--accent)]" />SQL Studio</h1>
+            <p className="mt-1 text-xs text-[var(--muted)]">Query the workspace catalog with DuckDB.</p>
           </div>
           <div className="flex items-center gap-2">
             {role && <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] font-medium text-[var(--muted)]">{role}</span>}
-            <span className="rounded-full border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)]">DuckDB · read-only</span>
+            <button className={`${styles.tool} ${styles.mobileExplorer}`} aria-expanded={mobileExplorer} onClick={() => setMobileExplorer(!mobileExplorer)}><PanelLeft size={14} />Explorer</button>
+            <button className={styles.tool} aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{expanded ? "Exit focus" : "Focus mode"}</button>
           </div>
         </div>
 
@@ -461,8 +529,8 @@ export default function SqlWorkspacePage({
           </div>
         )}
 
-        <div className="mt-5 grid min-h-[680px] gap-3 lg:grid-cols-[290px_minmax(0,1fr)]">
-          <aside className="flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-soft)] lg:min-h-0">
+        <div className={styles.grid} style={{ "--explorer-width": `${schemaWidth}px` } as CSSProperties}>
+          <aside className={`${mobileExplorer ? "flex" : styles.mobileClosed} min-w-0 max-h-[68vh] flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] lg:max-h-[85vh]`}>
             <div className="border-b border-[var(--border)] p-3">
               <label className="relative block">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
@@ -668,9 +736,24 @@ export default function SqlWorkspacePage({
               )}
             </div>
           </aside>
+          <div role="separator" tabIndex={0} aria-label="Resize schema explorer" aria-orientation="vertical" aria-valuemin={204} aria-valuemax={420} aria-valuenow={schemaWidth} className={styles.rail}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); schemaDrag.current = { x: event.clientX, width: schemaWidth }; }}
+            onPointerMove={(event) => { const start = schemaDrag.current; if (start) setSchemaWidth(Math.max(204, Math.min(420, start.width + event.clientX - start.x))); }}
+            onLostPointerCapture={() => { schemaDrag.current = null; }}
+            onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setSchemaWidth(Math.max(204, Math.min(420, schemaWidth + (event.key === "ArrowLeft" ? -16 : 16)))); } }} />
 
           <section className="grid min-w-0 content-start gap-3">
             <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-soft)]">
+              <div className={styles.tabbar} role="group" aria-label="Open query tabs">
+                {tabs.map((item) => {
+                  const title = saved.find((query) => query.id === item.savedId)?.name ?? `Query ${item.id}`;
+                  return <div className={styles.tab} key={item.id} data-active={item.id === activeId}>
+                    <button type="button" onClick={() => setActiveId(item.id)} aria-pressed={item.id === activeId}><SquareTerminal size={13} />{title}</button>
+                    {tabs.length > 1 && <button type="button" aria-label={`Close ${title}`} onClick={() => closeTab(item.id)}><X size={12} /></button>}
+                  </div>;
+                })}
+                <button type="button" className="p-2 text-[var(--muted)]" aria-label="New query tab" onClick={addTab}><Plus size={15} /></button>
+              </div>
               <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]"><Database size={14} /></span>
@@ -680,13 +763,9 @@ export default function SqlWorkspacePage({
                   </div>
                   {selectedSaved && sql !== selectedSaved.sql_text && <span className="rounded-full bg-[var(--surface-raised)] px-2 py-1 text-[9px] text-[var(--warning)]">Modified</span>}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Link
-                    href={`/workspaces/${workspaceId}/ai?sql_text=${encodeURIComponent(sql)}`}
-                    className="hidden h-8 items-center rounded-lg border border-[var(--border)] px-2.5 text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--foreground)] sm:inline-flex"
-                  >
-                    Ask Copilot
-                  </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button className={styles.tool} onClick={() => window.dispatchEvent(new CustomEvent("pylake:copilot"))}><Sparkles size={13} />Copilot</button>
+                  <button className={styles.tool} onClick={() => void formatQuery()} disabled={!sql.trim() || tab.formatting}><AlignLeft size={13} />{tab.formatting ? "Formatting…" : "Format"}</button>
                   {canManageSaved ? (
                     <>
                       <button type="button" onClick={() => openSaveDialog(false)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--surface-hover)]">
@@ -718,14 +797,19 @@ export default function SqlWorkspacePage({
                   </button>
                 </div>
               </div>
-              <Editor
+              <div style={{ height: editorHeight, position: "relative" }}>
+              {(nativeEditor || !editorReady) && <textarea ref={nativeRef} className={styles.fallback} aria-label="SQL editor" spellCheck={false} value={sql} onChange={(event) => updateSqlDraft(event.target.value)}
+                onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); void execute(); } if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); openSaveDialog(false); } }} />}
+              {!nativeEditor && <div className="absolute inset-0" style={{ visibility: editorReady ? "visible" : "hidden" }}><Editor
                 height={`${editorHeight}px`}
                 defaultLanguage="sql"
+                path={`inmemory://queries/${workspaceId}/${activeId}.sql`}
                 language="sql"
                 theme={theme === "dark" ? "vs-dark" : "light"}
                 value={sql}
                 onChange={(value) => updateSqlDraft(value ?? "")}
                 onMount={(editor, monaco) => {
+                  setEditorReady(true);
                   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => { void executeRef.current(); });
                   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => openSaveDialogRef.current(false));
                   editorInsertRef.current = (text) => {
@@ -737,6 +821,7 @@ export default function SqlWorkspacePage({
                 options={{
                   minimap: { enabled: false },
                   fontSize: 13,
+                  ariaLabel: "SQL editor",
                   lineNumbers: "on",
                   folding: true,
                   scrollBeyondLastLine: false,
@@ -750,7 +835,7 @@ export default function SqlWorkspacePage({
                   suggestOnTriggerCharacters: true,
                   quickSuggestions: true,
                 }}
-              />
+              /></div>}</div>
               {(analysis || analysisError) && <section aria-label="SQL analysis" className="border-t border-[var(--border)] bg-[var(--surface-raised)] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div><h3 className="text-sm font-semibold">SQL analysis</h3><p className="mt-1 text-xs text-[var(--muted)]">Deterministic checks only. This analysis does not execute your query.</p></div>
@@ -783,11 +868,11 @@ export default function SqlWorkspacePage({
               </div>
               <div className="flex min-h-8 items-center justify-between gap-2 border-t border-[var(--border)] px-3 text-[9px] text-[var(--muted)]">
                 <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" /> Workspace catalog · server-side read-only validation</span>
-                <span>{sql.length.toLocaleString()} characters</span>
+                <button onClick={() => { setNativeEditor(!nativeEditor); setEditorReady(false); }} className="underline underline-offset-2">{nativeEditor ? "Use advanced editor" : "Use plain text"}</button>
               </div>
             </div>
 
-            <section className="min-h-[280px] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <section className={`min-h-[240px] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] ${resultsExpanded ? styles.expanded : ""}`}>
               <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2">
                 <div className="flex items-center gap-2">
                   <Table2 size={14} className="text-[var(--muted)]" />
@@ -795,6 +880,7 @@ export default function SqlWorkspacePage({
                   {result && <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[9px] text-[var(--muted)]">{result.returned_rows.toLocaleString()} returned</span>}
                 </div>
                 <div className="flex items-center gap-2 text-[10px] text-[var(--muted)]">
+                  <button className={styles.tool} aria-label={resultsExpanded ? "Restore results" : "Expand results"} aria-pressed={resultsExpanded} onClick={() => setResultsExpanded(!resultsExpanded)}><ChevronsUpDown size={13} /></button>
                   {result && <><span>{result.duration_ms} ms</span><span className="text-[var(--border-strong)]">·</span><span>{result.columns.length} columns</span></>}
                   {result && (
                     <button type="button" onClick={exportCsv} disabled={result.columns.length === 0} className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-2 text-[10px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-50">
@@ -826,7 +912,7 @@ export default function SqlWorkspacePage({
                   ) : result.rows.length === 0 ? (
                     <p className="px-4 py-8 text-center text-xs text-[var(--muted)]">Query completed successfully. No rows matched.</p>
                   ) : (
-                    <div className="max-h-[460px] overflow-auto">
+                    <div className={resultsExpanded ? "max-h-[calc(100dvh-100px)] overflow-auto" : "max-h-[460px] overflow-auto"}>
                       <table className="w-full min-w-[640px] border-collapse text-left text-xs">
                         <thead className="sticky top-0 z-10 bg-[var(--surface-raised)]">
                           <tr>
@@ -876,8 +962,8 @@ export default function SqlWorkspacePage({
       </div>
 
       {saveDraft && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/65 px-4 py-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setSaveDraft(null); }}>
-          <form onSubmit={(event) => void saveQuery(event)} onKeyDown={(event) => { if (event.key === "Escape" && !saving) setSaveDraft(null); }} role="dialog" aria-modal="true" aria-labelledby="save-query-title" className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl">
+        <StudioDialog titleId="save-query-title" onClose={() => setSaveDraft(null)} busy={saving}>
+          <form onSubmit={(event) => void saveQuery(event)} className="w-full p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="save-query-title" className="text-base font-semibold">{saveDraft.id ? "Update saved query" : "Save query"}</h2>
@@ -899,12 +985,12 @@ export default function SqlWorkspacePage({
               </button>
             </div>
           </form>
-        </div>
+        </StudioDialog>
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/65 px-4 py-6" role="presentation">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-query-title" onKeyDown={(event) => { if (event.key === "Escape" && !deleting) setDeleteTarget(null); }} className="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl">
+        <StudioDialog titleId="delete-query-title" onClose={() => setDeleteTarget(null)} busy={deleting} alert>
+          <section className="w-full p-5">
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]"><Trash2 size={16} /></span>
               <div>
@@ -919,7 +1005,7 @@ export default function SqlWorkspacePage({
               </button>
             </div>
           </section>
-        </div>
+        </StudioDialog>
       )}
     </main>
   );

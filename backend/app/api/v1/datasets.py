@@ -2,7 +2,7 @@ import logging
 import re
 import tempfile
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -477,6 +477,9 @@ def list_datasets(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     search: str | None = Query(default=None, max_length=200),
+    file_format: str | None = Query(default=None, max_length=20),
+    ingestion_status: DatasetStatus | None = Query(default=None),
+    sort: Literal["newest", "oldest", "name", "size"] = Query(default="newest"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> DatasetListResponse:
@@ -484,9 +487,19 @@ def list_datasets(
     query = db.query(Dataset).filter(Dataset.workspace_id == workspace_id)
     if search:
         query = query.filter(Dataset.name.ilike(f"%{search}%"))
+    if file_format:
+        query = query.filter(Dataset.file_format == file_format.lower())
+    if ingestion_status:
+        query = query.filter(Dataset.ingestion_status == ingestion_status)
+    order = {
+        "newest": Dataset.created_at.desc(),
+        "oldest": Dataset.created_at.asc(),
+        "name": Dataset.name.asc(),
+        "size": Dataset.file_size_bytes.desc(),
+    }[sort]
     total = query.count()
     items = (
-        query.order_by(Dataset.created_at.desc())
+        query.order_by(order, Dataset.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()

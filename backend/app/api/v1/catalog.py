@@ -62,6 +62,8 @@ def list_catalog(
     search: str | None = Query(default=None, max_length=200),
     layer: str | None = Query(default=None),
     asset_type: str | None = Query(default=None),
+    dataset_id: UUID | None = Query(default=None),
+    lakehouse_table_id: UUID | None = Query(default=None),
     format: str | None = Query(default=None),
     owner_id: UUID | None = Query(default=None),
     tag: str | None = Query(default=None),
@@ -78,6 +80,10 @@ def list_catalog(
         query = query.filter(CatalogAsset.layer == layer.upper())
     if asset_type:
         query = query.filter(CatalogAsset.asset_type == asset_type.upper())
+    if dataset_id:
+        query = query.filter(CatalogAsset.dataset_id == dataset_id)
+    if lakehouse_table_id:
+        query = query.filter(CatalogAsset.lakehouse_table_id == lakehouse_table_id)
     if format:
         query = query.filter(CatalogAsset.format == format.lower())
     if owner_id:

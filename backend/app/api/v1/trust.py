@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -43,20 +44,42 @@ def _rule_json(rule: QualityRule) -> dict:
 
 
 @router.get("/{workspace_id}/trust/summary")
-def trust_summary(workspace_id: UUID, limit: int = Query(default=10, ge=1, le=100),
-                  db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+def trust_summary(
+    workspace_id: UUID,
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, max_length=200),
+    dataset_id: list[UUID] | None = Query(default=None, max_length=100),
+    asset_id: list[UUID] | None = Query(default=None, max_length=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
     membership(db, workspace_id, user.id)
-    assets = db.query(CatalogAsset).filter(CatalogAsset.workspace_id == workspace_id).all()
-    items = []
-    for asset in assets:
-        snapshot = db.query(TrustSnapshot).filter(TrustSnapshot.workspace_id == workspace_id,
-            TrustSnapshot.asset_id == asset.id).order_by(TrustSnapshot.computed_at.desc()).first()
-        items.append({"asset_id": str(asset.id), "name": asset.name, "asset_type": asset.asset_type,
-                      "overall_score": snapshot.overall_score if snapshot else None,
-                      "snapshot_id": str(snapshot.id) if snapshot else None,
-                      "computed_at": snapshot.computed_at.isoformat() if snapshot else None})
-    items.sort(key=lambda row: (row["overall_score"] is None, row["overall_score"] if row["overall_score"] is not None else 101))
-    return {"items": items[:limit], "total": len(items)}
+    assets = db.query(CatalogAsset).filter(CatalogAsset.workspace_id == workspace_id)
+    if search:
+        assets = assets.filter(CatalogAsset.name.ilike(f"%{search}%"))
+    if dataset_id:
+        assets = assets.filter(CatalogAsset.dataset_id.in_(dataset_id), CatalogAsset.asset_type == "DATASET")
+    if asset_id:
+        assets = assets.filter(CatalogAsset.id.in_(asset_id))
+    latest_id = (
+        select(TrustSnapshot.id)
+        .where(TrustSnapshot.workspace_id == workspace_id, TrustSnapshot.asset_id == CatalogAsset.id)
+        .order_by(TrustSnapshot.computed_at.desc(), TrustSnapshot.id.desc())
+        .limit(1).correlate(CatalogAsset).scalar_subquery()
+    )
+    rows = (
+        assets.outerjoin(TrustSnapshot, TrustSnapshot.id == latest_id)
+        .with_entities(CatalogAsset.id, CatalogAsset.name, CatalogAsset.asset_type, CatalogAsset.dataset_id,
+                       TrustSnapshot.id.label("snapshot_id"), TrustSnapshot.overall_score, TrustSnapshot.computed_at)
+        .order_by(TrustSnapshot.overall_score.asc().nulls_last(), CatalogAsset.name, CatalogAsset.id)
+        .offset(offset).limit(limit).all()
+    )
+    return {"total": assets.count(), "items": [
+        {"asset_id": row.id, "name": row.name, "asset_type": row.asset_type, "dataset_id": row.dataset_id,
+         "overall_score": row.overall_score, "snapshot_id": row.snapshot_id, "computed_at": row.computed_at}
+        for row in rows
+    ]}
 
 
 @router.get("/{workspace_id}/trust/{asset_id}")

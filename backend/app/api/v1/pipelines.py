@@ -42,18 +42,20 @@ def scoped_pipeline(db: Session, workspace_id: UUID, pipeline_id: UUID) -> Pipel
 
 
 def replace_steps(db: Session, pipeline: Pipeline, step_inputs: list) -> None:
-    db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline.id).delete()
-    db.flush()
+    existing = {step.step_key: step for step in
+                db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline.id).all()}
     for step in sorted(step_inputs, key=lambda item: item.execution_order):
-        db.add(PipelineStep(
-            pipeline_id=pipeline.id,
-            step_key=step.step_key,
-            name=step.name,
-            step_type=step.step_type,
-            configuration_json=step.configuration,
-            dependencies_json=step.dependencies,
-            execution_order=step.execution_order,
-        ))
+        record = existing.pop(step.step_key, None)
+        if record is None:
+            record = PipelineStep(pipeline_id=pipeline.id, step_key=step.step_key)
+            db.add(record)
+        record.name = step.name
+        record.step_type = step.step_type
+        record.configuration_json = step.configuration
+        record.dependencies_json = step.dependencies
+        record.execution_order = step.execution_order
+    for removed in existing.values():
+        db.delete(removed)
 
 
 @router.post("/{workspace_id}/pipelines", status_code=status.HTTP_201_CREATED)

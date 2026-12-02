@@ -1,0 +1,573 @@
+[
+  {
+    "route": "home",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [
+      "Your Data.Your Intelligence.One Platform.",
+      "One Platform.Every Data.Infinite Possibilities.",
+      "One flow.Every essential.",
+      "Raw to ready.With the story intact."
+    ],
+    "errors": []
+  },
+  {
+    "route": "login",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Sign in to PyLake"
+    ],
+    "errors": []
+  },
+  {
+    "route": "register",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [
+      "Create your account"
+    ],
+    "errors": []
+  },
+  {
+    "route": "workspaces",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "overview",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Field Operations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "data",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Data Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "lakehouse",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Lakehouse Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "sql",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "pipelines",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Pipelines"
+    ],
+    "errors": []
+  },
+  {
+    "route": "catalog",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Data Catalog"
+    ],
+    "errors": []
+  },
+  {
+    "route": "ask",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "impact",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "ai",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "autopilot",
+    "size": "desktop",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "audit",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "home",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [
+      "Your Data.Your Intelligence.One Platform.",
+      "One Platform.Every Data.Infinite Possibilities.",
+      "One flow.Every essential.",
+      "Raw to ready.With the story intact."
+    ],
+    "errors": []
+  },
+  {
+    "route": "login",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [
+      "Sign in to PyLake"
+    ],
+    "errors": []
+  },
+  {
+    "route": "register",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [
+      "Create your account"
+    ],
+    "errors": []
+  },
+  {
+    "route": "workspaces",
+    "size": "desktop",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Workspaces"
+    ],
+    "errors": []
+  },
+  {
+    "route": "overview",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "data",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "lakehouse",
+    "size": "desktop",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "sql",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "pipelines",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "catalog",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "ask",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "impact",
+    "size": "desktop",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "ai",
+    "size": "desktop",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "autopilot",
+    "size": "desktop",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Autopilot",
+      "Create a plan",
+      "Past plans",
+      "Recommendations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "audit",
+    "size": "desktop",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Audit log"
+    ],
+    "errors": []
+  },
+  {
+    "route": "home",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Your Data.Your Intelligence.One Platform.",
+      "One Platform.Every Data.Infinite Possibilities.",
+      "One flow.Every essential.",
+      "Raw to ready.With the story intact."
+    ],
+    "errors": []
+  },
+  {
+    "route": "login",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Sign in to PyLake"
+    ],
+    "errors": []
+  },
+  {
+    "route": "register",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Create your account"
+    ],
+    "errors": []
+  },
+  {
+    "route": "workspaces",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Workspaces"
+    ],
+    "errors": []
+  },
+  {
+    "route": "overview",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 69,
+    "headings": [
+      "Field Operations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "data",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Data Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "lakehouse",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Lakehouse Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "sql",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "SQL Workspace",
+      "Results"
+    ],
+    "errors": []
+  },
+  {
+    "route": "pipelines",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Pipelines"
+    ],
+    "errors": []
+  },
+  {
+    "route": "catalog",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Data Catalog"
+    ],
+    "errors": []
+  },
+  {
+    "route": "ask",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Ask Your Lakehouse",
+      "Recent asks"
+    ],
+    "errors": []
+  },
+  {
+    "route": "impact",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Impact Simulator"
+    ],
+    "errors": []
+  },
+  {
+    "route": "ai",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "autopilot",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Autopilot",
+      "Create a plan",
+      "Past plans",
+      "Recommendations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "audit",
+    "size": "mobile",
+    "theme": "dark",
+    "overflow": 0,
+    "headings": [
+      "Audit log"
+    ],
+    "errors": []
+  },
+  {
+    "route": "home",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Your Data.Your Intelligence.One Platform.",
+      "One Platform.Every Data.Infinite Possibilities.",
+      "One flow.Every essential.",
+      "Raw to ready.With the story intact."
+    ],
+    "errors": []
+  },
+  {
+    "route": "login",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Sign in to PyLake"
+    ],
+    "errors": []
+  },
+  {
+    "route": "register",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Create your account"
+    ],
+    "errors": []
+  },
+  {
+    "route": "workspaces",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Workspaces"
+    ],
+    "errors": []
+  },
+  {
+    "route": "overview",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 69,
+    "headings": [
+      "Field Operations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "data",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Data Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "lakehouse",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Lakehouse Explorer"
+    ],
+    "errors": []
+  },
+  {
+    "route": "sql",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "SQL Workspace",
+      "Results"
+    ],
+    "errors": []
+  },
+  {
+    "route": "pipelines",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Pipelines"
+    ],
+    "errors": []
+  },
+  {
+    "route": "catalog",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Data Catalog"
+    ],
+    "errors": []
+  },
+  {
+    "route": "ask",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Ask Your Lakehouse",
+      "Recent asks"
+    ],
+    "errors": []
+  },
+  {
+    "route": "impact",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Impact Simulator"
+    ],
+    "errors": []
+  },
+  {
+    "route": "ai",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [],
+    "errors": []
+  },
+  {
+    "route": "autopilot",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Autopilot",
+      "Create a plan",
+      "Past plans",
+      "Recommendations"
+    ],
+    "errors": []
+  },
+  {
+    "route": "audit",
+    "size": "mobile",
+    "theme": "light",
+    "overflow": 0,
+    "headings": [
+      "Audit log"
+    ],
+    "errors": []
+  }
+]
