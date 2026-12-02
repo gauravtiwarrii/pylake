@@ -27,29 +27,37 @@ export const metadata: Metadata = {
   },
 };
 
+const clerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const clerkEnabled = typeof clerkKey === "string" && clerkKey.startsWith("pk_");
+
+function InnerLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <body>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+          </AuthProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    // ClerkProvider is mounted here for Stage 1 (dual-run).
-    // It is intentionally a no-op when NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is
-    // absent or empty: Clerk components simply won't render, and the existing
-    // AuthProvider/useAuth() cookie flow continues to work without change.
-    // Do NOT remove AuthProvider or useAuth() — they remain the active auth
-    // path until Stage 3 cutover.
-    <ClerkProvider
-      publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ""}
-      dynamic
-    >
-      <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-        <body>
-          <ThemeProvider>
-            <AuthProvider>
-              <AppShell>{children}</AppShell>
-            </AuthProvider>
-          </ThemeProvider>
-        </body>
-      </html>
-    </ClerkProvider>
-  );
+  // ClerkProvider is only mounted when a valid publishable key is configured
+  // (key must start with "pk_"). When the env var is absent or empty —
+  // including all current deployments without Clerk keys set — ClerkProvider
+  // is bypassed entirely and the existing AuthProvider/useAuth() cookie flow
+  // runs unchanged. This prevents the SSR throw that caused the production 500.
+  if (clerkEnabled) {
+    return (
+      <ClerkProvider publishableKey={clerkKey!} dynamic>
+        <InnerLayout>{children}</InnerLayout>
+      </ClerkProvider>
+    );
+  }
+  return <InnerLayout>{children}</InnerLayout>;
 }
