@@ -3,8 +3,20 @@ import type { useClerk } from "@clerk/nextjs";
 const DEFAULT_API_URL = process.env.NODE_ENV === "production" ? "" : "http://localhost:8000";
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
 
+type SessionTokenProvider = () => Promise<string | null>;
+
+let sessionTokenProvider: SessionTokenProvider | null = null;
+
+export function registerSessionTokenProvider(provider: SessionTokenProvider) {
+  sessionTokenProvider = provider;
+  return () => {
+    if (sessionTokenProvider === provider) sessionTokenProvider = null;
+  };
+}
+
 export async function sessionToken() {
   if (typeof window === "undefined") return null;
+  if (sessionTokenProvider) return await sessionTokenProvider();
   const { Clerk } = window as Window & { Clerk?: ReturnType<typeof useClerk> };
   return await Clerk?.session?.getToken() ?? null;
 }
@@ -33,7 +45,11 @@ export function describeHttpError(status: number, body: ErrorBody, path = ""): s
   if (status >= 500) {
     message = "The service is temporarily unavailable. Please try again in a moment.";
   } else if (status === 401) {
-    message = isLogin ? "Invalid email or password." : "Your session has expired. Please sign in again.";
+    message = isLogin
+      ? "Invalid email or password."
+      : path.endsWith("/auth/me")
+        ? "We couldn't verify your sign-in. Refresh the page or sign in again."
+        : "Your session has expired. Please sign in again.";
   } else if (status === 403) {
     message = detail === "CSRF validation failed"
       ? "Your session security token is missing or expired. Please refresh the page and sign in again."
