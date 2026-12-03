@@ -12,7 +12,7 @@ The initial audit found two execution paths. Autopilot's existing action registr
 | Domain and persistence | `models/entities.py`, Alembic revision `20261202_0015`, `services/autopilot_approval.py` and `services/autopilot_execution.py`. Edits archive the previous snapshot. Approval binds reviewed content. A unique execution link and transaction make submission idempotent per approved plan. |
 | Worker and storage | `services/pipeline_engine.py`, `services/workflow_materialization.py`, `engines/duckdb_engine.py`, `api/v1/pipelines.py`, `worker.py` and `core/config.py`. Immutable direct-upstream version references, schema-bound SQL projections, new named Silver and Gold datasets, catalog and lineage records, queue limits, cancellation propagation and scheduler wall-clock comparison. |
 | Workspace UI | Existing Autopilot page, `WorkflowInspector`, `AutopilotLink`, and the shared API client. Actual DAG inspection, editable assumptions and arguments, previous revisions, worker telemetry, preflight findings, rejection and contextual entries in Data, Lakehouse, SQL, Pipelines and Quality. |
-| Reused infrastructure | Existing AI provider adapters and usage records, Copilot streaming panel, database sessions and membership roles, CSRF protection, graph validator and graph component, DuckDB, Polars, worker, storage adapter, pipeline log APIs and recovery diagnostics. |
+| Reused infrastructure | Existing AI provider adapters and usage records, Copilot streaming panel, database-backed workspace membership roles, Clerk Bearer authentication, graph validator and graph component, DuckDB, Polars, worker, storage adapter, pipeline log APIs and recovery diagnostics. |
 | Deployment | Upgrade database, API and worker together. Configure a shared database and object store plus a provider for natural-language planning. API contracts, settings and run commands are in the architecture guide. |
 
 The design keeps private discussion separate from workspace-visible workflow drafts. Plan revisions carry approval history. Approval expiry defaults to 24 hours for a worker submission. The same plan identifies a retried submission even if the caller changes or omits an idempotency header. Streaming discussion uses the existing Copilot. The structured planner returns a complete validated draft or clarification in a single response. [Architecture and API reference](AUTOPILOT_ARCHITECTURE.md)
@@ -44,7 +44,7 @@ The browser acceptance script logged in, uploaded a CSV, seeded a manual native 
 | Migration | Isolated SQLite upgrade to head, downgrade to base and re-upgrade to head passed. |
 | Compose | Configuration validation passed. The Docker engine was unavailable for a container run. |
 | Provider | The application configuration reported AI disabled. A separate opt-in provider smoke test is included. |
-| Security and logs | The regression suite covers workspace membership, role checks, CSRF, stale approval and repeated execution. Unexpected synchronous action failures now omit exception payloads from logs. This is test evidence for specific controls. |
+| Security and logs | The regression suite covers workspace membership, role checks, Bearer authentication, stale approval and repeated execution. Unexpected synchronous action failures now omit exception payloads from logs. This is test evidence for specific controls. |
 
 ## Readiness by capability
 

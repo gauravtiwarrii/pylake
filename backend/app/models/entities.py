@@ -100,11 +100,11 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Clerk dual-run (Stage 1): nullable until a user is linked. Unique index is
-    # applied only on non-NULL values (partial index on Postgres; full UNIQUE on SQLite
-    # would reject multiple NULLs, so we enforce uniqueness in application logic only
-    # for SQLite tests — the migration uses a partial index for Postgres).
-    clerk_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True, unique=False)
+    # Legacy accounts can remain unlinked until first Clerk sign-in. The unique
+    # index prevents concurrent duplicate identities; multiple NULL values are valid.
+    clerk_user_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True, unique=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=func.now())
 

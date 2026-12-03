@@ -15,5 +15,6 @@ def get_storage():
             endpoint_url=settings.storage_endpoint_url or None,
             region=settings.storage_region,
             presign_endpoint_url=settings.storage_public_endpoint_url or None,
+            create_bucket_if_missing=settings.app_env.lower() != "production",
         )
     return LocalFileStorage(settings.local_storage_dir)

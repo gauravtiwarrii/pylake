@@ -36,11 +36,37 @@ async def lifespan(_: FastAPI):
     if settings.app_env.lower() == "production":
         if not (settings.clerk_secret_key or settings.clerk_jwks_url):
             raise RuntimeError("Configure CLERK_SECRET_KEY or CLERK_JWKS_URL in production")
+        if not settings.clerk_issuer.startswith("https://"):
+            raise RuntimeError("Configure an HTTPS CLERK_ISSUER in production")
+        if not any(
+            party.strip() for party in settings.clerk_authorized_party.split(",")
+        ):
+            raise RuntimeError("Configure CLERK_AUTHORIZED_PARTY in production")
+        if settings.storage_backend.lower() != "minio":
+            raise RuntimeError("Configure durable S3-compatible storage in production")
+        storage_endpoint = settings.storage_endpoint_url or (
+            f"{'https' if settings.minio_secure else 'http'}://{settings.minio_endpoint}"
+        )
+        if not storage_endpoint.startswith("https://"):
+            raise RuntimeError("Configure HTTPS for production object storage")
+        if (
+            settings.minio_access_key == "pylake"
+            or settings.minio_secret_key == "pylake-local-secret"
+        ):
+            raise RuntimeError(
+                "Replace development object-storage credentials in production"
+            )
+        if settings.direct_upload_enabled and settings.storage_public_endpoint_url:
+            if not settings.storage_public_endpoint_url.startswith("https://"):
+                raise RuntimeError("Configure HTTPS for the public storage endpoint")
         if "*" in settings.cors_origins:
             raise RuntimeError("CORS_ORIGINS must not contain wildcards in production")
         if settings.database_url.startswith("sqlite"):
-            raise RuntimeError("SQLite is not the supported production application database")
-    Base.metadata.create_all(bind=engine)
+            raise RuntimeError(
+                "SQLite is not the supported production application database"
+            )
+    if settings.app_env.lower() != "production":
+        Base.metadata.create_all(bind=engine)
     yield
 
 

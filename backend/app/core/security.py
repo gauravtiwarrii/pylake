@@ -23,8 +23,14 @@ def verify_clerk_token(token: str) -> dict | None:
         return None
     try:
         key = client.get_signing_key_from_jwt(token)
-        claims = jwt.decode(token, key.key, algorithms=["RS256"],
-                            options={"require": ["exp", "nbf", "sub", "sid"]})
+        claims = jwt.decode(
+            token,
+            key.key,
+            algorithms=["RS256"],
+            issuer=settings.clerk_issuer or None,
+            audience=settings.clerk_audience or None,
+            options={"require": ["exp", "nbf", "sub", "sid"]},
+        )
     except jwt.PyJWTError:
         return None
     parties = {p.strip() for p in settings.clerk_authorized_party.split(",") if p.strip()}

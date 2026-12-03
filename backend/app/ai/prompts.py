@@ -72,6 +72,8 @@ def build_task_messages(
 
 
 AUTOPILOT_PLANNING_V1 = (
+    "Return a JSON object with a steps array. Each step must have action_key, title, rationale, "
+    "and an arguments object. Evidence is optional. "
     "Include an assumptions array for any safe defaults. Ask before choosing critical business rules. "
     "Planning contract v1. For an executable data workflow use one create_pipeline action with "
     "queue_run=true and native steps (step_key, name, execution_order, step_type, configuration, dependencies). "

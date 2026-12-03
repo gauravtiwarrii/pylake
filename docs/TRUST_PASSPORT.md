@@ -22,7 +22,7 @@ The overall score is the weighted mean of measured metrics only, renormalized ov
 
 The configurable `trust_sample_rows` setting bounds measurement to at most 100,000 rows by default. Snapshots report whether rows were sampled and the observed total when available. Dataset ingestion, lakehouse promotion/transformation, and successful `DATA_QUALITY` pipeline steps trigger best-effort snapshots. Trigger failures are logged and do not fail the ingestion or pipeline operation. Manual recompute is also available to editors and above.
 
-Quality rules are workspace and asset scoped. Supported types are `NOT_NULL`, `UNIQUE`, `RANGE`, `REGEX`, `ALLOWED_VALUES`, and `MIN_ROW_COUNT`; rule configuration is validated before storage. Editors and above can manage rules and freshness targets. Members can view snapshots and rules. Existing workspace authorization, CSRF checks on mutations, audit records, rate limiting, and cross-workspace 404 behavior apply.
+Quality rules are workspace and asset scoped. Supported types are `NOT_NULL`, `UNIQUE`, `RANGE`, `REGEX`, `ALLOWED_VALUES`, and `MIN_ROW_COUNT`; rule configuration is validated before storage. Editors and above can manage rules and freshness targets. Members can view snapshots and rules. Clerk Bearer authentication, workspace authorization, audit records, rate limiting, and cross-workspace 404 behavior apply.
 
 AI explanations are optional and are clearly labelled estimates. They receive aggregate metrics and rule counts only, never source rows or raw field values. A disabled AI provider does not affect measurement or manual workflows.
 

@@ -738,7 +738,7 @@ def test_nvidia_provider_requires_key_and_valid_reasoning_budget():
         ai_model="nvidia/nemotron-3.5-lightning-30b-a3b",
         nvidia_api_key="test-key",
         ai_max_output_tokens=2048,
-        ai_reasoning_budget=2048,
+        ai_reasoning_budget=2049,
     )
     assert ai_providers.provider_status(invalid_budget)["configured"] is False
     with pytest.raises(ai_providers.AIConfigurationError, match="AI_REASONING_BUDGET"):
@@ -780,7 +780,8 @@ def test_nvidia_missing_key_returns_safe_configuration_error(environment, monkey
     assert response.json()["detail"] == "NVIDIA_API_KEY is required when AI_PROVIDER=nvidia"
 
 
-def test_nvidia_request_options_and_reasoning_are_not_user_content(monkeypatch):
+@pytest.mark.parametrize(("max_tokens", "reasoning_budget"), [(4096, 2048), (16384, 16384)])
+def test_nvidia_request_options_and_reasoning_are_not_user_content(monkeypatch, max_tokens, reasoning_budget):
     real_client = httpx.Client
     requests: list[tuple[httpx.Request, dict]] = []
     model = "nvidia/nemotron-3.5-lightning-30b-a3b"
@@ -821,11 +822,14 @@ def test_nvidia_request_options_and_reasoning_are_not_user_content(monkeypatch):
         ai_provider="nvidia",
         ai_model=model,
         nvidia_api_key="private-nvidia-key",
+        ai_max_output_tokens=max_tokens,
+        ai_reasoning_budget=reasoning_budget,
     )
+    assert ai_providers.provider_status(settings)["configured"] is True
     provider = ai_providers.get_provider(settings)
 
-    completed = provider.complete([{"role": "user", "content": "hello"}], 4096)
-    chunks = list(provider.stream([{"role": "user", "content": "hello"}], 4096))
+    completed = provider.complete([{"role": "user", "content": "hello"}], max_tokens)
+    chunks = list(provider.stream([{"role": "user", "content": "hello"}], max_tokens))
 
     assert completed.text == "complete answer"
     assert "private reasoning" not in completed.text
@@ -839,11 +843,11 @@ def test_nvidia_request_options_and_reasoning_are_not_user_content(monkeypatch):
         assert request.url == "https://integrate.api.nvidia.com/v1/chat/completions"
         assert request.headers["authorization"] == "Bearer private-nvidia-key"
         assert payload["model"] == model
-        assert payload["max_tokens"] == 4096
+        assert payload["max_tokens"] == max_tokens
         assert payload["temperature"] == 0.7
         assert payload["top_p"] == 0.95
         assert payload["chat_template_kwargs"] == {"enable_thinking": True}
-        assert payload["reasoning_budget"] == 2048
+        assert payload["reasoning_budget"] == reasoning_budget
         assert "extra_body" not in payload
 
 

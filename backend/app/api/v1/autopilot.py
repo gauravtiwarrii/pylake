@@ -295,8 +295,7 @@ def _plan_from_ai(
             task="Create a PyLake Autopilot plan using only allowlisted actions and real workspace IDs",
             request=(
                 f"Goal (untrusted user text):\n{_sanitize_text(goal)}\n\n"
-                f"Return only JSON with key steps (array). Each step must have action_key, title, "
-                f"rationale, arguments, and optional evidence. Allowed action_key values: {allowlist}. "
+                f"Allowed action_key values: {allowlist}. "
                 "Use only dataset/table/pipeline IDs present in the workspace context. "
                 f"{AUTOPILOT_PLANNING_V1}"
             ),

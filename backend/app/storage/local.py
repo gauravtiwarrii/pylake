@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 from typing import BinaryIO
 
 from app.storage.base import StorageInterface
@@ -8,6 +9,9 @@ class LocalFileStorage(StorageInterface):
     def __init__(self, root: str):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+
+    def healthcheck(self) -> bool:
+        return self.root.is_dir() and os.access(self.root, os.R_OK | os.W_OK)
 
     def _path(self, key: str) -> Path:
         if ".." in Path(key).parts or Path(key).is_absolute():

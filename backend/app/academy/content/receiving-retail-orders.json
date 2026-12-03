@@ -1,0 +1,203 @@
+{
+  "slug": "receiving-retail-orders",
+  "version": 1,
+  "title": "Receiving Retail Orders",
+  "summary": "Take a supplier CSV from receipt to a verified regional completeness report. Inspect its raw rows, test the source contract and publish the result in a dedicated PyLake workspace.",
+  "level": "Beginner",
+  "status": "published",
+  "reviewed": "2026-12-03",
+  "author": "PyLake Academy",
+  "skills": [
+    "File ingestion",
+    "Schema inference",
+    "Completeness",
+    "DuckDB"
+  ],
+  "lessons": [
+    {
+      "slug": "receive-a-delivery",
+      "title": "Receive the original delivery",
+      "module": "Receive and inspect",
+      "minutes": 14,
+      "objective": "Create a receipt that another engineer can reconcile against the supplier's five-row delivery.",
+      "intro": "At 08:00 a retail supplier sends yesterday's orders. Finance will use the file to calculate sales, but receiving has a different first question. Did the five records the supplier sent reach the workspace intact? A file can contain a repeated order and still be a faithful copy of the delivery. If you remove the repeat on arrival, tomorrow's investigator loses the evidence needed to distinguish a supplier retry from an ingestion error.",
+      "body": "In this course each row is a delivery of an order. The supplier uses order_id to identify the business order, region to identify the reporting area, quantity for units and unit_price for the whole-number price per unit. An empty quantity means the supplier has not supplied a number. Keep the order identifier and the original file when you report a discrepancy. A row number alone changes if someone sorts a spreadsheet.",
+      "sections": [
+        [
+          "What PyLake records",
+          "The upload writes bytes to the workspace's storage and creates a dataset record. Its metadata includes the original filename, format, byte size and ingestion status. PyLake inspects the file and records the observed shape. A completed ingestion also has a Bronze version. The application database tracks the dataset and its storage key. The storage backend holds the file itself. This distinction matters during recovery. Restoring only metadata can leave a visible dataset whose bytes are unavailable."
+        ],
+        [
+          "Make the first receipt",
+          "Enroll and create your receiving workspace below. Download orders.csv, follow Open Data Explorer, and check the workspace name before uploading. The walkthrough uses a dedicated demonstration workspace. Your course workspace is named for the lab. Choose Upload dataset, select the downloaded file and submit it. Wait for a completed row and open it. For your receipt, write down five delivered rows, four columns and the source filename. Preserve the file as supplied. Saving it from a spreadsheet can change its delimiter, headers or treatment of missing values."
+        ],
+        [
+          "Choose evidence for a handover",
+          "A green status answers whether the parser accepted this file. A source receipt answers whether the observed delivery agrees with what the sender said it sent. Write both observations in your private lesson notes. If the sender expected six rows, ask for a manifest or export record before publishing a result. A visually convincing preview is a weak way to settle a disagreement about volume. On a larger file the preview can cover only the first part of the delivery."
+        ]
+      ],
+      "walkthrough": [
+        "Expand Sample input and identify the two deliveries sharing order_id 1.",
+        "Run the example in the lesson player. Compare the physical row count with the distinct order count.",
+        "Record which value belongs on a receiving receipt and which belongs in a business reconciliation."
+      ],
+      "example_sql": "SELECT COUNT(*) AS delivered_rows, COUNT(DISTINCT order_id) AS order_ids FROM orders",
+      "expected": "One row with delivered_rows = 5 and order_ids = 4.",
+      "exercise": "Draft a receiving note for a buyer who expected four orders. Include one sentence explaining how five deliveries can coexist with four business orders. Attach the original filename and identify which record you would inspect next.",
+      "pitfall": "An extra header row or a truncated export can also change a count. Seeing five rows settles only the agreed volume check. Inspect identities and header names before attributing a difference to retries.",
+      "production": "Use a workspace containing synthetic practice files. The download and preview surfaces expose source values to authorized members. Limit access to the people responsible for receiving, and keep credentials and customer information out of screenshots.",
+      "summary": "The first receipt preserves the sender's evidence. In the retail fixture it records five deliveries of four distinct orders.",
+      "interview": "An upload returns successfully while the supplier's control total differs. What evidence would you gather before asking for a replay?",
+      "reference": "/docs/retail-ingestion",
+      "check": {
+        "question": "Which number belongs on this file's receipt before cleaning?",
+        "choices": [
+          "Three orders with a positive quantity",
+          "Five delivered rows",
+          "Two reporting regions"
+        ]
+      },
+      "version": 1,
+      "prerequisite": null
+    },
+    {
+      "slug": "inspect-the-contract",
+      "title": "Read a preview and an inferred schema",
+      "module": "Receive and inspect",
+      "minutes": 13,
+      "objective": "Separate the values visible in a preview, the file's inferred types and the business rules you expect future files to satisfy.",
+      "intro": "A merchandiser asks whether an empty quantity means zero units sold. In the preview the last delivery has an order identifier, a region and a price. Its quantity is null. The record is evidence of a delivered order with an unresolved field. A zero would be a measured value. Both can reduce a sales calculation, but they tell the receiving team different things about the source.",
+      "body": "A schema describes the fields and their representation. A data contract also describes what the producer and consumer agree those fields mean. A numeric column can hold a negative number even if your sales policy forbids negative units. Read one observed value, one structural fact and one business expectation aloud. For example: order 4 has a missing quantity, quantity is inferred as an integer, and the business needs a measured quantity before booking revenue.",
+      "sections": [
+        [
+          "Follow a cell back to the schema",
+          "In Data Explorer select the completed orders dataset and open Preview. Find order 4. Open Schema and find quantity in the list of columns. The CSV inspector uses Polars to infer types from an initial window of up to 100 rows and reads the file to inspect it. For CSV the nullable flag reflects whether the resulting column contains a null. A later delivery can introduce a value outside the inferred type or introduce the first missing value. Record the batch or version alongside your observation."
+        ],
+        [
+          "Recognize a format problem",
+          "CSV stores delimited text. Quoting matters when a name contains the delimiter, and an identifier with leading zeros may be interpreted as a number. JSON can represent nested structures and explicit nulls. A sequence of JSON objects on separate lines needs a line-oriented parser. Parquet carries column types in the file. PyLake also accepts Excel workbooks, whose worksheet metadata and header handling differ from a typed Parquet schema. Pick the representation whose semantics match the receiving agreement. Renaming a file extension does not perform a conversion."
+        ],
+        [
+          "Triage a failed inspection",
+          "Look at ingestion status and the dataset details before rerunning a downstream job. Check that the original was exported in the agreed format and the delimiter separates the four header names. If the preview shows one wide string, compare the raw header with the separator used by the exporter. If inference fails only for a larger delivery, inspect later rows for a token such as unknown in an otherwise numeric field. Ask the producer what it means. Replacing an unexplained token with zero changes its business meaning."
+        ]
+      ],
+      "walkthrough": [
+        "Open Preview in the captured sequence. Find the fifth row and identify the field that is missing.",
+        "Open Schema and compare the quantity field with order_id. Write down which column showed at least one null in this file.",
+        "Run the query to obtain the identifiers and regions requiring follow-up. Compare the result with the original row."
+      ],
+      "example_sql": "SELECT order_id, region FROM orders WHERE quantity IS NULL ORDER BY order_id",
+      "expected": "Order 4 in West.",
+      "exercise": "Write a two-line contract for quantity. Specify how to encode a missing value in the delivery and what the reporting team should do with that order until the value arrives. Add a separate rule for a recorded zero.",
+      "pitfall": "SQL comparisons with NULL do not behave like comparisons between two numbers. Use IS NULL to select unresolved values. An equality comparison with NULL produces an unknown predicate.",
+      "production": "The explorer's preview requests at most 100 rows. Check the complete dataset with an aggregate before reporting completeness. Choose only the columns you need when exporting a diagnostic example.",
+      "summary": "Preview explains an individual record, schema describes this file's shape, and a contract states what future deliveries must mean.",
+      "interview": "How would you investigate a supplier who changes an identifier from 001 to 1 while the inferred types continue to look valid?",
+      "reference": "/docs/retail-ingestion",
+      "check": {
+        "question": "The inspector reports a nullable integer for quantity. Which observation explains that result here?",
+        "choices": [
+          "At least one supplied quantity is missing and the recorded quantities parse as integers",
+          "Every integer must be positive",
+          "Every future delivery will contain a null"
+        ]
+      },
+      "version": 1,
+      "prerequisite": "receive-a-delivery"
+    },
+    {
+      "slug": "measure-completeness",
+      "diagram": "delivery-completeness",
+      "title": "Measure completeness at delivery grain",
+      "module": "Reconcile and publish",
+      "minutes": 15,
+      "objective": "Choose a denominator and compute a missing-field count that keeps complete regions visible.",
+      "intro": "The West manager wants to know how many deliveries need a quantity correction. A sales table that drops incomplete rows cannot answer the question. Use the received records, before any deduplication or sales eligibility filter. If the same incomplete order arrives twice, the receiving monitor should register two incomplete deliveries. An order-resolution queue might instead open one ticket. Write the grain beside the metric so readers know which question it answers.",
+      "body": "A completeness count compares all observations with the observations that carry a value. SQL provides both counts. COUNT(*) counts the rows in the group. COUNT(quantity) counts rows where quantity has a value. Subtracting the second count from the first produces the number of missing quantities. Both zero and a negative quantity are present measurements. They may violate another rule, but neither belongs in a missing-value count.",
+      "sections": [
+        [
+          "Reconcile by hand",
+          "East receives the quantities 3, 3 and 2. It has three deliveries and three measured quantities, so its missing count is zero. West receives 1 and an empty value. It has two deliveries and one measurement, leaving one unresolved delivery. The group counts sum to five deliveries and one missing measurement. Someone seeing only the global missing count cannot tell which manager needs to act."
+        ],
+        [
+          "Keep groups with no incidents",
+          "A tempting shortcut is to filter the source with WHERE quantity IS NULL and then group by region. This gives the number of incidents in affected regions, which suits a follow-up list. It removes East entirely. A monitor that must show coverage needs a row for every region present in the delivery. Group the full source and calculate both counts inside that group. A region absent from the file is a third case. To represent absent regions you would need a separate roster of expected regions."
+        ],
+        [
+          "Choose the denominator for a percentage",
+          "The count of missing rows is useful for staffing a correction queue. For comparisons across regions, West has one missing quantity out of two delivered rows, or 50 percent. Across the whole delivery the fraction is one out of five, or 20 percent. Averaging the East and West percentages would give 25 percent because that approach weights regions equally. Agree which population you intend to weight. For an empty batch, a completeness percentage has no denominator and needs an explicit reporting convention."
+        ]
+      ],
+      "walkthrough": [
+        "Predict the delivered and measured totals for each region using the five input rows.",
+        "Run the two counts. Keep the East row in your result even though its missing count is zero.",
+        "Compute the two differences on paper before building the lab query. Recheck your rule for a retry and a recorded zero."
+      ],
+      "example_sql": "SELECT region, COUNT(*) AS delivered, COUNT(quantity) AS measured FROM orders GROUP BY region ORDER BY region",
+      "expected": "East has 3 delivered and 3 measured. West has 2 delivered and 1 measured.",
+      "exercise": "A second copy of order 4 arrives, followed by a West delivery with quantity 0. Predict West's delivered, measured and missing counts. Explain why the two new rows affect the metric differently.",
+      "pitfall": "COUNT(DISTINCT quantity) counts different measured values. East contains a repeated 3, so that expression would invent a missing quantity.",
+      "production": "Keep the grain and column definition with the aggregate. A regional summary is small enough to publish widely only after checking whether small counts could reveal sensitive information.",
+      "summary": "Group the received rows and count measured quantities inside each group. A complete region contributes an explicit zero.",
+      "interview": "Which evidence would distinguish a complete region, an absent region and an empty delivery in your monitoring design?",
+      "reference": "/docs/orders-dataset",
+      "check": {
+        "question": "West receives one null quantity and one recorded zero. How many of those two quantities are missing?",
+        "choices": [
+          "Zero",
+          "Two",
+          "One"
+        ]
+      },
+      "version": 1,
+      "prerequisite": "inspect-the-contract"
+    },
+    {
+      "slug": "verify-the-receipt",
+      "title": "Verify the published receiving report",
+      "module": "Reconcile and publish",
+      "minutes": 16,
+      "objective": "Trace a completeness report from the uploaded file through a worker run to a verified Gold output.",
+      "intro": "The morning handover needs a durable result. A SQL preview answers what a query returned in the editor. A published result adds a source version, a run, an output file and a reader who may return after the editor closes. The receiving lead needs to know which delivery the result covers and whether its two regional counts still reconcile.",
+      "body": "Use the course lab to submit your query against both the visible fixture and an alternate delivery. The alternate rows test whether your SQL implements the business rule when regions and quantities change. After submission the lab selects the latest completed orders.csv uploaded by your account in this course workspace. It checks its contents against the supplied delivery before the pipeline can use it. A worker reads the source and materializes your projection in Gold. The final verification opens the stored Parquet result and compares each region with its expected value.",
+      "sections": [
+        [
+          "Read the execution in order",
+          "An accepted request creates a queued run. The worker must claim that run, resolve its source and execute the dependent publish step. Open the workspace pipeline to see the step statuses. If it stays queued, check that a worker is running against the same application database. If it fails at source resolution, check the recorded dataset and storage availability. Repeatedly pressing Run will not repair a missing input."
+        ],
+        [
+          "Verify content as well as status",
+          "A successful worker run establishes that the configured operations finished. It cannot establish on its own that the query answered the receiving lead's question. Compare the materialized region/value pairs with the manual receipt. Swapping East and West leaves the grand total at one. A check keyed by region detects the swap. Also check the expected column names and the number of output groups before sharing the handover."
+        ],
+        [
+          "Write a reproducible handover",
+          "Record the original filename, observed row count, field under review, grain, outcome for each region, and the verification's version identifier. Include one next action for the source owner. A colleague should be able to inspect the same delivery and reproduce your conclusion without needing your browser session. If a corrected delivery arrives later, keep the original evidence and state which version the corrected report covers."
+        ]
+      ],
+      "walkthrough": [
+        "Run the global control query below. Compare its single result with the sum of the expected regional counts.",
+        "In the lab upload the original CSV, submit a regional query and build the pipeline. Inspect its run status.",
+        "Verify the published output after the run succeeds. Compare both keyed values with your receipt and record the version in your handover."
+      ],
+      "example_sql": "SELECT COUNT(*) - COUNT(quantity) AS missing_quantity FROM orders",
+      "expected": "One missing quantity across the five received rows.",
+      "exercise": "Write the handover for the West receiving lead. Include the affected order, the original and measured counts, the Gold version identifier and what evidence would allow you to close the incident.",
+      "pitfall": "A complete-looking report that includes only West conceals whether East was checked. The expected Gold output contains two rows, including East with zero.",
+      "production": "Keep the application database and object storage recoverable together. Use the run and version identifiers to trace a discrepancy. Sharing an internal workspace link still requires authorized workspace access.",
+      "summary": "The handover ties a business observation to a source, a worker run and a verified file.",
+      "interview": "A dashboard shows the right global count but the wrong region. Where would you add checks to catch the mismatch before publication?",
+      "reference": "/docs/pipeline-lab",
+      "check": {
+        "question": "What makes this handover reproducible for the next shift?",
+        "choices": [
+          "A screenshot of the Run button",
+          "Source identity, metric grain, run evidence and verified regional values",
+          "The total number of open browser tabs"
+        ]
+      },
+      "version": 1,
+      "prerequisite": "measure-completeness"
+    }
+  ]
+}

@@ -25,7 +25,7 @@ The current Compose file is for local development only. It embeds development cr
 - `backend/app/storage/` hides local and MinIO object-storage details.
 - `frontend/app/` contains public and authenticated App Router pages; `frontend/lib/` contains API access.
 
-Authentication uses Argon2 password hashes and opaque, revocable server-side sessions. Browser sessions use HTTP-only cookies, with a separate CSRF token for state-changing requests. No JWT is required by this session architecture.
+Authentication uses Clerk RS256 session JWTs in the `Authorization: Bearer` header. The API validates signature, required expiry/not-before/session claims, configured issuer and audience, and the authorized-party (`azp`) allowlist. Production startup requires an HTTPS issuer and an authorized-party allowlist. Local accounts are linked or provisioned from verified Clerk identities; workspace roles remain database-authoritative.
 
 ## Dependency purpose
 
@@ -38,13 +38,13 @@ Authentication uses Argon2 password hashes and opaque, revocable server-side ses
 | DuckDB | Local analytical SQL execution |
 | Polars / PyArrow | DataFrame processing and Parquet I/O |
 | boto3 | S3-compatible MinIO access |
-| argon2-cffi | Password hashing |
+| PyJWT[crypto] | RS256 Clerk session-token verification |
 | Next.js / React / TypeScript | Frontend application |
 | Tailwind CSS | Design system primitives |
 | Lucide / Recharts / Monaco | Icons, analytics, and SQL editing |
 | Pytest / HTTPX | Backend tests and API test clients |
 
-The unused `python-jose[cryptography]` dependency was removed after the beta audit; no application import was found, and it was not part of the opaque-session flow. A post-removal `pip-audit` run reported no known vulnerabilities in installed dependencies; the local `pylake-backend` distribution itself is skipped because it is not published on PyPI. See [Release validation](RELEASE_VALIDATION.md).
+The legacy cookie-session model was removed in migration `20261203_0018`. Dependency audit evidence must be refreshed against the current lock/install set before release; the local `pylake-backend` distribution may be skipped by public package scanners.
 
 ## Known technical and release risks
 

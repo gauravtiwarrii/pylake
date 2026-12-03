@@ -4,6 +4,10 @@ from typing import BinaryIO
 
 class StorageInterface(ABC):
     @abstractmethod
+    def healthcheck(self) -> bool:
+        pass
+
+    @abstractmethod
     def upload(self, key: str, source: BinaryIO, content_type: str) -> None:
         pass
 

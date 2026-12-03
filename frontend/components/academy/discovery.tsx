@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { api } from "@/lib/api";
@@ -19,11 +20,11 @@ export function SignIn() {
     </div>
   );
 }
-export function Discovery({ area }: { area: string }) {
+export function Discovery({ area, pathSlug }: { area: string; pathSlug?: string }) {
   const { user, isLoaded } = useUser();
   const loading = !isLoaded;
   const [catalog, setCatalog] = useState<Catalog>();
-  const [progress, setProgress] = useState<Progress[]>([]);
+  const [dashboard, setDashboard] = useState<{ userId: string; progress: Progress[] }>();
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
   useEffect(() => {
@@ -43,7 +44,7 @@ export function Discovery({ area }: { area: string }) {
     let live = true;
     void api<Progress[]>(root + "/me").then((res) => {
       if (live) {
-        setProgress(res.data ?? []);
+        setDashboard({ userId: user.id, progress: res.data ?? [] });
         if (res.error) setError(res.error);
       }
     });
@@ -53,11 +54,17 @@ export function Discovery({ area }: { area: string }) {
   }, [user]);
   if (error) return <p role="alert">{error}</p>;
   if (!catalog) return <p role="status">Loading curriculum…</p>;
-  const path = catalog.paths[0];
-  const list = catalog.courses.filter((c) =>
+  const paths = catalog.paths.filter(p => !pathSlug || p.slug === pathSlug);
+  const progress = dashboard?.userId === user?.id ? dashboard?.progress : undefined;
+  if (pathSlug && !paths.length) return <p>Learning path unavailable. <Link href="/academy/paths">Browse paths</Link></p>;
+  const query = filter.trim().toLowerCase();
+  const lessonMatches = query ? catalog.courses.flatMap(c => c.lesson_index
+    .filter(l => (l.title + " " + l.module).toLowerCase().includes(query))
+    .map(l => ({ ...l, course: c }))) : [];
+  const list = catalog.courses.filter((c) => (!pathSlug || paths[0].courses.includes(c.slug)) &&
     (c.title + " " + c.skills.join(" "))
       .toLowerCase()
-      .includes(filter.toLowerCase()),
+      .includes(query),
   );
   return (
     <>
@@ -66,7 +73,7 @@ export function Discovery({ area }: { area: string }) {
           <div>
             <span className="learn-kicker">PyLake Academy</span>
             <h1>
-              Learn Data Engineering. Build Real Systems. Become Industry Ready.
+              Follow an order from source to lakehouse.
             </h1>
             <p>
               Take a retail order from raw delivery to a verified lakehouse
@@ -81,13 +88,12 @@ export function Discovery({ area }: { area: string }) {
             </div>
           </div>
           <aside>
-            <span>Orders / Bronze</span>
-            <h2>From retries to revenue</h2>
+            <Image src="/academy/ingestion/preview.jpg" alt="Data Explorer preview of the five delivered retail orders" width={1520} height={1020} className="learn-course-preview" unoptimized />
+            <h2>Receiving Retail Orders</h2>
             <p>
-              Two deliveries can describe the same order. Decide what counts
-              before you publish regional sales.
+              Five deliveries arrived. One quantity is missing. Find the affected region and publish a report the next shift can verify.
             </p>
-            <Link href={courses + intro + "/lab"}>
+            <Link href={courses + "receiving-retail-orders/lab"}>
               Launch interactive lab →
             </Link>
           </aside>
@@ -104,20 +110,23 @@ export function Discovery({ area }: { area: string }) {
           ) : (
             user && (
               <>
-                {progress.length === 0 && (
+                {!progress && <p role="status">Loading your learning progress…</p>}
+                {progress?.length === 0 && (
                   <p>
                     Your first enrollment will appear here.{" "}
                     <Link href="/academy/courses">Explore courses →</Link>
                   </p>
                 )}
                 <div className="learn-grid">
-                  {progress.map((p) => {
+                  {progress?.map((p) => {
                     const c = catalog.courses.find((c) => c.slug === p.course);
+                    const next = c?.lesson_index.find(lesson => !p.lessons[lesson.slug]);
+                    const section = p.credential ? "/assessment" : next ? "/lessons/" + next.slug : p.lab_passed ? "/assessment" : "/lab";
                     return (
                       <Link
                         className="learn-card"
                         key={p.course}
-                        href={courses + p.course}
+                        href={courses + p.course + section}
                       >
                         <h3>{c?.title ?? p.course}</h3>
                         <p>
@@ -125,6 +134,7 @@ export function Discovery({ area }: { area: string }) {
                           lessons complete
                         </p>
                         <progress
+                          aria-label={"Lessons completed in " + (c?.title ?? p.course)}
                           value={Object.keys(p.lessons).length}
                           max={c?.lesson_count}
                         />
@@ -136,14 +146,22 @@ export function Discovery({ area }: { area: string }) {
                     );
                   })}
                 </div>
+                {progress?.map(p => {
+                  const c = catalog.courses.find(course => course.slug === p.course);
+                  const saved = c?.lesson_index.filter(l => p.notes[l.slug]?.bookmarked);
+                  return saved?.length ? <section key={p.course}>
+                    <h2>Bookmarks in {c?.title}</h2>
+                    {saved.map(l => <p key={l.slug}><Link href={courses + p.course + "/lessons/" + l.slug}>{l.title} →</Link></p>)}
+                  </section> : null;
+                })}
               </>
             )
           )}
         </>
       ) : (
         <>
-          {(area === "paths" || area === "home") && (
-            <section className="learn-panel" style={{ marginTop: 20 }}>
+          {(area === "paths" || area === "home") && paths.map(path => (
+            <section key={path.slug} className="learn-panel" style={{ marginTop: 20 }}>
               <span className="learn-kicker">Learning path</span>
               <h2>{path.title}</h2>
               <p>{path.summary}</p>
@@ -164,13 +182,13 @@ export function Discovery({ area }: { area: string }) {
                 </ol>
               )}
             </section>
-          )}
+          ))}
           <h2>
-            {area === "courses" ? "Course catalog" : "Courses in this path"}
+            {pathSlug ? "Courses in this path" : "Course catalog"}
           </h2>
           {area === "courses" && (
             <label>
-              Search courses{" "}
+              Search courses and lessons{" "}
               <input
                 className="learn-search"
                 value={filter}
@@ -190,7 +208,14 @@ export function Discovery({ area }: { area: string }) {
               </Link>
             ))}
           </div>
-          {!list.length && <p>No courses match your search.</p>}
+          {lessonMatches.length > 0 && <section aria-label="Matching lessons">
+            <h2>Matching lessons</h2>
+            {lessonMatches.map(l => <p key={l.course.slug + "/" + l.slug}>
+              <Link href={courses + l.course.slug + "/lessons/" + l.slug}>{l.title} →</Link>
+              <br /><small>{l.course.title} · {l.module}</small>
+            </p>)}
+          </section>}
+          {!list.length && !lessonMatches.length && <p>No courses or lessons match your search.</p>}
           <div className="learn-actions">
             <Link href="/docs">Browse documentation →</Link>
           </div>

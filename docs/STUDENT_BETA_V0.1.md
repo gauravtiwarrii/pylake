@@ -10,7 +10,7 @@ The detailed evidence and blocking gates are in [release validation](RELEASE_VAL
 
 PyLake is a Next.js frontend and FastAPI modular backend. PostgreSQL/Alembic persist accounts, workspaces, datasets, versions, saved SQL, query history, pipelines, schedules, audit events, and worker state. SQLite is used for local testing. DuckDB runs bounded read-only SQL over workspace-authorized lakehouse versions; Polars and PyArrow handle data processing and Parquet output. Uploaded and derived files use local filesystem storage or an S3-compatible adapter. A separate worker claims and executes persisted pipeline runs.
 
-Authentication uses Argon2 password hashes, opaque server-side sessions, HTTP-only cookies, and CSRF protection for state-changing requests. Workspace membership and roles scope API access.
+Authentication uses Clerk RS256 session JWTs in the Bearer header. The API validates signature, expiry, issuer, configured audience, and allowed authorized party (`azp`); production requires an HTTPS issuer and non-empty authorized-party allowlist. Workspace membership and roles scope API access. Release-blocking auth configuration and test-harness findings are tracked in [release validation](RELEASE_VALIDATION.md).
 
 ## Local development
 
@@ -27,6 +27,7 @@ Open:
 
 - Frontend: <http://localhost:3000>
 - API health: <http://localhost:8000/api/v1/health>
+- Dependency readiness: <http://localhost:8000/api/v1/health/ready>
 - Local API documentation: <http://localhost:8000/docs>
 
 The API and worker run Alembic migrations during container startup. For a local migration check:

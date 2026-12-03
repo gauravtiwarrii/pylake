@@ -227,9 +227,9 @@ class NvidiaProvider(OpenAICompatibleProvider):
         max_tokens: int,
         stream: bool,
     ) -> dict[str, Any]:
-        if self.enable_thinking and self.reasoning_budget >= max_tokens:
+        if self.enable_thinking and self.reasoning_budget > max_tokens:
             raise AIConfigurationError(
-                "AI_REASONING_BUDGET must be lower than AI_MAX_OUTPUT_TOKENS when thinking is enabled"
+                "AI_REASONING_BUDGET cannot exceed the request's max_tokens when thinking is enabled"
             )
         payload = super()._payload(messages, max_tokens, stream)
         payload.update({
@@ -311,7 +311,7 @@ def provider_status(settings: Settings) -> dict[str, str | bool]:
         api_key = settings.nvidia_api_key.get_secret_value().strip() if settings.nvidia_api_key else ""
         valid_budget = (
             not settings.ai_enable_thinking
-            or settings.ai_reasoning_budget < settings.ai_max_output_tokens
+            or settings.ai_reasoning_budget <= settings.ai_max_output_tokens
         )
         return {
             "configured": bool(api_key and settings.ai_model.strip() and valid_budget),
@@ -336,9 +336,9 @@ def get_provider(settings: Settings) -> AIProvider:
             raise AIConfigurationError("NVIDIA_API_KEY is required when AI_PROVIDER=nvidia")
         if not settings.ai_model.strip():
             raise AIConfigurationError("AI_MODEL is required when AI_PROVIDER=nvidia")
-        if settings.ai_enable_thinking and settings.ai_reasoning_budget >= settings.ai_max_output_tokens:
+        if settings.ai_enable_thinking and settings.ai_reasoning_budget > settings.ai_max_output_tokens:
             raise AIConfigurationError(
-                "AI_REASONING_BUDGET must be lower than AI_MAX_OUTPUT_TOKENS when thinking is enabled"
+                "AI_REASONING_BUDGET cannot exceed AI_MAX_OUTPUT_TOKENS when thinking is enabled"
             )
         return NvidiaProvider(
             settings.ai_base_url.strip() or "https://integrate.api.nvidia.com/v1",

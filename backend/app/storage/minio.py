@@ -2,7 +2,7 @@ from typing import BinaryIO
 
 import boto3
 from botocore.config import Config as BotocoreConfig
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.storage.base import StorageInterface
 
@@ -30,6 +30,7 @@ class MinIOStorage(StorageInterface):
         endpoint_url: str | None = None,
         region: str = "auto",
         presign_endpoint_url: str | None = None,
+        create_bucket_if_missing: bool = True,
     ):
         self.bucket = bucket
         self._region = region
@@ -77,9 +78,20 @@ class MinIOStorage(StorageInterface):
         except ClientError as error:
             code = error.response.get("Error", {}).get("Code")
             if code in {"404", "NoSuchBucket"}:
+                if not create_bucket_if_missing:
+                    raise RuntimeError(
+                        "The configured object-storage bucket does not exist"
+                    ) from error
                 self.client.create_bucket(Bucket=bucket)
             else:
                 raise
+
+    def healthcheck(self) -> bool:
+        try:
+            self.client.head_bucket(Bucket=self.bucket)
+        except (BotoCoreError, ClientError):
+            return False
+        return True
 
     # ------------------------------------------------------------------
     # Core StorageInterface implementation

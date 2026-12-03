@@ -122,6 +122,12 @@
 .learn-hero aside p {
   color: #355449;
 }
+.learn-course-preview {
+  width: 100%;
+  height: auto;
+  border: 1px solid #bdcbbe;
+  border-radius: 6px;
+}
 .learn-actions {
   gap: 10px;
   margin: 16px 0;
@@ -265,6 +271,30 @@
 .learning :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+.field-guide {
+  margin: 26px 0;
+  border-block: 1px solid var(--rule);
+  padding: 18px 0;
+}
+.field-toolbar, .receipt-flow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.field-toolbar { justify-content: space-between; }
+.learning .field-preview { width: 100%; display: block; padding: 0; cursor: zoom-in; overflow: hidden; border: 1px solid var(--rule); }
+.field-image { position: relative; }
+.field-image img, .field-image svg { width: 100%; height: auto; display: block; }
+.field-image svg { position: absolute; inset: 0; }
+.field-key { list-style: decimal; padding-left: 1.6em; line-height: 1.6; margin: 12px 0; }
+.field-dialog[open] { position: fixed; inset: 0; margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: clamp(12px, 3vw, 36px); background: var(--paper); color: var(--ink); }
+.field-scroll { overflow: auto; max-height: 72dvh; background: var(--background); }
+.field-scroll > div { margin: auto; }
+.field-scroll > div:not([style]) { max-width: 1000px; }
+.receipt-flow { margin: 16px 0; align-items: stretch; }
+.receipt-flow div { flex: 1 1 135px; padding: 14px; border-inline-start: 3px solid var(--accent); background: var(--background); }
+.receipt-flow small, .receipt-flow strong { display: block; }
+.receipt-flow strong { margin-top: 8px; }
+.learning select { border: 1px solid var(--rule); color: var(--ink); background: var(--paper); border-radius: 6px; padding: 7px; max-width: 100%; }
+@media (min-width: 761px) {
+  .learn-side { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; }
 }
 @media (max-width: 760px) {
   .learn-hero,

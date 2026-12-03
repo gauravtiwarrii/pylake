@@ -14,6 +14,9 @@ export type Lesson = {
   production: string;
   reference: string;
   pitfall: string;
+  sections?: [string, string][];
+  interview?: string;
+  diagram?: "delivery-completeness";
   check: { question: string; choices: string[] };
   prerequisite: string | null;
 };
@@ -24,6 +27,7 @@ export type Summary = {
   level: string;
   skills: string[];
   lesson_count: number;
+  lesson_index: Pick<Lesson, "slug" | "title" | "module">[];
   minutes: number;
 };
 export type Course = Summary & {
@@ -32,7 +36,7 @@ export type Course = Summary & {
   author: string;
   version: number;
   prerequisite: string | null;
-  lab: { metric: string; title: string; brief: string; hint: string };
+  lab: { metric: string; title: string; brief: string; hint: string; requires_upload?: boolean };
   assessment: { id: string; question: string; choices: string[] }[];
   passing_percent: number;
   dataset: { columns: string[]; rows: (number | string | null)[][] };
@@ -43,6 +47,7 @@ export type Progress = {
   notes: Record<string, { text: string; bookmarked: boolean }>;
   passed_sql: string | null;
   workspace_id: string | null;
+  dataset_id: string | null;
   run_status: string | null;
   lab_passed: boolean;
   attempts: { score: number; missed: string[]; date: string }[];

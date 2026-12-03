@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.academy.revoke import revoke
 from app.academy import lab
-from app.academy.curriculum import CHECKS, COUNTS, INTRO, QUESTIONS, COURSES
+from app.academy.curriculum import CHECKS, COUNTS, INTRO, RECEIVING, QUESTIONS, COURSES
 from app.services import pipeline_engine
 from test_milestone10_autopilot import actions, create_workspace, environment, login
 
@@ -15,6 +15,7 @@ BASE = "/api/v1/academy"
 SOLUTIONS = {
     INTRO: "SELECT region, SUM(quantity*unit_price) AS revenue FROM (SELECT DISTINCT * FROM orders WHERE quantity>0) d GROUP BY region",
     COUNTS: "SELECT region, COUNT(DISTINCT order_id) AS valid_orders FROM orders WHERE quantity>0 GROUP BY region",
+    RECEIVING: "SELECT region, COUNT(*) - COUNT(quantity) AS missing_quantity FROM orders GROUP BY region",
 }
 
 
@@ -31,12 +32,12 @@ def test_learning_path(environment, monkeypatch, tmp_path):
     assert len(source) == 5 and source[-1]["quantity"] == ""
     assert catalog["paths"][0]["courses"] == [INTRO, COUNTS]
     assert client.get(BASE + "/me").status_code == 401
-    _, headers = create_workspace(client, "learner@example.com", "learn")
+    personal, headers = create_workspace(client, "learner@example.com", "learn")
     assert (
         client.post(f"{BASE}/courses/{COUNTS}/enroll", headers=headers).status_code
         == 409
     )
-    for slug in (INTRO, COUNTS):
+    for slug in (INTRO, COUNTS, RECEIVING):
         url = f"{BASE}/courses/{slug}"
         course = client.get(url).json()
 
@@ -68,6 +69,24 @@ def test_learning_path(environment, monkeypatch, tmp_path):
             "passed"
         ]
         assert post("/sql", {"sql": SOLUTIONS[slug], "submit": True})["passed"]
+        if slug == RECEIVING:
+            workspace = post("/receiving-workspace")["workspace_id"]
+            assert workspace != personal and post("/receiving-workspace")["workspace_id"] == workspace
+            fixture = client.get(BASE + "/datasets/orders.csv").content
+
+            def upload(target, content):
+                response = client.post(
+                    f"/api/v1/workspaces/{target}/datasets/upload", headers=headers,
+                    files={"file": ("orders.csv", content, "text/csv")},
+                )
+                assert response.status_code == 201, response.text
+                return response.json()["id"]
+
+            upload(personal, fixture)
+            assert client.post(url + "/lab", headers=headers).status_code == 409
+            upload(workspace, fixture.replace(b"East", b"West"))
+            assert client.post(url + "/lab", headers=headers).status_code == 409
+            dataset_id = upload(workspace, fixture)
         run = post("/lab")
         assert post("/lab") == run
         assert client.post(url + "/lab/verify", headers=headers).status_code == 409
@@ -75,9 +94,10 @@ def test_learning_path(environment, monkeypatch, tmp_path):
         assert str(job.id) == run["run_id"]
         pipeline_engine.execute_pipeline_run(job.id)
         output = post("/lab/verify")
-        assert {k: int(v) for k, v in output["rows"]} == (
-            {"East": 42, "West": 4} if slug == INTRO else {"East": 2, "West": 1}
-        )
+        assert dict(output["rows"]) == {
+            INTRO: {"East": 42, "West": 4}, COUNTS: {"East": 2, "West": 1},
+            RECEIVING: {"East": 0, "West": 1},
+        }[slug]
         answers = {k: v for k, _, _, v in QUESTIONS[slug]}
         assert (
             post(
@@ -103,6 +123,8 @@ def test_learning_path(environment, monkeypatch, tmp_path):
             and snapshot["notes"][lessons[0]["slug"]] == note
         )
         identifier = snapshot["credential"]["id"]
+        if slug == RECEIVING:
+            assert snapshot["dataset_id"] == dataset_id
         cert = BASE + "/certificates/" + identifier
         verify = BASE + "/verify/" + identifier
         assert client.get(verify).status_code == 404
@@ -127,6 +149,8 @@ def test_learning_path(environment, monkeypatch, tmp_path):
     assert client.get(cert + "/pdf").status_code == 404
     assert client.patch(cert, json={"public": False}, headers=other).status_code == 404
     assert client.get(BASE + "/me").json() == []
+    assert client.get(f"/api/v1/workspaces/{workspace}/datasets/{dataset_id}", headers=other).status_code in (403, 404)
+    assert client.post(f"{BASE}/courses/{RECEIVING}/receiving-workspace", headers=other).status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -148,6 +172,38 @@ def test_hidden_fixture_rejects_deduplication_by_amount():
     assert not lab.practice(sql, INTRO, True)["passed"]
 
 
+def test_receiving_tutor_scope_fallback_and_limits(environment, monkeypatch):
+    from app.academy import tutor
+    from app.ai import engine
+    from app.ai.providers import AICompletion
+
+    client, provider, settings, _ = environment
+    base = f"{BASE}/courses/{RECEIVING}"
+    url = base + "/lessons/receive-a-delivery/tutor"
+    payload = {"mode": "hint"}
+    assert client.post(url, json=payload).status_code == 401
+    _, headers = create_workspace(client, "tutor@example.com", "tutor")
+    assert client.post(url, json=payload, headers=headers).status_code == 404
+    client.post(base + "/enroll", headers=headers).raise_for_status()
+    assert (
+        client.post(url, json=payload, headers={"Authorization": ""}).status_code
+        == 401
+    )
+    assert client.post(url, json=payload, headers=headers).json()["source"] == "course_guide"
+    client.post(base + "/receiving-workspace", headers=headers).raise_for_status()
+    monkeypatch.setattr(engine, "_configured_provider", lambda _: provider)
+    monkeypatch.setattr(tutor, "get_settings", lambda: settings.model_copy(update={"ai_rate_limit_requests": 2}))
+    provider.completion = AICompletion('{"explanation":"Trace the two receipts.","question":"Which ID repeats?"}', 5, 5)
+    response = client.post(url, json=payload, headers=headers)
+    assert response.json()["source"] == "ai"
+    context = provider.messages[-1]["content"]
+    assert "Receive the original delivery" in context and "synthetic_dataset" in context
+    assert "example.com" not in context and "submission_key" not in context
+    provider.completion = AICompletion("unusable reply", 5, 1)
+    assert client.post(url, json=payload, headers=headers).json()["source"] == "course_guide"
+    assert client.post(url, json=payload, headers=headers).status_code == 429
+
+
 def test_published_examples_match_the_lesson_outputs():
     expected = {
         "engineering": [(5,)],
@@ -162,6 +218,10 @@ def test_published_examples_match_the_lesson_outputs():
         "first-pipeline": [(1, "East", 3, 10), (2, "East", 2, 6), (3, "West", 1, 4)],
         "count-the-grain": [(5, 4)],
         "reconcile-by-region": [(3,)],
+        "receive-a-delivery": [(5, 4)],
+        "inspect-the-contract": [(4, "West")],
+        "measure-completeness": [("East", 3, 3), ("West", 2, 1)],
+        "verify-the-receipt": [(1,)],
     }
     for slug, course in COURSES.items():
         for lesson in course["lessons"]:

@@ -19,16 +19,14 @@ The initial repository scaffold includes:
 - Versioned API health endpoint
 - Initial backend and frontend build configuration
 
-## Milestone 2 authentication and workspaces
+## Authentication and workspaces
 
-PyLake uses opaque, revocable server-side sessions stored in the `auth_sessions` table:
-
-- Passwords are hashed with Argon2.
-- Browser session cookies are HTTP-only and never stored in localStorage.
-- A separate readable CSRF cookie and `X-CSRF-Token` header protect authenticated state changes.
-- Sessions expire after 24 hours by default.
-- Workspace access is enforced by membership and OWNER/ADMIN/EDITOR/VIEWER roles.
-- Workspace IDs are scoped through membership queries to prevent cross-user access.
+The API authenticates requests with Clerk session JWTs sent as Bearer tokens. The
+backend verifies the RS256 signature, required time/session claims, configured
+issuer and audience, and the authorized-party (`azp`) allowlist. Production
+startup requires an HTTPS issuer and at least one authorized frontend origin.
+Users are linked or provisioned from verified Clerk email identities; workspace
+membership and OWNER/ADMIN/EDITOR/VIEWER roles are enforced by the API.
 
 ### Database migrations
 
@@ -41,28 +39,34 @@ cd backend
 
 For PostgreSQL, set `DATABASE_URL` to a valid SQLAlchemy PostgreSQL URL before upgrading. SQLite remains supported for local tests.
 
-Downgrade the latest Milestone 2 schema with:
+For disposable local databases only, migrations can be reversed with:
 
 ```powershell
 .\.venv\Scripts\alembic.exe downgrade base
 ```
 
-### Authentication environment
+Never run `downgrade base` against production; it removes application schema and
+data. See [backup and restore](docs/BACKUP_RESTORE.md) and
+[rollback guidance](docs/ROLLBACK.md) before any production recovery.
+
+### Clerk authentication environment
 
 | Variable | Purpose |
 |---|---|
-| `AUTH_SECRET` | Reserved application secret for future signed values |
-| `AUTH_COOKIE_NAME` | Session cookie name |
-| `CSRF_COOKIE_NAME` | CSRF cookie name |
-| `SESSION_TTL_HOURS` | Session lifetime |
-| `COOKIE_SECURE` | Set to `true` behind HTTPS |
+| `CLERK_SECRET_KEY` | Server-side key used for Clerk profile/JWKS access |
+| `CLERK_JWKS_URL` | Optional JWKS endpoint override |
+| `CLERK_ISSUER` | Exact issuer URL expected in session JWTs |
+| `CLERK_AUDIENCE` | Expected JWT audience when configured for the token |
+| `CLERK_AUTHORIZED_PARTY` | Comma-separated allowed frontend origins (`azp`) |
+| `CLERK_PUBLISHABLE_KEY` | Frontend Clerk publishable key |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Frontend build-time publishable key |
 
-### Milestone 2 API
+### Authentication API
 
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/me`
+- `GET /api/v1/auth/me` — requires a valid Clerk Bearer token and provisions or
+  links the local account on first sign-in.
+- The retired `POST /api/v1/auth/register`, `/login`, and `/logout` routes return
+  `404`; account credentials and sessions are managed by Clerk.
 - `POST /api/v1/workspaces`
 - `GET /api/v1/workspaces`
 - `GET /api/v1/workspaces/{workspace_id}`
@@ -80,7 +84,9 @@ Downgrade the latest Milestone 2 schema with:
 Docker Compose is the recommended full-stack setup:
 
 ```powershell
-docker compose up --build
+if (-not (Test-Path root.env)) { Copy-Item .env.example root.env }
+# Set CLERK_SECRET_KEY and NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in root.env.
+docker compose --env-file root.env up --build
 ```
 
 - Frontend: http://localhost:3000
@@ -88,7 +94,7 @@ docker compose up --build
 - API docs: http://localhost:8000/docs
 - MinIO console: http://localhost:9001 when the optional `minio` profile is enabled
 
-The Compose file starts PostgreSQL, the API, frontend, and pipeline worker. Check `docker compose ps -a` after startup; the worker must remain running for pipeline execution. The checked-in Compose file uses local development credentials and `APP_ENV=local`. Do not expose it publicly or use it for production.
+The Compose file starts PostgreSQL, the API, frontend, and pipeline worker. The explicit `--env-file` passes the server-side Clerk key to the API and the publishable key into the frontend build; Compose does not automatically load `root.env`. Check `docker compose --env-file root.env ps -a` after startup; the worker must remain running for pipeline execution. The checked-in Compose file uses local development credentials and `APP_ENV=local`. Do not expose it publicly or use it for production.
 
 ### Option 2: Run without Docker
 
@@ -109,7 +115,7 @@ Set `DATABASE_URL` to a PostgreSQL URL or leave it unset to use SQLite for local
 
 The root `vercel.json` deploys the FastAPI backend and Next.js frontend as Vercel services. Requests under `/api/*` are routed to the backend; all other paths go to the frontend. The frontend calls the backend through this same-origin public route, so no service bindings are needed. Leave `NEXT_PUBLIC_API_URL` unset on Vercel; local development continues to use `http://localhost:8000` by default.
 
-Configure production environment variables for the backend, including `APP_ENV=production`, `DATABASE_URL`, `AUTH_SECRET`, and `COOKIE_SECURE=true`. Use a managed PostgreSQL database and durable, remotely accessible object storage; Vercel function filesystems are ephemeral, so do not use local storage for deployed datasets. The pipeline worker is a continuously running process and must be deployed separately with access to the same database and object storage.
+Configure production environment variables for the backend, including `APP_ENV=production`, `DATABASE_URL`, `CLERK_SECRET_KEY` or `CLERK_JWKS_URL`, `CLERK_ISSUER=https://clerk.hellogaurav.me`, and `CLERK_AUTHORIZED_PARTY=https://pylake.hellogaurav.me`. These must be set in the Vercel project's backend environment; `root.env` is only used by Docker Compose. Set `CLERK_AUDIENCE` to the exact `aud` claim only if the configured Clerk session tokens include one. Configure durable S3-compatible storage with `STORAGE_BACKEND=minio` and an HTTPS endpoint; Vercel function filesystems are ephemeral, so do not use local storage for deployed datasets. The pipeline worker is a continuously running process and must be deployed separately with access to the same database and object storage.
 
 ## Milestone 3 data ingestion
 
@@ -378,13 +384,15 @@ Autopilot turns a goal or a set of manual steps into a workspace-scoped plan. Re
 Vercel function payloads are capped at ~4.5 MB and the filesystem is ephemeral, so multipart uploads through the backend do not work for large files in production. Setting `DIRECT_UPLOAD_ENABLED=true` switches the upload dialog to a three-step flow:
 
 1. The frontend calls `GET .../datasets/upload-config` to learn whether direct upload is active and what the size limit is.
-2. It calls `POST .../datasets/upload-url` with the filename, size, and content type. The backend validates the request (auth, CSRF, role, extension, size) and returns a short-lived presigned PUT URL — the object key is always server-generated and workspace-scoped.
-3. The browser PUTs the file directly to the storage bucket (no credentials or CSRF header needed — the URL carries a time-limited signature). Progress is shown via XHR upload events.
+2. It calls `POST .../datasets/upload-url` with the filename, size, and content type. The backend validates the Bearer-authenticated user, workspace role, extension, and size, then returns a short-lived presigned PUT URL — the object key is always server-generated and workspace-scoped.
+3. The browser PUTs the file directly to the storage bucket (the presigned URL carries a time-limited signature). Progress is shown via XHR upload events.
 4. The frontend calls `POST .../datasets/{dataset_id}/upload-complete`. The backend HEADs the object to verify it exists and matches the declared size, then runs the same schema-detection and catalog ingestion as the multipart path.
 
 The multipart path (`POST .../datasets/upload`) is unchanged and continues to work for `STORAGE_BACKEND=local` development.
 
 ### Required environment variables
+
+The worker does not need Clerk browser-authentication credentials; configure those on the API and frontend services only.
 
 | Variable | Purpose |
 |---|---|
@@ -449,7 +457,6 @@ Configure the same values used by the backend API:
 |---|---|
 | `APP_ENV` | Set to `production` |
 | `DATABASE_URL` | Neon (or other managed Postgres) **unpooled** URL: `postgresql+psycopg://user:pass@host/db?sslmode=require` — use the unpooled connection string because the worker holds long-lived transactions |
-| `AUTH_SECRET` | Same value as the API service |
 | `STORAGE_BACKEND` | `minio` |
 | `STORAGE_ENDPOINT_URL` | Same R2 / S3 endpoint as the API |
 | `STORAGE_REGION` | Same value as the API |

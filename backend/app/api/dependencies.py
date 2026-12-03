@@ -1,7 +1,7 @@
 """FastAPI dependency for resolving the authenticated User via Clerk JWT.
 
-Stage 2 cutover: cookie-based session auth has been removed. All requests
-must present a valid Clerk JWT as a Bearer token in the Authorization header.
+All requests must present a valid Clerk JWT as a Bearer token in the
+Authorization header.
 
 Auto-provisioning on first sign-in
 -----------------------------------
@@ -71,10 +71,7 @@ def get_current_user(
     email, full_name = clerk_profile(claims)
 
     if not email:
-        logger.warning(
-            "Clerk JWT for sub=%s has no email claim; cannot provision user",
-            clerk_user_id,
-        )
+        logger.warning("Clerk identity has no verified email; cannot provision user")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",
@@ -94,9 +91,8 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Authentication required")
 
     # Brand-new user: create a local row from Clerk claims.
-    # hashed_password is set to a placeholder — password auth is disabled,
-    # Clerk owns credentials entirely. The column is NOT NULL in the schema
-    # so we store a sentinel that can never match any real argon2 hash.
+    # The legacy password column remains non-null for schema compatibility;
+    # authentication is managed by Clerk and does not use this value.
     new_user = User(
         email=email,
         full_name=full_name or email,
@@ -116,8 +112,5 @@ def get_current_user(
             return winner
         raise HTTPException(status_code=401, detail="Authentication required") from None
     db.refresh(new_user)
-    logger.info(
-        "Auto-provisioned new user id=%s email=%s from Clerk sub=%s",
-        new_user.id, email, clerk_user_id,
-    )
+    logger.info("Auto-provisioned account id=%s", new_user.id)
     return new_user

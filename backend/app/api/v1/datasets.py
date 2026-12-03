@@ -296,8 +296,8 @@ def request_upload_url(
 ) -> UploadUrlResponse:
     """Create a dataset record and return a presigned PUT URL for direct upload.
 
-    The client must PUT the file to ``upload_url`` (without credentials or the
-    CSRF header — it is a cross-origin presigned URL), then call
+    The client PUTs directly to the cross-origin storage URL, whose short-lived
+    signature authorizes the upload, then calls
     ``POST .../datasets/{dataset_id}/upload-complete`` to trigger ingestion.
     """
     require_role(db, workspace_id, user, WorkspaceRole.EDITOR)

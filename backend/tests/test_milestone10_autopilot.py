@@ -1,4 +1,5 @@
 import json
+import logging
 import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
@@ -375,6 +376,8 @@ def test_unexpected_step_failure_is_safe_and_skips_remaining(environment, monkey
         "create_pipeline",
         replace(original, execute=fail_with_untrusted_detail),
     )
+    # A previous test may leave this logger disabled in the shared test process.
+    monkeypatch.setattr(logging.getLogger("pylake.autopilot"), "disabled", False)
     caplog.set_level("ERROR", logger="pylake.autopilot")
     response = client.post(
         f"/api/v1/workspaces/{workspace_id}/ai/autopilot/plans/{plan['id']}/execute",

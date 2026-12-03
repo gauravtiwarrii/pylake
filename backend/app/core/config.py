@@ -33,11 +33,6 @@ class Settings(BaseSettings):
     trust_sample_rows: int = Field(default=100000, ge=1, le=100000)
     ask_max_rows: int = Field(default=200, ge=1, le=1000)
     worker_stale_seconds: int = 90
-    auth_secret: str = "change-this-secret-before-production"
-    auth_cookie_name: str = "pylake_session"
-    csrf_cookie_name: str = "pylake_csrf"
-    session_ttl_hours: int = 24
-    cookie_secure: bool = False
     # S3-compatible object storage (MinIO, Cloudflare R2, AWS S3, …).
     # STORAGE_BACKEND=minio activates boto3-based storage for any S3-compatible endpoint.
     minio_endpoint: str = "localhost:9000"
@@ -59,20 +54,20 @@ class Settings(BaseSettings):
     # Presigned URL lifetime in seconds.
     direct_upload_url_ttl_seconds: int = 900
     # ---------------------------------------------------------------------------
-    # Clerk dual-run (Stage 1) — leave empty until real keys are provided.
+    # Clerk session JWT validation.
     # CLERK_SECRET_KEY:        sk_live_... or sk_test_... from Clerk dashboard.
     # CLERK_PUBLISHABLE_KEY:   pk_live_... or pk_test_... (used by frontend only,
     #                          kept here so .env.example is the single source of truth).
-    # CLERK_JWKS_URL:          Optional override for the JWKS endpoint. When unset
-    #                          and the clerk_backend_api SDK is not installed, Clerk
-    #                          verification is skipped (safe — falls back to cookie auth).
-    # CLERK_AUTHORIZED_PARTY:  Comma-separated list of authorised frontend origins,
-    #                          e.g. "http://localhost:3000,https://app.pylake.io".
-    #                          Leave empty to skip audience validation (dev only).
+    # CLERK_JWKS_URL:          Optional override for the Clerk JWKS endpoint.
+    # CLERK_ISSUER:            Exact issuer URL expected in Clerk session JWTs.
+    # CLERK_AUDIENCE:          Expected JWT audience, when configured for the token.
+    # CLERK_AUTHORIZED_PARTY:  Comma-separated allowed frontend origins (azp claim).
     # ---------------------------------------------------------------------------
     clerk_secret_key: str = ""
     clerk_publishable_key: str = ""
     clerk_jwks_url: str = ""
+    clerk_issuer: str = ""
+    clerk_audience: str = ""
     clerk_authorized_party: str = ""
 
     ai_provider: str = "disabled"
@@ -82,11 +77,11 @@ class Settings(BaseSettings):
     ai_model: str = "gpt-4o-mini"
     ai_timeout_seconds: float = Field(default=45, gt=0, le=300)
     ai_max_retries: int = Field(default=1, ge=0, le=5)
-    ai_max_output_tokens: int = Field(default=4096, ge=1, le=8192)
+    ai_max_output_tokens: int = Field(default=4096, ge=1, le=16384)
     ai_temperature: float = Field(default=0.7, ge=0, le=2)
     ai_top_p: float = Field(default=0.95, gt=0, le=1)
     ai_enable_thinking: bool = True
-    ai_reasoning_budget: int = Field(default=2048, ge=0, le=8192)
+    ai_reasoning_budget: int = Field(default=2048, ge=0, le=16384)
     ai_max_context_chars: int = Field(default=12000, ge=1000, le=100000)
     ai_max_input_chars: int = Field(default=30000, ge=12000, le=100000)
     ai_max_history_messages: int = Field(default=12, ge=1, le=50)

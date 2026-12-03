@@ -2,7 +2,7 @@
 
 ## Authentication and authorization
 
-- AI APIs require the existing authenticated session and CSRF protections.
+- AI APIs require a valid Clerk Bearer JWT. State-changing routes use the same authorization dependency as other API routes; CSRF tokens are not part of the current auth model.
 - Every endpoint checks workspace membership before reading or writing Copilot data.
 - Conversations are scoped to both the workspace and the user. Conversation IDs are not sufficient to access another user's history.
 - Dataset, table, pipeline, and catalog-asset context is queried only within the authorized workspace. Browser-supplied page labels and active views do not grant access.

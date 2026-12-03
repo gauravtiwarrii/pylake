@@ -24,7 +24,7 @@ flowchart LR
 
 | Responsibility | Implementation |
 | --- | --- |
-| Workspace isolation and private sessions | FastAPI membership checks, existing session authentication and CSRF protection. Conversation and message records belong to the requesting user. Plans are workspace resources. |
+| Workspace isolation and private planning sessions | FastAPI Clerk Bearer authentication and membership checks. Conversation and message records belong to the requesting user. Plans are workspace resources. |
 | Planning | The Autopilot router calls the shared structured-task engine. The versioned contract in `app/ai/prompts.py` describes native operations. Provider errors, usage accounting and rate limits use the existing adapters. A recoverable invalid planning response can cause one additional structured generation attempt when retries are enabled. |
 | Context | The shared context builder retrieves authorized metadata and bounded profile summaries. Generated plans store a digest of the minimized context used for generation. A digest identifies the input and cannot reconstruct its contents. |
 | Validation and compilation | `app/ai/actions.py` and `app/ai/drafts.py` resolve resources and validate native pipeline steps with the existing graph validator. SQL projection preflight binds against typed empty inputs. The compiler writes ordinary Pipeline and PipelineStep records. |
@@ -46,7 +46,7 @@ Migration `20261202_0015` extends existing plans with a revision number, context
 
 ## Lifecycle and API contracts
 
-All paths below are relative to `/api/v1/workspaces/{workspace_id}/ai/autopilot`. Mutations require the normal authenticated session and CSRF token. FastAPI exposes the request and response schemas in the deployment's OpenAPI document.
+All paths below are relative to `/api/v1/workspaces/{workspace_id}/ai/autopilot`. Mutations require a valid Clerk Bearer JWT and workspace authorization. FastAPI exposes the request and response schemas in the deployment's OpenAPI document.
 
 | Method and path | Behavior |
 | --- | --- |

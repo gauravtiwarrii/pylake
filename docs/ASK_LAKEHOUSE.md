@@ -9,7 +9,7 @@ Ask Lakehouse answers workspace questions from catalog metadata and validated, r
 - `GET /api/v1/workspaces/{id}/ask/history` returns up to 30 recent asks for the signed-in workspace member.
 - `POST /api/v1/workspaces/{id}/sql/analyze` validates and analyzes SQL without running it.
 
-Workspace membership is checked for every endpoint; VIEWER members can ask and analyze. Dataset and table references are resolved only against the current workspace. Write operations are rejected by the shared SQLGlot read-only validator. Ask requests use the existing API rate limit and audit record flow; browser POSTs use the API CSRF protection.
+Workspace membership is checked for every endpoint; VIEWER members can ask and analyze. Dataset and table references are resolved only against the current workspace. Write operations are rejected by the shared SQLGlot read-only validator. Ask requests use the existing API rate limit and audit record flow; browser mutations require a Clerk Bearer JWT and workspace authorization.
 
 ## Answer sources and safety
 

@@ -15,7 +15,8 @@ from app.core.config import get_settings
 )
 def test_configured_provider_returns_profile_plan():
     dataset = "00000000-0000-4000-8000-000000000001"
-    provider = get_provider(get_settings())
+    settings = get_settings()
+    provider = get_provider(settings)
     messages = build_task_messages(
         AUTOPILOT_PLANNING_V1,
         "Return a JSON object with steps. Propose one profile_dataset action using the supplied dataset_id.",
@@ -29,7 +30,7 @@ def test_configured_provider_returns_profile_plan():
             ]
         },
     )
-    value = parse_json_object(provider.complete(messages, 1024).text)
+    value = parse_json_object(provider.complete(messages, settings.ai_max_output_tokens).text)
     assert len(value["steps"]) == 1
     assert value["steps"][0]["action_key"] == "profile_dataset"
     assert value["steps"][0]["arguments"] == {"dataset_id": dataset}

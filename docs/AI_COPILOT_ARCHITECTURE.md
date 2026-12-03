@@ -49,7 +49,7 @@ All non-streaming generation endpoints use the same provider boundary, context b
 ## Frontend integration
 
 - Add a dedicated `/workspaces/[workspaceId]/ai` page and a collapsible assistant panel reachable from the authenticated workspace shell. The shared panel receives current page/view context and selected dataset, table, pipeline, catalog asset, or SQL state from existing workspace screens.
-- Reuse the current cookie-based API client and CSRF header behavior. Streaming fetches include credentials and the CSRF header; no token is put in browser storage.
+- Reuse the Clerk-aware API client and Bearer-token behavior. Streaming fetches use the same authenticated API path; do not put Clerk session tokens in application-managed persistent browser storage.
 - Show conversation history, suggested prompts, response mode, provider availability, loading/errors, and usage. Render model output as escaped React text; do not insert model-provided HTML.
 - Use page-specific prompts and evidence cards across overview, Data Explorer/dataset detail, Lakehouse quality/lineage, SQL Workspace, Pipelines, Catalog, and Audit views. Context remains bounded metadata; complete data rows are not sent.
 - Keep suggestions separate from the existing execution forms. Require an explicit user action before applying a SQL draft, transformation, or pipeline draft through its existing endpoint.
@@ -58,7 +58,7 @@ All non-streaming generation endpoints use the same provider boundary, context b
 ## Validation plan
 
 - Unit tests: provider adapters and stream parsing, disabled/missing-key behavior, timeout/retry/error redaction, prompt/context bounds, SQL and pipeline draft validation, and rate/usage limits.
-- API tests: registration/login cookie auth, CSRF, workspace isolation, member/viewer permissions, conversation ownership/deletion, resource scoping, usage visibility, and no content leakage in audit/log metadata.
+- API tests: Clerk Bearer-token validation and account provisioning/linking, workspace isolation, member/viewer permissions, conversation ownership/deletion, resource scoping, usage visibility, and no content leakage in audit/log metadata.
 - Security regression tests: malicious dataset names/column names and uploaded-file text remain untrusted; no tool execution occurs; generated SQL must pass the existing validator; provider errors must not leak secrets or response bodies.
 - Dataset tests use temporary local storage and assert actual Polars-derived results, including sample-bounded labels.
 - Run backend tests, frontend lint/typecheck/build, and migration upgrade/downgrade checks. External provider integration is only reported as run when credentials and a reachable provider are explicitly configured.

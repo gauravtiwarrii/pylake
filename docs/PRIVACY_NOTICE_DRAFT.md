@@ -6,14 +6,14 @@
 
 The application schema and API currently support storing:
 
-- Account email address, full name, Argon2 password hash, and session/CSRF token hashes.
+- Account email address, full name, and Clerk identity identifier. The local password column remains for schema compatibility but Clerk-provisioned accounts use a non-password sentinel; application session and CSRF token hashes are no longer stored.
 - Workspace names, descriptions, memberships, and roles.
 - Uploaded source files, derived lakehouse versions, filenames, schemas, and dataset metadata.
 - Saved SQL and query history, including SQL text and execution results metadata.
 - Pipeline definitions, configurations, run/step status, and error messages.
 - Catalog descriptions, tags, profiles, lineage, audit events, and rate-limit events.
 
-Passwords are stored as hashes. Browser session credentials are opaque cookies; the database stores token hashes rather than the raw session token.
+Clerk manages authentication credentials and session tokens. The application accepts Clerk Bearer JWTs and does not store raw session tokens.
 
 ## Operational logging
 

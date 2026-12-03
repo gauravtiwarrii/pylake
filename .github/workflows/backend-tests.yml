@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, 'ci/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,6 +34,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e '.[dev]'
+      - name: Audit Python dependencies
+        run: |
+          python -m pip install pip-audit
+          pip-audit
       - name: Check undefined backend names with Ruff
         run: |
           python -m pip install ruff
@@ -48,6 +53,82 @@ jobs:
           alembic upgrade head
           alembic downgrade base
           alembic upgrade head
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pylake
+          POSTGRES_USER: pylake
+          POSTGRES_PASSWORD: pylake-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pylake -d pylake"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      AI_PROVIDER: disabled
+      PYTHON_DOTENV_DISABLED: '1'
+      PYLAKE_TEST_POSTGRES: '1'
+      DATABASE_URL: postgresql+psycopg://pylake:pylake-test-password@localhost:5432/pylake
+      STORAGE_BACKEND: minio
+      MINIO_ENDPOINT: 127.0.0.1:9000
+      MINIO_ACCESS_KEY: pylake-test
+      MINIO_SECRET_KEY: pylake-test-secret
+      MINIO_BUCKET: pylake-integration
+      MINIO_SECURE: 'false'
+      PYLAKE_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      PYLAKE_TEST_S3_ACCESS_KEY: pylake-test
+      PYLAKE_TEST_S3_SECRET_KEY: pylake-test-secret
+      PYLAKE_TEST_S3_BUCKET: pylake-integration
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+      - name: Start ephemeral MinIO
+        run: |
+          docker run --detach --name pylake-test-minio \
+            --publish 9000:9000 \
+            --env MINIO_ROOT_USER="$PYLAKE_TEST_S3_ACCESS_KEY" \
+            --env MINIO_ROOT_PASSWORD="$PYLAKE_TEST_S3_SECRET_KEY" \
+            quay.io/minio/minio:latest server /data
+      - name: Wait for MinIO readiness
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:9000/minio/health/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pylake-test-minio
+          exit 1
+      - name: Verify PostgreSQL migrations
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Verify MinIO object lifecycle and presigned uploads
+        run: python -m pytest -o addopts='' -q tests/test_postgres_integration.py tests/test_storage_integration.py
+      - name: Stop ephemeral MinIO
+        if: always()
+        run: docker stop pylake-test-minio || true
 
   frontend:
     runs-on: ubuntu-latest
@@ -65,6 +146,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=moderate
       - name: Lint
         run: npm run lint
       - name: Typecheck
@@ -73,3 +156,45 @@ jobs:
         run: npm run test
       - name: Build
         run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      security-events: write
+    steps:
+      - name: Check out repository and full Git history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python,javascript-typescript
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@v3
+
+  release-gate:
+    if: always()
+    needs: [backend, frontend, integration, security]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require every validation job to pass
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+        run: |
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT" "$INTEGRATION_RESULT" "$SECURITY_RESULT"; do
+            if [ "$result" != "success" ]; then
+              echo "A required validation job did not succeed."
+              exit 1
+            fi
+          done

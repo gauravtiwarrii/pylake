@@ -34,7 +34,7 @@ AI_ENABLE_THINKING=true
 AI_REASONING_BUDGET=2048
 ```
 
-Set `NVIDIA_API_KEY` locally through the ignored backend `.env`, the root `.env` used by Docker Compose, or a secret manager. Never use `NEXT_PUBLIC_NVIDIA_API_KEY`. A missing key or incompatible reasoning/output token budgets produce a clear `503` configuration error. When thinking is enabled, `AI_REASONING_BUDGET` must be lower than `AI_MAX_OUTPUT_TOKENS` to reserve output capacity. These settings are server-side and apply to NVIDIA requests; changing them requires a backend restart.
+Set `NVIDIA_API_KEY` locally through the ignored backend `.env`, the root `.env` used by Docker Compose, or a secret manager. A missing key or incompatible token budgets produce a `503` configuration error. When thinking is enabled, set `AI_REASONING_BUDGET` at or below `AI_MAX_OUTPUT_TOKENS`. Both accept up to 16,384 tokens. A smaller reasoning budget reserves capacity for the answer. Restart the backend after changing these server-side settings.
 
 Model availability, quota, rate limits, context behavior, and account requirements are controlled by NVIDIA and can change. Check the [NVIDIA Nemotron API page](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b) before use. PyLake does not automatically fall back to another provider if NVIDIA is unavailable; change `AI_PROVIDER` explicitly or disable AI.
 
@@ -144,7 +144,7 @@ Or run the backend and frontend separately using the existing development instru
 - Streaming provider errors after the SSE response begins are returned as a generic `error` event; incomplete assistant content is not persisted as a successful answer. Provider retries occur only before content starts.
 - `429` indicates the configured request or token limit was reached.
 - PyLake does not automatically switch providers after an NVIDIA failure.
-- The feature requires normal authentication, workspace membership, and CSRF validation for state-changing requests.
+- The feature requires a valid Clerk Bearer JWT and workspace membership for state-changing requests.
 
 ## Provider references
 
