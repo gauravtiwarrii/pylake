@@ -265,6 +265,18 @@ def test_enrolled_peers_have_separate_progress_and_receiving_workspaces(environm
     assert first_state["notes"] == {"receive-a-delivery": note}
 
 
+def test_reconciliation_rejects_the_swapped_regional_report():
+    # The draft in the lesson has the right grand total but assigns it incorrectly.
+    draft = lab.practice(
+        "SELECT region, 3 - COUNT(DISTINCT order_id) AS valid_orders "
+        "FROM orders WHERE quantity > 0 GROUP BY region ORDER BY region",
+        COUNTS,
+        submit=True,
+    )
+    assert draft["rows"] == [("East", 1), ("West", 2)]
+    assert not draft["passed"]
+
+
 def test_published_examples_match_the_lesson_outputs():
     expected = {
         "engineering": [(5,)],
@@ -277,8 +289,8 @@ def test_published_examples_match_the_lesson_outputs():
         "architecture": [("East", 2), ("West", 2)],
         "pylake": [(4,)],
         "first-pipeline": [(1, "East", 3, 10), (2, "East", 2, 6), (3, "West", 1, 4)],
-        "count-the-grain": [(5, 4)],
-        "reconcile-by-region": [(3,)],
+        "count-the-grain": [(1, 2, 2), (2, 1, 1), (3, 1, 1), (4, 1, 0)],
+        "reconcile-by-region": [("East", 3, 2), ("West", 1, 1)],
         "receive-a-delivery": [(5, 4)],
         "inspect-the-contract": [(4, "West")],
         "measure-completeness": [("East", 3, 3), ("West", 2, 1)],

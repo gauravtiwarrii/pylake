@@ -6,7 +6,7 @@
   "level": "Beginner",
   "status": "published",
   "author": "PyLake Academy",
-  "reviewed": "2026-12-02",
+  "reviewed": "2026-12-03",
   "skills": [
     "Data quality",
     "SQL"
@@ -18,29 +18,41 @@
       "module": "Reconcile a delivery",
       "version": 1,
       "minutes": 8,
-      "objective": "Distinguish raw delivery volume from unique business orders.",
-      "intro": "A source delivered five records but its operator reports four orders. Both numbers can be correct. Before diagnosing data loss, identify which entity each system counts.",
-      "body": "An order ID can appear more than once after a retry. Count all rows to measure delivery volume; count distinct order IDs to measure order identities. If the difference grows rapidly during a retry storm, investigate transport before revising a business metric.",
-      "example_sql": "SELECT COUNT(*) AS deliveries, COUNT(DISTINCT order_id) AS identities FROM orders",
-      "expected": "deliveries = 5, identities = 4",
-      "exercise": "Identify the repeated order. Explain which count would increase if that message arrived a third time.",
-      "pitfall": "Deduplicating on price or region discards independent orders. Use a documented business key.",
+      "objective": "Account for all five deliveries by order ID and predict which counts change when a supplier retries an order.",
+      "intro": "The receiving log says five records landed overnight. The order desk recognizes four orders. Before requesting a resend, find out whether these two counts describe the same thing.",
+      "body": "A delivery is one row in this file. An order is the business entity identified by order_id. A supplier can send the same order twice. Keep the raw rows so that a colleague can trace each receipt. Build the order count separately using the agreed key.",
+      "example_sql": "SELECT order_id, COUNT(*) AS deliveries, COUNT(quantity) AS measured FROM orders GROUP BY order_id ORDER BY order_id",
+      "expected": "The (order_id, deliveries, measured) rows are (1, 2, 2), (2, 1, 1), (3, 1, 1) and (4, 1, 0).",
+      "exercise": "In the SQL and pipeline lab, run the example with HAVING COUNT(*) > 1 inserted between GROUP BY order_id and ORDER BY order_id. Record the returned ID and its count in your lesson notes. If order 1 arrives once more unchanged, predict the new delivery total, identity count and measured-delivery total. Check your prediction against the row for order 1.",
+      "pitfall": "COUNT(quantity) drops the blank on order 4 and counts both copies of order 1. Its result of four happens to match the number of unique IDs. A third copy of order 1 would separate those two measures.",
       "check": {
-        "question": "A valid order is delivered three times. How many order identities should it add?",
+        "question": "The supplier replays order 1 once more, with its quantity still present. What would the complete file contain?",
         "choices": [
-          "Three",
-          "One",
-          "Zero"
+          "Six deliveries, five identities and five measured deliveries",
+          "Six deliveries, four identities and five measured deliveries",
+          "Five deliveries, four identities and four measured deliveries"
         ]
       },
       "prerequisite": null,
       "walkthrough": [
-        "Run both counts side by side and identify the repeated order.",
-        "Describe which measure increases if the first message arrives once more."
+        "Predict the deliveries and measured values for orders 1 and 4 before running the example. COUNT(*) counts every input row. COUNT(quantity) counts rows containing a quantity, including a recorded zero.",
+        "Run the example. The first row says order 1 arrived twice, and both deliveries have a quantity. The last row says order 4 arrived once and has no measured quantity.",
+        "Add the deliveries column to get 2 + 1 + 1 + 1 = 5. The four output rows represent four order identities. Adding the measured column gives 2 + 1 + 1 + 0 = 4 measured deliveries. The last two totals happen to agree for different reasons."
       ],
-      "summary": "Delivery count and business count answer different questions even when sourced from the same table.",
-      "production": "Compare the measures after replaying events before accepting a reconciliation rule.",
-      "reference": "/docs/orders-dataset"
+      "summary": "The original file contains five delivered rows, four order identities and four deliveries with a quantity. Order 1 explains the retry. Order 4 explains the missing measurement.",
+      "production": "Preserve the original batch and its receipt ID. In this exercise both copies of order 1 agree. If rows with the same ID disagree on quantity or region, ask which event or revision takes precedence before publishing an order-level metric.",
+      "reference": "/docs/orders-dataset",
+      "sections": [
+        [
+          "Read the delivery log",
+          "Open Sample input. The order_id column reads 1, 1, 2, 3, 4 from top to bottom. Both copies of order 1 have region East, quantity 3 and unit price 10. Order 4 has a blank quantity. You can count its delivery and its identity even while the quantity is unresolved."
+        ],
+        [
+          "Choose the evidence for a resend",
+          "A difference of one between the two totals tells you to investigate. It cannot identify the repeated order. Group the rows by order_id and retain their delivery counts. The resulting four rows give the order desk a list it can reconcile."
+        ]
+      ],
+      "interview": "A colleague wants to request one missing order because two dashboards disagree by one. Which row-level evidence would you put in your reply?"
     },
     {
       "slug": "reconcile-by-region",
@@ -48,29 +60,42 @@
       "module": "Publish the reconciliation",
       "version": 1,
       "minutes": 12,
-      "objective": "Build a regional count with an explicit validity rule.",
-      "intro": "Counting unique keys still includes incomplete purchases. To answer how many valid purchases each region had, filter by the business rule before counting distinct order IDs.",
-      "body": "The lab treats quantities greater than zero as valid. An unknown quantity is excluded by that predicate. For East, messages with IDs 1, 1 and 2 yield two valid orders. West has one valid order and one incomplete order. Publish both region counts so another engineer can reconcile them with the source.",
-      "example_sql": "SELECT COUNT(DISTINCT order_id) AS valid_orders FROM orders WHERE quantity > 0",
-      "expected": "valid_orders = 3",
-      "exercise": "Write a query returning region and valid_orders. Check that the sum of group counts is three. Build the corresponding pipeline and inspect the persisted output.",
-      "pitfall": "A total can look correct even when rows were assigned to the wrong region. Compare every group and its value.",
+      "objective": "Reconcile valid orders separately for East and West, and use the stored Gold output to check a handover report.",
+      "intro": "The order desk now needs a regional count it can use for planning. Its rule is one order per distinct ID in each region where quantity is greater than zero. Work from the delivered file so you can explain every exclusion.",
+      "body": "Two different changes are needed. Applying the validity rule excludes the West delivery with unknown quantity. Counting distinct IDs then removes one extra copy of East order 1. If you only check the overall total of three, a regional assignment error can pass unnoticed.",
+      "example_sql": "SELECT region, COUNT(*) AS positive_deliveries, COUNT(DISTINCT order_id) AS valid_ids FROM orders WHERE quantity > 0 GROUP BY region ORDER BY region",
+      "expected": "East has 3 positive deliveries and 2 valid IDs. West has 1 positive delivery and 1 valid ID.",
+      "exercise": "Review a draft report claiming East 1 and West 2. Write a two-line correction that names each region, the contributing order IDs and its corrected value. Verify your correction against the worker output. Explain how the draft could have passed a check of the grand total.",
+      "pitfall": "SELECT DISTINCT region, quantity can collapse unrelated orders with equal quantities. The order ID identifies a purchase. Keep that key until the business count has been computed.",
       "check": {
-        "question": "Which comparison detects a swap of the East and West counts?",
+        "question": "The worker file shows East 1 and West 2. The expected total is three. Which check gives enough evidence to reject the file?",
         "choices": [
-          "Only the grand total",
-          "The number of output columns",
-          "Each region and its expected count"
+          "Add both values and compare the sum with three",
+          "Confirm that the file contains two distinct regions",
+          "Compare East against IDs 1 and 2, and West against ID 3"
         ]
       },
       "prerequisite": "count-the-grain",
       "walkthrough": [
-        "Apply the positive-quantity predicate and count distinct IDs.",
-        "Group by region in the lab and compare East and West individually."
+        "Run the example. In positive_deliveries, East has three and West has one. Locate order 4 in Sample input and explain why its row did not reach the grouping step.",
+        "Compare the two columns within each region. Only East loses a row when you count distinct IDs. Check that discrepancy against the repeated ID from the previous lesson.",
+        "In the lab, return just region and the distinct count, using valid_orders as the count column name. Run SQL and compare each region to your prediction. Submit SQL also checks alternate data.",
+        "After SQL passes, choose Build and run pipeline. When the worker succeeds, choose Verify published output. Read the two stored regional values and record the Gold version ID with your handover."
       ],
-      "summary": "Regional reconciliation checks catch errors that cancel out in a global total.",
-      "production": "Store the validity rule with the published result and review changes with its consumers.",
-      "reference": "/docs/orders-dataset"
+      "summary": "The verified output should show two valid orders in East and one in West. A keyed comparison catches a swapped allocation even when the total and the number of groups still match.",
+      "production": "Include the source batch, the positive-quantity rule, the distinct key and the output version in the handover. If a later delivery assigns an ID to another region, resolve which region owns it before adding regional counts into a company total.",
+      "reference": "/docs/orders-dataset",
+      "sections": [
+        [
+          "Make a prediction",
+          "Give each region a row on paper. Label the three columns received rows, rows with positive quantity and distinct valid IDs. East starts with IDs 1, 1, 2 and ends with 1, 2. West starts with 3, 4 and ends with 3. Keep the order IDs beside the totals so someone else can check your reasoning."
+        ],
+        [
+          "Interpret a missing region",
+          "The lab publishes regions with at least one qualifying order. If a region has only missing or nonpositive quantities, filtering removes every row in that group. A report that must show a zero for every operating region would need a separate list of regions and a different reporting contract."
+        ]
+      ],
+      "interview": "Operations asks whether to replace blank quantities with zero during ingestion. How would you explain what the raw file must preserve and what your reporting rule may exclude?"
     }
   ]
 }

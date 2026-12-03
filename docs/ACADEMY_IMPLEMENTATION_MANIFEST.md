@@ -37,7 +37,7 @@ The original tutor test returned 200 because `create_workspace()` called `sign_i
 
 ### Phase 0 checkpoint
 
-Local full regression: 174 backend tests passed with the opt-in live-provider smoke skipped. All 29 frontend tests passed. TypeScript, the Next build and backend undefined-name lint passed. Frontend lint exited successfully with one existing warning in `components/pipelines/pipeline-graph.tsx`. Backend runs used local SQLite, local storage and local signing keys. Hosted Clerk sign-in and production services were outside this verification.
+Local full regression: 174 backend tests passed with the opt-in live-provider smoke skipped. All 29 frontend tests passed. TypeScript, the Next build and backend undefined-name lint passed. Frontend lint exited successfully with one existing warning in `components/pipelines/pipeline-graph.tsx`. Backend runs used local SQLite, local storage and local signing keys. Hosted Clerk sign-in and production services were outside this verification. Both GitHub Actions jobs passed at `170df24`, including the temporary SQLite migration round trip. [Phase 0 CI](https://github.com/gauravtiwarrii/pylake/actions/runs/47007756116).
 
 ### Production migration hold
 
@@ -56,6 +56,15 @@ Merged application source uses Clerk exclusively. GitHub records a successful Ve
 | UI and search | Complete accessibility and responsive verification for the requested page set. Design cross-content discovery beyond the current catalog, guide and API-reference filters. |
 | Testing and documentation | Port both browser journeys to a dedicated Clerk test tenant and verify the real sign-in and PDF flows. Validate Postgres/object storage, load and provider behavior in staging. Reconcile the requested 11-document set against authored features as they land. Production verification and migrations require a separate attended session. |
 
-## Next independently testable slice
+## Completed course slice
 
-Deepen the two lessons in Reconciling Order Counts using the existing player, teaching fixture, SQL engine and worker. Preserve version-1 progress, exercise contracts and existing credentials. Verify worked queries against actual rows and avoid adding media that has not been captured.
+**Reconciling Order Counts** now takes a learner from a disputed receipt count to a verified regional handover. The two existing lesson IDs, prerequisites, answer-key indices, assessment, grading contract and curriculum version are preserved. Existing enrollments can resume at their saved position.
+
+| Lesson | What the learner does | Verified evidence |
+| --- | --- | --- |
+| Count at the right grain | Predict and run per-ID counts, isolate repeat deliveries with HAVING, explain the difference between an identity and a measured delivery, then predict a replay. | The duplicate investigation returns order 1 with two deliveries and two measurements. Replaying it once produces six deliveries, four identities and five measurements. |
+| Reconcile valid orders by region | Trace each exclusion, compare positive deliveries and distinct valid IDs, diagnose a report with swapped counts, then run and verify the native Gold lab. | The worked query returns East (3 deliveries, 2 IDs) and West (1 delivery, 1 ID). The grader rejects East 1 / West 2 despite the correct grand total. The existing worker journey verifies East 2 / West 1. |
+
+Both lessons include worked explanations, a knowledge check, a practical investigation, an interview prompt and production handover guidance. The public course-detail route served both lessons. The sample, replay and duplicate investigations ran through the local SQL engine. Final local regression was 175 backend tests passed with one opt-in provider test skipped, and all 29 frontend tests passed.
+
+The next verification milestone is a Clerk test-tenant browser journey through sign-in, course resume, private PDF download and consent withdrawal. The next authoring milestone can use the same published-example and worker-output checks on another existing course. The remaining inventory above tracks the longer program.
