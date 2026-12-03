@@ -160,7 +160,7 @@ async function main() {
       await page.getByRole("group").nth(index).getByRole("radio").nth(answer).check();
     }
     await button("Submit assessment").click();
-    await link("Download certificate PDF").waitFor();
+    await button("Download certificate PDF").waitFor();
     await page.getByRole("checkbox", { name: /Allow public verification/ }).click();
     const verification = await link("Public verification page →").getAttribute("href");
     const guest = await browser.newContext();

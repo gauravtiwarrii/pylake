@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, API_URL } from "@/lib/api";
+import { api, API_URL, downloadFile } from "@/lib/api";
 import { useUser } from "@clerk/nextjs";
 import { SignIn } from "./discovery";
 import { CompletenessDiagram, FieldGuide } from "./field-guide";
@@ -371,6 +371,8 @@ function Assessment({
 }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [key, setKey] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const cert = progress?.credential;
   return (
     <article className="learn-panel">
@@ -439,14 +441,25 @@ function Assessment({
               </p>
               <div className="learn-actions">
                 {!cert.revoked && (
-                  <a
-                    className="learn-button"
-                    href={API_URL + root + "/certificates/" + cert.id + "/pdf"}
+                  <button
+                    disabled={downloading}
+                    onClick={async () => {
+                      setDownloading(true);
+                      setDownloadError("");
+                      try {
+                        await downloadFile(root + "/certificates/" + cert.id + "/pdf", `pylake-${cert.id}.pdf`);
+                      } catch {
+                        setDownloadError("Could not download your certificate. Sign in again if your session expired and retry.");
+                      } finally {
+                        setDownloading(false);
+                      }
+                    }}
                   >
                     Download certificate PDF
-                  </a>
+                  </button>
                 )}
               </div>
+              {downloadError && <p role="alert">{downloadError}</p>}
               <label className="choice">
                 <input
                   disabled={pending}
@@ -482,17 +495,19 @@ function Assessment({
   );
 }
 
-export function Player({
-  slug,
-  section,
-  lessonSlug,
-}: {
+type PlayerProps = {
   slug: string;
   section?: string;
   lessonSlug?: string;
-}) {
+};
+
+export function Player(props: PlayerProps) {
   const { user, isLoaded } = useUser();
-  const loading = !isLoaded;
+  if (!isLoaded) return <p role="status">Loading course...</p>;
+  return <CoursePlayer key={user?.id ?? "guest"} {...props} signedIn={!!user} />;
+}
+
+function CoursePlayer({ slug, section, lessonSlug, signedIn }: PlayerProps & { signedIn: boolean }) {
   const base = root + "/courses/" + slug;
   const href = courses + slug;
   const [course, setCourse] = useState<Course>();
@@ -502,10 +517,9 @@ export function Player({
   const [pending, setPending] = useState(false);
   useEffect(() => {
     let live = true;
-    if (loading) return;
     void Promise.all([
       api<Course>(base),
-      user
+      signedIn
         ? api<Progress[]>(root + "/me")
         : Promise.resolve({ data: [], error: "" }),
     ]).then(([c, p]) => {
@@ -519,11 +533,11 @@ export function Player({
     return () => {
       live = false;
     };
-  }, [slug, base, user, loading]);
+  }, [slug, base, signedIn]);
   const activeRun =
     progress?.run_status === "QUEUED" || progress?.run_status === "RUNNING";
   useEffect(() => {
-    if (!activeRun || !user) return;
+    if (!activeRun || !signedIn) return;
     let live = true;
     const timer = window.setInterval(async () => {
       const result = await api<Progress[]>(root + "/me");
@@ -534,7 +548,7 @@ export function Player({
       live = false;
       window.clearInterval(timer);
     };
-  }, [activeRun, user, slug]);
+  }, [activeRun, signedIn, slug]);
   const act: Act = async (path, data, method = "POST") => {
     setPending(true);
     setError("");
@@ -593,7 +607,7 @@ export function Player({
               </Link>
             </p>
           )}
-          {user ? (
+          {signedIn ? (
             <button disabled={pending} onClick={() => act("/enroll")}>
               Enroll in course
             </button>
