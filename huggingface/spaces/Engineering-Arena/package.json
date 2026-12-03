@@ -1,0 +1,20 @@
+{
+  "name": "pylake-engineering-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
+  }
+}

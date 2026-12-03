@@ -1,0 +1,5 @@
+{"case_id": "missing-quantity", "check": "quantity IS NULL OR quantity = ''", "expected_rows": 2, "file": "corrupted_orders.csv", "severity": "medium"}
+{"case_id": "negative-quantity", "check": "CAST(quantity AS INTEGER) < 0", "expected_rows": 1, "file": "corrupted_orders.csv", "severity": "high"}
+{"case_id": "missing-region", "check": "region IS NULL OR region = ''", "expected_rows": 1, "file": "corrupted_orders.csv", "severity": "high"}
+{"case_id": "exact-duplicate", "check": "exact row duplicate", "expected_rows": 1, "file": "corrupted_orders.csv", "severity": "medium"}
+{"case_id": "row-count", "check": "delivered record count", "expected_rows": 41, "file": "corrupted_orders.csv", "severity": "info"}

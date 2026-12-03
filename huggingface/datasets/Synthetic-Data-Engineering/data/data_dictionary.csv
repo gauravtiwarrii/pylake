@@ -1,0 +1,10 @@
+dataset,field,description
+ecommerce_transactions.csv,order_id,Stable synthetic order identifier.
+ecommerce_transactions.csv,customer_id,Synthetic customer key; not a real person.
+ecommerce_transactions.csv,product_id,Synthetic product key.
+ecommerce_transactions.csv,region,One of four fictional reporting regions.
+ecommerce_transactions.csv,quantity,Integer units in the transaction.
+ecommerce_transactions.csv,unit_price,Synthetic price per unit in USD.
+ecommerce_transactions.csv,event_date,Synthetic event date in ISO-8601 format.
+ecommerce_transactions.csv,channel,Synthetic transaction channel.
+ecommerce_transactions.csv,payment_method,Synthetic method category; no payment credentials.

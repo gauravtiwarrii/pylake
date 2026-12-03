@@ -1,10 +1,13 @@
 import logging
+import mimetypes
 import re
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Literal
+from urllib.parse import quote, urljoin, urlsplit
 from uuid import UUID, uuid4
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -33,6 +36,18 @@ router = APIRouter(prefix="/workspaces", tags=["datasets"])
 
 _SAFE_NAME_RE = re.compile(r"[^\w.\- ()]")
 _MAX_FILENAME_BYTES = 255
+_HF_REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+_HF_ALLOWED_DOWNLOAD_HOSTS = frozenset({
+    "huggingface.co",
+    "cdn-lfs.huggingface.co",
+    "cas-bridge.xethub.hf.co",
+    "cas-server.xethub.hf.co",
+    "transfer.xethub.hf.co",
+})
+_HF_TIMEOUT = httpx.Timeout(connect=5, read=20, write=10, pool=5)
+_HF_MAX_REDIRECTS = 4
+_HF_SHA_RE = re.compile(r"^[A-Fa-f0-9]{7,64}$")
+_HF_SUPPORTED_SUFFIXES = {".csv", ".json", ".parquet", ".xlsx"}
 
 
 class UploadUrlRequest(BaseModel):
@@ -52,6 +67,13 @@ class UploadUrlResponse(BaseModel):
 class UploadConfigResponse(BaseModel):
     direct_upload: bool
     max_upload_size_bytes: int
+
+
+class HFDatasetImportRequest(BaseModel):
+    repo_id: str = Field(..., min_length=3, max_length=193, pattern=_HF_REPO_RE.pattern)
+    filename: str = Field(..., min_length=1, max_length=500)
+    revision: str | None = Field(default=None, min_length=7, max_length=64, pattern=_HF_SHA_RE.pattern)
+    name: str | None = Field(default=None, max_length=200)
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +181,384 @@ def _validate_upload_params(
             detail=f"File exceeds the {limit_mb} MB upload limit.",
         )
     return safe_name, suffix
+
+
+def _hf_json(url: str, params: dict[str, str | int] | None = None) -> dict | list:
+    try:
+        with httpx.Client(timeout=_HF_TIMEOUT, follow_redirects=False) as client:
+            response = client.get(url, params=params)
+            response.raise_for_status()
+            return response.json()
+    except httpx.HTTPStatusError as error:
+        upstream_status = error.response.status_code
+        logger.warning("Hugging Face metadata request failed status=%s", upstream_status)
+        if upstream_status == status.HTTP_404_NOT_FOUND:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hugging Face dataset not found") from error
+        if upstream_status in {status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Dataset is not publicly accessible") from error
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face metadata is temporarily unavailable") from error
+    except (httpx.TimeoutException, httpx.RequestError) as error:
+        logger.warning("Hugging Face metadata request failed error=%s", type(error).__name__)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face metadata is temporarily unavailable") from error
+    except ValueError as error:
+        logger.warning("Hugging Face metadata response was not valid JSON")
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned invalid metadata") from error
+
+
+def _dataset_repo_url(repo_id: str) -> str:
+    if not _HF_REPO_RE.fullmatch(repo_id):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid Hugging Face dataset ID")
+    return f"https://huggingface.co/datasets/{quote(repo_id, safe='/')}"
+
+
+def _dataset_info(repo_id: str) -> dict:
+    result = _hf_json(f"https://huggingface.co/api/datasets/{quote(repo_id, safe='/')}")
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned invalid dataset metadata")
+    gated = result.get("gated")
+    if gated not in (None, False, "", "false"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Gated datasets cannot be imported")
+    if result.get("private") is True:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Private datasets cannot be imported")
+    if not isinstance(result.get("sha"), str) or not _HF_SHA_RE.fullmatch(result["sha"]):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned invalid revision metadata")
+    return result
+
+
+def _dataset_tree(repo_id: str, revision: str) -> list:
+    tree = _hf_json(
+        f"https://huggingface.co/api/datasets/{quote(repo_id, safe='/')}/tree/{quote(revision, safe='')}",
+        {"recursive": "true", "expand": "false"},
+    )
+    if not isinstance(tree, list):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned an invalid file listing")
+    return tree
+
+
+def _safe_hf_redirect(current_url: str, location: str) -> str:
+    try:
+        target = urljoin(current_url, location)
+        parsed = urlsplit(target)
+        port = parsed.port
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned an unsafe download redirect") from error
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in _HF_ALLOWED_DOWNLOAD_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+    ):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned an unsafe download redirect")
+    return target
+
+
+def _download_hf_file(repo_id: str, revision: str, filename: str, max_bytes: int) -> tuple[BinaryIO, int]:
+    repo_path = quote(repo_id, safe="/")
+    revision_path = quote(revision, safe="")
+    file_path = quote(filename, safe="/")
+    current_url = f"https://huggingface.co/datasets/{repo_path}/resolve/{revision_path}/{file_path}"
+    spool = tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")
+    try:
+        with httpx.Client(timeout=_HF_TIMEOUT, follow_redirects=False) as client:
+            for redirect_count in range(_HF_MAX_REDIRECTS + 1):
+                with client.stream("GET", current_url, headers={"Accept-Encoding": "identity"}) as response:
+                    if response.is_redirect:
+                        if redirect_count >= _HF_MAX_REDIRECTS:
+                            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Too many Hugging Face download redirects")
+                        location = response.headers.get("location")
+                        if not location:
+                            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned an invalid download redirect")
+                        current_url = _safe_hf_redirect(current_url, location)
+                        continue
+                    response.raise_for_status()
+                    content_length = response.headers.get("content-length")
+                    if content_length:
+                        try:
+                            declared_size = int(content_length)
+                        except ValueError as error:
+                            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned invalid file size metadata") from error
+                        if declared_size > max_bytes:
+                            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Hugging Face file exceeds the configured upload limit")
+                    total = 0
+                    for chunk in response.iter_bytes(64 * 1024):
+                        total += len(chunk)
+                        if total > max_bytes:
+                            raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Hugging Face file exceeds the configured upload limit")
+                        spool.write(chunk)
+                    if total == 0:
+                        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Hugging Face file is empty")
+                    spool.seek(0)
+                    return spool, total
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face download did not complete")
+    except httpx.HTTPStatusError as error:
+        spool.close()
+        upstream_status = error.response.status_code
+        logger.warning("Hugging Face file download failed status=%s", upstream_status)
+        if upstream_status == status.HTTP_404_NOT_FOUND:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hugging Face dataset file not found") from error
+        if upstream_status in {status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Dataset file is not publicly accessible") from error
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face file download is temporarily unavailable") from error
+    except (httpx.TimeoutException, httpx.RequestError) as error:
+        spool.close()
+        logger.warning("Hugging Face file download failed error=%s", type(error).__name__)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face file download is temporarily unavailable") from error
+    except Exception:
+        spool.close()
+        raise
+
+
+def _safe_dataset_filename(filename: str) -> str:
+    path = PurePosixPath(filename)
+    if (
+        "\\" in filename
+        or path.is_absolute()
+        or path.as_posix() != filename
+        or any(part in {"", ".", ".."} for part in path.parts)
+    ):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid dataset filename")
+    safe_name = sanitize_filename(path.name)
+    if Path(safe_name).suffix.lower() not in _HF_SUPPORTED_SUFFIXES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only CSV, JSON, Parquet, and XLSX files can be imported")
+    return safe_name
+
+
+def _list_importable_files(tree: list, max_bytes: int) -> list[dict]:
+    files = []
+    for item in tree:
+        if not isinstance(item, dict) or item.get("type") != "file":
+            continue
+        filename = item.get("path")
+        if not isinstance(filename, str):
+            continue
+        suffix = Path(filename).suffix.lower()
+        if suffix not in _HF_SUPPORTED_SUFFIXES:
+            continue
+        try:
+            _safe_dataset_filename(filename)
+        except HTTPException:
+            continue
+        size = item.get("size")
+        files.append({
+            "path": filename,
+            "format": suffix[1:],
+            "size_bytes": size if isinstance(size, int) and size >= 0 else None,
+            "importable": not isinstance(size, int) or size <= max_bytes,
+        })
+    return files
+
+
+@router.get("/{workspace_id}/datasets/huggingface/search")
+def search_huggingface_datasets(
+    workspace_id: UUID,
+    search: str = Query(min_length=1, max_length=100),
+    limit: int = Query(default=10, ge=1, le=20),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    membership(db, workspace_id, user.id)
+    if not search.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Enter a dataset search term")
+    result = _hf_json(
+        "https://huggingface.co/api/datasets",
+        {"search": search.strip(), "limit": limit, "full": "true", "cardData": "true"},
+    )
+    if not isinstance(result, list):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned invalid search results")
+    items = []
+    for item in result[:limit]:
+        if not isinstance(item, dict) or item.get("private") is True:
+            continue
+        repo_id = item.get("id")
+        if not isinstance(repo_id, str) or not _HF_REPO_RE.fullmatch(repo_id):
+            continue
+        card = item.get("cardData") if isinstance(item.get("cardData"), dict) else {}
+        tags = item.get("tags")
+        items.append({
+            "repo_id": repo_id,
+            "description": card.get("description"),
+            "license": card.get("license"),
+            "downloads": item.get("downloads"),
+            "likes": item.get("likes"),
+            "gated": item.get("gated") not in (None, False, "", "false"),
+            "sha": item.get("sha"),
+            "tags": [tag for tag in tags if isinstance(tag, str)][:20] if isinstance(tags, list) else [],
+        })
+    return {"items": items}
+
+
+@router.get("/{workspace_id}/datasets/huggingface/files")
+def list_huggingface_dataset_files(
+    workspace_id: UUID,
+    repo_id: str = Query(min_length=3, max_length=193, pattern=_HF_REPO_RE.pattern),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    membership(db, workspace_id, user.id)
+    info = _dataset_info(repo_id)
+    files = _list_importable_files(
+        _dataset_tree(repo_id, info["sha"]),
+        get_settings().max_upload_size_bytes,
+    )
+    card = info.get("cardData") if isinstance(info.get("cardData"), dict) else {}
+    return {
+        "repo_id": repo_id,
+        "revision": info["sha"],
+        "license": card.get("license"),
+        "files": files[:50],
+        "files_truncated": len(files) > 50,
+    }
+
+
+@router.get("/{workspace_id}/datasets/huggingface/preview")
+def preview_huggingface_dataset(
+    workspace_id: UUID,
+    repo_id: str = Query(min_length=3, max_length=193, pattern=_HF_REPO_RE.pattern),
+    config: str | None = Query(default=None, max_length=100),
+    split: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=10, ge=1, le=20),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    membership(db, workspace_id, user.id)
+    info = _dataset_info(repo_id)
+    splits_result = _hf_json(
+        "https://datasets-server.huggingface.co/splits",
+        {"dataset": repo_id, "revision": info["sha"]},
+    )
+    splits = splits_result.get("splits") if isinstance(splits_result, dict) else None
+    if not isinstance(splits, list) or not splits:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Hugging Face has no previewable dataset split")
+    selection = next(
+        (
+            item for item in splits
+            if isinstance(item, dict)
+            and isinstance(item.get("config"), str)
+            and isinstance(item.get("split"), str)
+            and (config is None or item.get("config") == config)
+            and (split is None or item.get("split") == split)
+        ),
+        None,
+    )
+    if selection is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested dataset config or split was not found")
+    rows_result = _hf_json(
+        "https://datasets-server.huggingface.co/rows",
+        {
+            "dataset": repo_id,
+            "revision": info["sha"],
+            "config": selection["config"],
+            "split": selection["split"],
+            "offset": 0,
+            "length": limit,
+        },
+    )
+    rows = rows_result.get("rows") if isinstance(rows_result, dict) else None
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Hugging Face returned an invalid row preview")
+    return {
+        "repo_id": repo_id,
+        "license": (info.get("cardData") or {}).get("license") if isinstance(info.get("cardData"), dict) else None,
+        "config": selection["config"],
+        "split": selection["split"],
+        "features": rows_result.get("features", []) if isinstance(rows_result.get("features", []), list) else [],
+        "rows": [item.get("row") for item in rows[:limit] if isinstance(item, dict) and isinstance(item.get("row"), dict)],
+        "num_rows_total": rows_result.get("num_rows_total"),
+    }
+
+
+@router.post(
+    "/{workspace_id}/datasets/huggingface/import",
+    response_model=DatasetResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_huggingface_dataset_file(
+    workspace_id: UUID,
+    payload: HFDatasetImportRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Dataset:
+    require_role(db, workspace_id, user, WorkspaceRole.EDITOR)
+    _dataset_repo_url(payload.repo_id)
+    safe_filename = _safe_dataset_filename(payload.filename)
+    info = _dataset_info(payload.repo_id)
+    revision = payload.revision or info["sha"]
+    tree = _dataset_tree(payload.repo_id, revision)
+    selected_file = next(
+        (
+            item for item in tree
+            if isinstance(item, dict) and item.get("path") == payload.filename and item.get("type") == "file"
+        ),
+        None,
+    )
+    if selected_file is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset file is not present in the public repository")
+    settings = get_settings()
+    file_size = selected_file.get("size")
+    if isinstance(file_size, int) and file_size > settings.max_upload_size_bytes:
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Hugging Face file exceeds the configured upload limit")
+    source, size = _download_hf_file(payload.repo_id, revision, payload.filename, settings.max_upload_size_bytes)
+    try:
+        try:
+            signature = source.read(8192)
+            source.seek(0)
+            source.seek(max(0, size - 4))
+            tail_signature = source.read(4)
+            source.seek(0)
+            mime_type = mimetypes.guess_type(safe_filename)[0] or "application/octet-stream"
+            format_name, mime_type = detect_format(safe_filename, mime_type, signature + tail_signature)
+        except ValueError as error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+
+        card = info.get("cardData") if isinstance(info.get("cardData"), dict) else {}
+        license_name = card.get("license") if isinstance(card.get("license"), str) else "not declared"
+        description = (
+            f"Imported from https://huggingface.co/datasets/{payload.repo_id} at revision {revision}, file {payload.filename}. "
+            f"Source license: {license_name}. Review the source dataset card before redistribution."
+        )
+        dataset_name = (payload.name or "").strip() or Path(safe_filename).stem
+        dataset = Dataset(
+            workspace_id=workspace_id,
+            uploaded_by=user.id,
+            name=dataset_name[:200],
+            original_filename=safe_filename,
+            description=description,
+            file_format=format_name,
+            mime_type=mime_type,
+            file_size_bytes=size,
+            storage_backend=settings.storage_backend.lower(),
+            storage_key="",
+            ingestion_status=DatasetStatus.PENDING,
+        )
+        db.add(dataset)
+        db.flush()
+        dataset.storage_key = f"workspaces/{workspace_id}/datasets/{dataset.id}/{safe_filename}"
+        db.commit()
+        try:
+            storage = get_storage()
+            dataset.ingestion_status = DatasetStatus.VALIDATING
+            db.commit()
+            storage.upload(dataset.storage_key, source, mime_type)
+        except Exception as error:
+            logger.exception("Hugging Face dataset import upload failed dataset=%s", dataset.id)
+            dataset.ingestion_status = DatasetStatus.FAILED
+            dataset.ingestion_error = "Could not store imported Hugging Face dataset"
+            db.commit()
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not store imported Hugging Face dataset") from error
+
+        _run_ingestion(db, storage, dataset, workspace_id, user.id)
+        db.refresh(dataset)
+        if dataset.ingestion_status != DatasetStatus.COMPLETED:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Imported file failed PyLake validation",
+            )
+        record_audit(db, workspace_id, user.id, "DATASET_IMPORTED_FROM_HUGGINGFACE", "dataset", dataset.id)
+        db.commit()
+        return dataset
+    finally:
+        source.close()
 
 
 # ---------------------------------------------------------------------------

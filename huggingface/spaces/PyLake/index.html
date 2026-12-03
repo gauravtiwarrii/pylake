@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="An interactive, browser-only PyLake lakehouse demonstration." />
+    <title>PyLake · Lakehouse Studio</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="PyLake Lakehouse Studio home">
+          <span class="brand-mark" aria-hidden="true">P</span>
+          <span>pylake <small>STUDIO</small></span>
+        </a>
+        <nav class="top-actions" aria-label="Primary">
+          <a class="top-link" href="https://github.com/gauravtiwarrii/pylake" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a class="top-link" href="https://pylake.hellogaurav.me/" target="_blank" rel="noreferrer">Open PyLake ↗</a>
+          <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch color theme">☼</button>
+        </nav>
+      </header>
+      <div class="shell">
+        <aside class="rail" aria-label="Demo sections">
+          <div class="workspace-label"><span class="status-dot"></span> PUBLIC DEMO <small>LOCAL SESSION</small></div>
+          <p class="rail-title">WORKSPACE</p>
+          <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+          <button class="nav-item" data-view="explorer"><span>▤</span> Data explorer</button>
+          <button class="nav-item" data-view="sql"><span>⌘</span> SQL workspace</button>
+          <button class="nav-item" data-view="pipeline"><span>⌁</span> Pipeline preview</button>
+          <p class="rail-title">PRODUCT PREVIEWS</p>
+          <button class="nav-item" data-view="copilot"><span>✳</span> AI Copilot <em>DEMO</em></button>
+          <a class="nav-item" href="https://huggingface.co/spaces/Pylake/Engineering-Arena"><span>◎</span> Engineering Arena ↗</a>
+          <a class="nav-item" href="https://huggingface.co/spaces/Pylake/Autopilot"><span>⤳</span> Autopilot ↗</a>
+          <div class="rail-footer">
+            <span class="privacy-lock">⌑</span>
+            <div><strong>Private to this tab</strong><small>Data stays in your browser.</small></div>
+          </div>
+        </aside>
+        <main id="main" class="main-content" tabindex="-1">
+          <div class="loading-state"><span class="spinner"></span><p>Starting DuckDB-Wasm in your browser…</p></div>
+        </main>
+      </div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

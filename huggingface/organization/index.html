@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111318">
+    <title>PyLake · Data engineering demos</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #111318; color: #f0eee9; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 2rem; }
+      main { width: min(52rem, 100%); }
+      img { width: 5rem; height: auto; }
+      h1 { margin: 1.5rem 0 .75rem; font-size: clamp(2rem, 7vw, 4rem); letter-spacing: -.05em; }
+      p { max-width: 42rem; color: #b7b5af; line-height: 1.7; }
+      nav { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+      a { color: #f0d195; text-decoration: none; border: 1px solid #494741; border-radius: .7rem; padding: .8rem 1rem; }
+      a:hover { border-color: #f0d195; }
+      .note { margin-top: 2rem; padding: 1rem; border-left: 2px solid #c9a76a; background: #191a1f; font-size: .9rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="logo.png" alt="PyLake">
+      <h1>Build, understand, and trust your data pipelines.</h1>
+      <p>PyLake is an open-source, AI-native data engineering and lakehouse platform. Explore browser-only demos for SQL analytics, data engineering challenges, and workflow planning.</p>
+      <nav aria-label="PyLake links">
+        <a href="https://huggingface.co/spaces/Pylake/PyLake">Lakehouse Studio</a>
+        <a href="https://huggingface.co/spaces/Pylake/Engineering-Arena">Engineering Arena</a>
+        <a href="https://huggingface.co/spaces/Pylake/Autopilot">Autopilot</a>
+        <a href="https://github.com/gauravtiwarrii/pylake">Source code</a>
+      </nav>
+      <p class="note">These static demos run in your browser and do not connect to a PyLake workspace or call an LLM. Use synthetic or non-sensitive data.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+Unless a file states otherwise, synthetic dataset files in this directory are
+dedicated to the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+This dedication applies to the generated data and benchmark records, not to
+the PyLake software repository, which is licensed separately under MIT.

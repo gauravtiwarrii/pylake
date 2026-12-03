@@ -4,6 +4,12 @@ PyLake is a modular, open-source lakehouse platform for ingestion, storage, tran
 
 > **Beta readiness:** Student Beta v0.1 is not yet cleared for release. See [the readiness and release-gate report](docs/STUDENT_BETA_V0.1.md) and [validation evidence](docs/RELEASE_VALIDATION.md). The Compose configuration is local-development only, not production deployment configuration.
 
+## Hugging Face demos and datasets
+
+Try the public, browser-only [PyLake Lakehouse Studio](https://huggingface.co/spaces/Pylake/PyLake), [Engineering Arena](https://huggingface.co/spaces/Pylake/Engineering-Arena), or [Autopilot](https://huggingface.co/spaces/Pylake/Autopilot). Explore reproducible synthetic data in the [Synthetic Data Engineering](https://huggingface.co/datasets/Pylake/Synthetic-Data-Engineering), [Engineering Arena Benchmark](https://huggingface.co/datasets/Pylake/Engineering-Arena-Benchmark), [Data Quality Benchmark](https://huggingface.co/datasets/Pylake/Data-Quality-Benchmark), and [SQL Challenges](https://huggingface.co/datasets/Pylake/SQL-Challenges) datasets. The demos run locally in the browser and do not connect to a PyLake workspace or call an LLM; use synthetic or non-sensitive data.
+
+See the [PyLake organization profile](https://huggingface.co/Pylake) for the launch overview. The source also includes an authenticated Hugging Face dataset connector for the Data Explorer. See the [connector and publishing guide](docs/HUGGINGFACE.md) for role requirements, file limits, provenance, and deployment.
+
 ## PyLake Academy
 
 Open `/academy` to follow the Data Engineering Foundations path. The first course takes a learner from raw retail deliveries through SQL grading, a real worker pipeline, an assessment and a verifiable PDF certificate. Guides and the live API reference are available at `/docs` on the frontend. Set `ACADEMY_PUBLIC_URL` to the frontend origin for certificate QR links. [Implementation and verification report](docs/ACADEMY.md)

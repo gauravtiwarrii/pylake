@@ -67,6 +67,34 @@ type WorkspaceMember = {
   role: "OWNER" | "ADMIN" | "EDITOR" | "VIEWER";
 };
 
+type HFDataset = {
+  repo_id: string;
+  description: string | null;
+  license: string | null;
+  downloads: number | null;
+  likes: number | null;
+  gated: boolean;
+  sha: string | null;
+  tags: string[];
+};
+
+type HFFile = {
+  path: string;
+  format: string;
+  size_bytes: number | null;
+  importable: boolean;
+};
+
+type HFPreview = {
+  repo_id: string;
+  license: string | null;
+  config: string;
+  split: string;
+  features: { name: string; type?: unknown }[];
+  rows: Record<string, unknown>[];
+  num_rows_total: number | null;
+};
+
 function sizeLabel(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -116,6 +144,17 @@ export default function DataExplorerPage({ params, searchParams }: {
   const [detailTab, setDetailTab] = useState<"overview" | "preview" | "schema" | "trust">("overview");
   const [canManage, setCanManage] = useState(false);
   const [trustScores, setTrustScores] = useState<Record<string, number | null>>({});
+  const [hfOpen, setHfOpen] = useState(false);
+  const [hfSearch, setHfSearch] = useState("");
+  const [hfResults, setHfResults] = useState<HFDataset[]>([]);
+  const [hfSelected, setHfSelected] = useState<HFDataset | null>(null);
+  const [hfFiles, setHfFiles] = useState<HFFile[]>([]);
+  const [hfFilesTruncated, setHfFilesTruncated] = useState(false);
+  const [hfRevision, setHfRevision] = useState("");
+  const [hfPreview, setHfPreview] = useState<HFPreview | null>(null);
+  const [hfBusy, setHfBusy] = useState(false);
+  const [hfStage, setHfStage] = useState("");
+  const [hfError, setHfError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   useAIPageContext({
     page_type: selected ? "dataset" : "data",
@@ -213,6 +252,88 @@ export default function DataExplorerPage({ params, searchParams }: {
   }, [uploadOpen, user, workspaceId]);
 
   const maxBytes = uploadConfig?.max_upload_size_bytes ?? 100 * 1024 * 1024;
+
+  const searchHuggingFace = async () => {
+    const query = hfSearch.trim();
+    if (!query) {
+      setHfError("Enter a search term.");
+      return;
+    }
+    setHfBusy(true);
+    setHfStage("Searching public Hugging Face datasets...");
+    setHfError("");
+    const result = await api<{ items: HFDataset[] }>(
+      `/api/v1/workspaces/${workspaceId}/datasets/huggingface/search?search=${encodeURIComponent(query)}`,
+    );
+    setHfBusy(false);
+    setHfStage("");
+    if (result.error) {
+      setHfError(result.error);
+      return;
+    }
+    setHfResults(result.data?.items ?? []);
+    setHfSelected(null);
+    setHfFiles([]);
+    setHfPreview(null);
+  };
+
+  const selectHuggingFaceDataset = async (dataset: HFDataset) => {
+    setHfSelected(dataset);
+    setHfFiles([]);
+    setHfFilesTruncated(false);
+    setHfRevision("");
+    setHfPreview(null);
+    setHfError("");
+    if (dataset.gated) {
+      setHfError("This dataset is gated and cannot be previewed or imported.");
+      return;
+    }
+    setHfBusy(true);
+    setHfStage("Loading a bounded preview and supported files...");
+    const query = `repo_id=${encodeURIComponent(dataset.repo_id)}`;
+    const [filesResult, previewResult] = await Promise.all([
+      api<{ files: HFFile[]; revision: string; files_truncated: boolean }>(`/api/v1/workspaces/${workspaceId}/datasets/huggingface/files?${query}`),
+      api<HFPreview>(`/api/v1/workspaces/${workspaceId}/datasets/huggingface/preview?${query}&limit=10`),
+    ]);
+    setHfBusy(false);
+    setHfStage("");
+    if (filesResult.error || !filesResult.data) {
+      setHfError(filesResult.error ?? "Could not list files in this dataset.");
+      return;
+    }
+    setHfFiles(filesResult.data.files);
+    setHfFilesTruncated(filesResult.data.files_truncated);
+    setHfRevision(filesResult.data.revision);
+    setHfPreview(previewResult.data ?? null);
+    if (previewResult.error) {
+      setHfError(`Preview is unavailable, but files can still be imported: ${previewResult.error}`);
+    }
+  };
+
+  const importHuggingFaceFile = async (file: HFFile) => {
+    if (!hfSelected || !hfRevision || !file.importable) return;
+    setHfBusy(true);
+    setHfStage("Downloading the pinned source file, then validating and ingesting it...");
+    setHfError("");
+    const result = await api<Dataset>(
+      `/api/v1/workspaces/${workspaceId}/datasets/huggingface/import`,
+      {
+        method: "POST",
+        body: JSON.stringify({ repo_id: hfSelected.repo_id, filename: file.path, revision: hfRevision }),
+      },
+    );
+    setHfBusy(false);
+    setHfStage("");
+    if (result.error || !result.data) {
+      setHfError(result.error ?? "The Hugging Face dataset could not be imported.");
+      return;
+    }
+    setHfOpen(false);
+    setHfSelected(null);
+    setHfResults([]);
+    setNotice("Hugging Face dataset imported and ingested successfully.");
+    await load();
+  };
 
   const validateFile = (file: File) => {
     const allowed = [".csv", ".json", ".ndjson", ".parquet", ".xlsx"];
@@ -407,9 +528,14 @@ export default function DataExplorerPage({ params, searchParams }: {
             <p className="mt-1 text-sm text-[var(--muted)]">Browse, inspect, and manage uploaded datasets.</p>
           </div>
           {canManage && (
-            <button onClick={() => setUploadOpen(true)} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)]">
-              <Upload size={16} /> Upload dataset
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setHfOpen(true)} className="flex h-10 items-center justify-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:border-[var(--border-strong)]">
+                <Download size={16} /> Import from Hugging Face
+              </button>
+              <button onClick={() => setUploadOpen(true)} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)]">
+                <Upload size={16} /> Upload dataset
+              </button>
+            </div>
           )}
         </div>
 
@@ -627,6 +753,156 @@ export default function DataExplorerPage({ params, searchParams }: {
               <button onClick={() => { setUploadOpen(false); setUploadFile(null); setUploadError(""); setUploadConfig(null); }} className="h-10 rounded-lg px-4 text-sm text-[var(--muted)]">Cancel</button>
               <button disabled={!uploadFile || Boolean(uploadError) || progress !== null} onClick={upload} className="h-10 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-40">Upload dataset</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {hfOpen && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="font-semibold">Import from Hugging Face</h3>
+                <p className="mt-1 text-xs text-[var(--muted)]">Search public datasets, preview up to 10 rows, and import a CSV, JSON, Parquet, or XLSX file.</p>
+              </div>
+              <button
+                disabled={hfBusy}
+                onClick={() => { setHfOpen(false); setHfError(""); }}
+                className="grid size-8 shrink-0 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
+                aria-label="Close Hugging Face import"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form
+              className="mt-5 flex gap-2"
+              onSubmit={(event) => { event.preventDefault(); void searchHuggingFace(); }}
+            >
+              <label className="sr-only" htmlFor="hf-dataset-search">Search public Hugging Face datasets</label>
+              <input
+                id="hf-dataset-search"
+                value={hfSearch}
+                onChange={(event) => setHfSearch(event.target.value)}
+                placeholder="Search datasets (for example: retail transactions)"
+                maxLength={100}
+                className="h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                disabled={hfBusy || !hfSearch.trim()}
+                className="flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-40"
+              >
+                <Search size={15} /> Search
+              </button>
+            </form>
+
+            {hfBusy && (
+              <div className="mt-4" role="status" aria-live="polite">
+                <p className="text-xs text-[var(--muted)]">{hfStage}</p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+                  <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--accent)]" />
+                </div>
+              </div>
+            )}
+            {hfError && <p className="mt-4 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] p-3 text-sm text-[var(--danger)]">{hfError}</p>}
+
+            {hfSelected ? (
+              <div className="mt-5 space-y-4">
+                <button
+                  disabled={hfBusy}
+                  onClick={() => { setHfSelected(null); setHfFiles([]); setHfRevision(""); setHfPreview(null); setHfError(""); }}
+                  className="text-xs text-[var(--muted)] hover:text-[var(--foreground)]"
+                >
+                  <ChevronLeft size={13} className="mr-1 inline" /> Back to search results
+                </button>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-all font-medium">{hfSelected.repo_id}</p>
+                      {hfSelected.description && <p className="mt-1 text-sm text-[var(--muted)]">{hfSelected.description}</p>}
+                    </div>
+                    <a
+                      href={`https://huggingface.co/datasets/${hfSelected.repo_id.split("/").map(encodeURIComponent).join("/")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 text-xs text-[var(--accent)] underline"
+                    >
+                      View dataset card
+                    </a>
+                  </div>
+                  <p className="mt-3 text-xs text-[var(--muted)]">License: {hfSelected.license ?? "not declared"} · {hfSelected.downloads?.toLocaleString() ?? "—"} downloads · revision {(hfRevision || hfSelected.sha || "latest").slice(0, 8)}</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">The source is downloaded from Hugging Face and stored in this workspace. Check the dataset card and license before reuse.</p>
+                </div>
+
+                <section>
+                  <h4 className="mb-2 text-sm font-medium">Available files</h4>
+                  {hfFilesTruncated && <p className="mb-2 text-xs text-[var(--muted)]">Showing the first 50 supported files.</p>}
+                  {hfFiles.length === 0 && !hfBusy ? (
+                    <p className="rounded-lg border border-[var(--border)] p-3 text-sm text-[var(--muted)]">No supported files were found in this repository.</p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+                      {hfFiles.map((file) => (
+                        <li key={file.path} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                          <div className="min-w-0">
+                            <p className="break-all font-mono text-xs">{file.path}</p>
+                            <p className="mt-1 text-xs text-[var(--muted)]">{file.format.toUpperCase()} · {file.size_bytes === null ? "Size unknown" : sizeLabel(file.size_bytes)}</p>
+                          </div>
+                          <button
+                            disabled={hfBusy || !file.importable}
+                            onClick={() => void importHuggingFaceFile(file)}
+                            className="h-9 shrink-0 rounded-lg bg-[var(--accent)] px-3 text-xs font-medium text-[var(--accent-foreground)] disabled:opacity-40"
+                          >
+                            {file.importable ? "Import file" : "Exceeds size limit"}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                {hfPreview && (
+                  <section>
+                    <h4 className="mb-2 text-sm font-medium">Preview · {hfPreview.config} / {hfPreview.split} · {hfPreview.num_rows_total?.toLocaleString() ?? "row count unavailable"} rows</h4>
+                    {hfPreview.rows.length > 0 ? (
+                      <div className="overflow-auto rounded-lg border border-[var(--border)]">
+                        <table className="min-w-full text-left text-xs">
+                          <thead className="border-b border-[var(--border)]"><tr>{Object.keys(hfPreview.rows[0]).slice(0, 8).map((column) => <th key={column} className="whitespace-nowrap px-3 py-2">{column}</th>)}</tr></thead>
+                          <tbody>{hfPreview.rows.map((row, index) => (
+                            <tr key={index} className="border-b border-[var(--border)] last:border-0">
+                              {Object.keys(hfPreview.rows[0]).slice(0, 8).map((column) => {
+                                const value = row[column];
+                                return <td key={column} className="max-w-56 truncate px-3 py-2">{value === null || value === undefined ? "null" : typeof value === "object" ? JSON.stringify(value) : String(value)}</td>;
+                              })}
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                      </div>
+                    ) : <p className="rounded-lg border border-[var(--border)] p-3 text-sm text-[var(--muted)]">This split contains no preview rows.</p>}
+                  </section>
+                )}
+              </div>
+            ) : hfResults.length > 0 ? (
+              <ul className="mt-5 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
+                {hfResults.map((dataset) => (
+                  <li key={dataset.repo_id}>
+                    <button
+                      disabled={hfBusy}
+                      onClick={() => void selectHuggingFaceDataset(dataset)}
+                      className="w-full p-4 text-left transition-colors hover:bg-[var(--surface-raised)] disabled:opacity-50"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="break-all text-sm font-medium">{dataset.repo_id}</span>
+                        <span className="text-xs text-[var(--muted)]">{dataset.gated ? "Gated" : dataset.license ?? "License not declared"}</span>
+                      </div>
+                      {dataset.description && <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">{dataset.description}</p>}
+                      <p className="mt-2 text-xs text-[var(--muted)]">{dataset.downloads?.toLocaleString() ?? "—"} downloads · {dataset.likes?.toLocaleString() ?? "—"} likes</p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-5 rounded-lg border border-dashed border-[var(--border)] p-5 text-center text-sm text-[var(--muted)]">Search to explore public Hugging Face datasets.</p>
+            )}
           </div>
         </div>
       )}
