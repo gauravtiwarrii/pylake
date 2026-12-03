@@ -1,7 +1,8 @@
 "use client";
 
+import { useAuth as useClerkAuth } from "@clerk/nextjs";
 import { createContext, useContext, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, registerSessionTokenProvider } from "@/lib/api";
 
 export type User = {
   id: string;
@@ -15,17 +16,23 @@ const ProfileContext = createContext<User | null>(null);
 
 // Membership APIs use PyLake UUIDs. Load the local profile for workspace consumers.
 export function WorkspaceProfile({ children }: { children: React.ReactNode }) {
+  const { getToken, isLoaded, isSignedIn } = useClerkAuth();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    const unregisterTokenProvider = registerSessionTokenProvider(getToken);
     const controller = new AbortController();
     void api<User>("/api/v1/auth/me", { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
       if (result.data) setUser(result.data);
       else setError(result.error ?? "Unable to load your workspace profile.");
     });
-    return () => controller.abort();
-  }, []);
+    return () => {
+      controller.abort();
+      unregisterTokenProvider();
+    };
+  }, [getToken, isLoaded, isSignedIn]);
 
   if (error) return <main role="alert">{error}</main>;
   if (!user) return <main className="obs-loading" role="status">Loading workspace profile…</main>;
