@@ -13,7 +13,7 @@ const readme = repo + "#readme";
 const docs = (file: string) => `${repo}/blob/main/docs/${file}.md`;
 const nav = [
   ["Product", "#product"], ["Solutions", "#solutions"], ["Developers", "#developers"],
-  ["Resources", "#resources"], ["Academy", "/academy"], ["Documentation", "/docs"],
+  ["Resources", "#resources"], ["Engineering Arena", "/arena"], ["Academy", "/academy"], ["Documentation", "/docs"],
 ];
 
 const layers = [

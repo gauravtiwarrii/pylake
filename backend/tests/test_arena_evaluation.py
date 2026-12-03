@@ -1,0 +1,148 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from clerk_sessions import current_headers, provision, sign_in
+from app.core.db import Base, get_db
+from app.main import app
+
+from app.arena.evaluator import EvaluationError, evaluate
+
+
+RETENTION_SQL = """
+SELECT customer_id, COUNT(*) AS order_count, ROUND(SUM(amount), 2) AS total_spend
+FROM orders
+WHERE status = 'completed'
+GROUP BY customer_id
+HAVING COUNT(*) >= 2
+ORDER BY total_spend DESC, customer_id ASC
+"""
+
+DUPLICATES_SQL = """
+SELECT payment_ref, COUNT(*) AS row_count
+FROM payments
+GROUP BY payment_ref
+HAVING COUNT(*) > 1
+ORDER BY payment_ref ASC
+"""
+
+
+@pytest.mark.parametrize(
+    ("slug", "sql"),
+    [
+        ("customer-retention-sql", RETENTION_SQL),
+        ("payment-duplicate-audit", DUPLICATES_SQL),
+    ],
+)
+def test_reference_solutions_pass_public_and_protected_fixtures(slug, sql):
+    result = evaluate(slug, sql)
+
+    assert result["passed"] is True, result
+    assert result["score"] == 100
+    assert result["criteria"] == {
+        "public_example": True,
+        "protected_cases": True,
+        "output_contract": True,
+        "safe_execution": True,
+    }
+
+
+def test_wrong_business_filter_fails_protected_cases():
+    result = evaluate(
+        "customer-retention-sql",
+        RETENTION_SQL.replace("status = 'completed'", "status <> 'cancelled'"),
+    )
+
+    assert result["passed"] is False
+    assert result["criteria"]["protected_cases"] is False
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM read_csv('/etc/passwd')",
+        "DROP TABLE orders",
+        "SELECT * FROM other_table",
+        "SELECT 1; SELECT 2",
+    ],
+)
+def test_rejects_unsafe_or_unscoped_sql(sql):
+    with pytest.raises(EvaluationError):
+        evaluate("customer-retention-sql", sql)
+
+
+@pytest.fixture()
+def arena_client():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+
+    def override_db():
+        with testing_session() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_db
+    with TestClient(app) as client:
+        yield client
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=engine)
+
+
+def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_client):
+    client = arena_client
+    provision(client, "arena-learner@example.com", "Arena Learner")
+    assert sign_in(client, "arena-learner@example.com").status_code == 200
+    learner_headers = current_headers(client)
+
+    catalog = client.get("/api/v1/arena/missions", headers=learner_headers)
+    assert catalog.status_code == 200
+    assert len(catalog.json()["missions"]) == 2
+    assert catalog.json()["coming_soon"]
+
+    import uuid
+
+    key = str(uuid.uuid4())
+    start = client.post(
+        "/api/v1/arena/attempts",
+        headers=learner_headers,
+        json={"mission_slug": "customer-retention-sql", "idempotency_key": key},
+    )
+    assert start.status_code == 201
+    attempt_id = start.json()["id"]
+    retry = client.post(
+        "/api/v1/arena/attempts",
+        headers=learner_headers,
+        json={"mission_slug": "customer-retention-sql", "idempotency_key": key},
+    )
+    assert retry.json()["id"] == attempt_id
+
+    hint = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 1})
+    assert hint.status_code == 200
+    skipped = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 3})
+    assert skipped.status_code == 409
+    protected_answer = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 5})
+    assert protected_answer.status_code == 403
+
+    saved = client.patch(
+        f"/api/v1/arena/attempts/{attempt_id}",
+        headers=learner_headers,
+        json={"sql": RETENTION_SQL},
+    )
+    assert saved.status_code == 200
+    submitted = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
+    assert submitted.status_code == 200
+    assert submitted.json()["result"]["passed"] is True
+    assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
+
+    repeated = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
+    assert repeated.status_code == 200
+    assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
+    reveal = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 5})
+    assert reveal.status_code == 200
+
+    provision(client, "arena-other@example.com", "Other Learner")
+    assert sign_in(client, "arena-other@example.com").status_code == 200
+    other_headers = current_headers(client)
+    assert client.get(f"/api/v1/arena/attempts/{attempt_id}", headers=other_headers).status_code == 404

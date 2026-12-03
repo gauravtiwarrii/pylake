@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Boxes, Check, ChevronDown, ChevronRight, ChevronsUpDown, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Search, Sparkles, Sun, X } from "lucide-react";
+import { Boxes, Check, ChevronDown, ChevronRight, ChevronsUpDown, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Search, Sparkles, Sun, Trophy, X } from "lucide-react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { useTheme } from "./theme-provider";
 import { PyLakeIcon, PyLakeLogo } from "./pylake-brand";
@@ -62,6 +62,7 @@ function Shell({children}:{children:ReactNode}){
   const commandItems:Command[]=[
     ...(workspaceId?sections.flatMap(s=>s.items.map(i=>({label:i.label,group:s.name,run:()=>router.push(url(i.path))}))):[]),
     ...workspaces.map(w=>({label:w.name,group:"Switch workspace",run:()=>router.push("/workspaces/"+w.id)})),
+    {label:"Engineering Arena",group:"Engineering",run:()=>router.push("/arena")},
     {label:"Manage workspaces",group:"Workspace",run:()=>router.push("/workspaces")},
     {label:"Switch to "+(theme==="dark"?"light":"dark")+" appearance",group:"Preference",run:()=>setTheme(theme==="dark"?"light":"dark")},
     ...(workspaceId?[{label:"Open contextual Copilot",group:"Action",run:()=>setPanel(true)}]:[])
@@ -71,6 +72,7 @@ function Shell({children}:{children:ReactNode}){
       {!compact&&<button className="obs-icon" aria-label={mobile?"Close navigation":"Collapse sidebar"} onClick={mobile?closeMenus:toggle}>{mobile?<X size={17}/>:<PanelLeftClose size={16}/>}</button>}</div>
     {workspaceId&&<details className="obs-switch"><summary title="Switch workspace" aria-label="Switch workspace"><span className="obs-workspace-glyph"><Boxes size={17}/></span>{!compact&&<><span>{current?.name??"Workspace"}</span><ChevronsUpDown size={13}/></>}</summary><div className="obs-menu">{workspaces.map(w=><Link onClick={closeMenus} key={w.id} href={"/workspaces/"+w.id}>{w.name}{w.id===workspaceId&&<Check size={14}/>}</Link>)}<Link onClick={closeMenus} href="/workspaces">Manage workspaces</Link><Link href="/academy" onClick={closeMenus}>PyLake Academy</Link><Link href="/docs" onClick={closeMenus}>Documentation</Link></div></details>}
     <nav aria-label={mobile?"Mobile workspace navigation":"Workspace navigation"}>{workspaceId?sections.map(section=><div key={section.name} className="obs-navgroup">{!compact&&<p>{section.name}</p>}{section.items.map(item=><Link key={item.path} href={url(item.path)} onClick={closeMenus} aria-current={page===item.path?"page":undefined} title={item.label} aria-label={item.label}><item.icon size={16} strokeWidth={1.7}/>{!compact&&item.label}</Link>)}</div>):<Link href="/workspaces" aria-current="page" aria-label="Workspaces"><Boxes size={16}/>{!compact&&"Workspaces"}</Link>}</nav>
+    {workspaceId&&<Link className="obs-navgroup" style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",fontSize:13,color:"var(--secondary)"}} href="/arena" onClick={closeMenus}><Trophy size={16} strokeWidth={1.7}/>{!compact&&"Engineering Arena"}</Link>}
     <div className="obs-rail-foot">{compact?<button aria-label="Expand sidebar" className="obs-icon" onClick={toggle}><PanelLeftOpen size={17}/></button>:<button onClick={()=>{closeMenus();setCommands(true);}}><Search size={15}/>Command center <kbd>⌘ K</kbd></button>}</div>
   </>;}
   return <div className="obs-shell" data-compact={collapsed}>
