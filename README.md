@@ -493,4 +493,19 @@ Preview downstream effects of catalog and pipeline changes using recorded lineag
 
 Pipeline failures include evidence-based diagnoses and bounded retries. Only explicitly opted-in `MISSING_SOURCE` steps use delayed, audited auto-recovery; other repair suggestions remain drafts. See [docs/SELF_HEALING_PIPELINES.md](docs/SELF_HEALING_PIPELINES.md) for the configuration and retry limits.
 
+## Engineering Arena
+
+Open `/arena` to practice account-backed data engineering challenges. The initial connected-platform slice includes SQL missions evaluated against isolated synthetic DuckDB data, protected evaluator fixtures, saved attempts, progressive hints, and one-time verified XP rewards. Arbitrary Python execution is disabled. Apply migration `20261203_0019` with the normal Alembic upgrade workflow before deploying a database that does not create tables from application metadata. See [the Arena implementation status](docs/arena/IMPLEMENTATION_STATUS.md) for scope, security details, and remaining phases.
+
+Arena APIs (all require a Clerk Bearer token):
+
+- `GET /api/v1/arena/missions`
+- `GET /api/v1/arena/dashboard`
+- `POST /api/v1/arena/attempts`
+- `GET /api/v1/arena/attempts/{attempt_id}`
+- `PATCH /api/v1/arena/attempts/{attempt_id}`
+- `POST /api/v1/arena/attempts/{attempt_id}/submit`
+- `POST /api/v1/arena/attempts/{attempt_id}/hints`
+- `POST /api/v1/arena/attempts/{attempt_id}/surrender`
+
 <!-- deploy -->

@@ -14,9 +14,10 @@ function LoadingWorkspace() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { userId, isLoaded } = useAuth();
-  if (!pathname.startsWith("/workspaces")) return <>{children}</>;
+  if (!pathname.startsWith("/workspaces") && !pathname.startsWith("/arena")) return <>{children}</>;
   if (!isLoaded) return <LoadingWorkspace />;
   if (!userId) return <RedirectToSignIn />;
+  if (pathname.startsWith("/arena")) return <>{children}</>;
   return (
     <WorkspaceProfile key={userId}>
       <WorkspaceShell key={pathname.split("/")[2] ?? "directory"}>{children}</WorkspaceShell>
