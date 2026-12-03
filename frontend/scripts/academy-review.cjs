@@ -101,7 +101,7 @@ async function main() {
     await page.getByText("100%", { exact: true }).waitFor();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      link("Download certificate PDF").click(),
+      button("Download certificate PDF").click(),
     ]);
     if (
       !(await readFile(await download.path()))

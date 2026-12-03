@@ -1,13 +1,20 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
-import { api } from "@/lib/api";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { api, downloadFile } from "@/lib/api";
 import { afterLogin } from "@/components/auth-provider";
 import { Verification } from "./verification";
 import { CompletenessDiagram, FieldGuide } from "./field-guide";
 
-vi.mock("@/lib/api", () => ({ api: vi.fn() }));
+import { Player } from "./player";
+
+const session = vi.hoisted(() => ({ user: { id: "learner-a" } as { id: string } | null, isLoaded: true }));
+vi.mock("@clerk/nextjs", () => ({ useUser: () => session }));
+vi.mock("@/lib/api", () => ({ api: vi.fn(), API_URL: "", downloadFile: vi.fn() }));
+
+afterEach(cleanup);
 
 beforeEach(() => {
+  session.user = { id: "learner-a" };
   window.sessionStorage.clear();
   vi.clearAllMocks();
 });
@@ -69,4 +76,29 @@ it("displays the issuer's current credential status", async () => {
     await screen.findByRole("heading", { name: "Revoked" }),
   ).toBeInTheDocument();
   expect(screen.getByText("Sample Learner")).toBeInTheDocument();
+});
+
+it("downloads an owner's private PDF and clears their assessment when the Clerk identity changes", async () => {
+  const slug = "receiving-retail-orders";
+  const course = { slug, title: "Receiving", lessons: [], assessment: [], passing_percent: 80 };
+  const progress = {
+    course: slug, lessons: {}, attempts: [], lab_passed: true,
+    credential: { id: "issued", public: false, revoked: false },
+  };
+  vi.mocked(api).mockImplementation(async path => ({
+    data: path.endsWith("/me") ? (session.user?.id === "learner-a" ? [progress] : []) : course,
+  }));
+  const { rerender } = render(<Player slug={slug} section="assessment" />);
+  const button = await screen.findByRole("button", { name: "Download certificate PDF" });
+  vi.mocked(downloadFile).mockRejectedValueOnce(new Error("Expired"));
+  fireEvent.click(button);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not download your certificate");
+  fireEvent.click(button);
+  expect(downloadFile).toHaveBeenCalledWith("/api/v1/academy/certificates/issued/pdf", "pylake-issued.pdf");
+  expect(screen.queryByRole("link", { name: /Public verification page/ })).toBeNull();
+
+  session.user = { id: "learner-b" };
+  rerender(<Player slug={slug} section="assessment" />);
+  expect(screen.queryByRole("heading", { name: "Your course certificate" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Enroll in course" })).toBeVisible();
 });

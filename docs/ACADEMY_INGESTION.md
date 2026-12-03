@@ -1,5 +1,7 @@
 # PyLake Academy completion manifest · 3 December 2026
 
+**Historical release record.** For current Clerk authentication, regression evidence and the production migration hold, see the [Academy 2.0 implementation manifest](ACADEMY_IMPLEMENTATION_MANIFEST.md). The browser recipes below describe the pre-Clerk sign-in flow.
+
 ## Start a learning session
 
 Open `/academy/paths/data-ingestion-engineering` and select **Receiving Retail Orders**. Guests can read the lessons and investigate the completeness diagram. An enrolled learner can create a course workspace, upload the five-row retail CSV through Data Explorer, run the examples, submit a regional SQL projection and verify its materialized Gold output. The expected report contains East with zero missing quantities and West with one.

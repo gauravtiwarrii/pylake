@@ -127,7 +127,10 @@ def test_learning_path(environment, monkeypatch, tmp_path):
             assert snapshot["dataset_id"] == dataset_id
         cert = BASE + "/certificates/" + identifier
         verify = BASE + "/verify/" + identifier
-        assert client.get(verify).status_code == 404
+        private = client.get(verify)
+        unknown = client.get(f"{BASE}/verify/{uuid4()}")
+        assert private.status_code == unknown.status_code == 404
+        assert private.json()["detail"] == unknown.json()["detail"]
         pdf = client.get(cert + "/pdf").content
         assert pdf.startswith(b"%PDF")
         (tmp_path / f"{slug}.pdf").write_bytes(pdf)
@@ -139,6 +142,9 @@ def test_learning_path(environment, monkeypatch, tmp_path):
         assert client.get(verify).json()["course"] == course["title"]
         assert client.get(cert + "/pdf").status_code == 401
         headers = login(client, "learner@example.com")
+        client.patch(cert, json={"public": False}, headers=headers).raise_for_status()
+        assert client.get(verify).status_code == 404
+        client.patch(cert, json={"public": True}, headers=headers).raise_for_status()
         snapshot["credential"]["public"] = True
         assert snapshot in client.get(BASE + "/me").json()
     with sessions() as db:
@@ -185,7 +191,8 @@ def test_receiving_tutor_scope_fallback_and_limits(environment, monkeypatch):
     _, headers = create_workspace(client, "tutor@example.com", "tutor")
     assert client.post(url, json=payload, headers=headers).status_code == 404
     client.post(base + "/enroll", headers=headers).raise_for_status()
-    assert client.post(url, json=payload).status_code == 403
+    del client.headers["Authorization"]
+    assert client.post(url, json=payload).status_code == 401
     assert client.post(url, json=payload, headers=headers).json()["source"] == "course_guide"
     client.post(base + "/receiving-workspace", headers=headers).raise_for_status()
     monkeypatch.setattr(engine, "_configured_provider", lambda _: provider)
@@ -199,6 +206,63 @@ def test_receiving_tutor_scope_fallback_and_limits(environment, monkeypatch):
     provider.completion = AICompletion("unusable reply", 5, 1)
     assert client.post(url, json=payload, headers=headers).json()["source"] == "course_guide"
     assert client.post(url, json=payload, headers=headers).status_code == 429
+
+
+def test_tutor_checks_current_membership_and_per_learner_token_usage(environment, monkeypatch):
+    from app.academy import tutor
+    from app.ai import engine
+    from app.ai.providers import AICompletion
+    from app.models.entities import WorkspaceMember
+    from clerk_sessions import bearer
+
+    client, provider, settings, sessions = environment
+    base = f"{BASE}/courses/{RECEIVING}"
+    tutor_url = base + "/lessons/receive-a-delivery/tutor"
+    monkeypatch.setattr(engine, "_configured_provider", lambda _: provider)
+    monkeypatch.setattr(tutor, "get_settings", lambda: settings.model_copy(update={"ai_daily_token_limit": 10}))
+    provider.completion = AICompletion('{"explanation":"Count deliveries.","question":"Which ID repeats?"}', 5, 5)
+
+    for email in ("one@example.com", "two@example.com"):
+        headers = bearer(email)
+        client.post(base + "/enroll", headers=headers).raise_for_status()
+        workspace = client.post(base + "/receiving-workspace", headers=headers).json()["workspace_id"]
+        reply = client.post(tutor_url, headers=headers, json={"mode": "hint"})
+        assert reply.json()["source"] == "ai"
+        limited = client.post(tutor_url, headers=headers, json={"mode": "hint"})
+        assert limited.status_code == 429 and "token limit" in limited.json()["detail"]
+
+    # The enrollment survives a membership change, but provider access must end.
+    with sessions() as db:
+        member = db.query(WorkspaceMember).filter_by(workspace_id=UUID(workspace)).one()
+        db.delete(member)
+        db.commit()
+    denied = client.post(tutor_url, headers=headers, json={"mode": "hint"})
+    assert denied.status_code == 404 and denied.json()["detail"] == "Workspace not found"
+
+
+def test_enrolled_peers_have_separate_progress_and_receiving_workspaces(environment):
+    from clerk_sessions import bearer
+
+    client, _, _, _ = environment
+    first, second = bearer("first@example.com"), bearer("second@example.com")
+    base = f"{BASE}/courses/{RECEIVING}"
+    note_url = base + "/lessons/receive-a-delivery/note"
+    note = {"text": "Ask about the missing quantity", "bookmarked": True}
+
+    for headers in (first, second):
+        client.post(base + "/enroll", headers=headers).raise_for_status()
+    client.put(note_url, json=note, headers=first).raise_for_status()
+    first_workspace = client.post(base + "/receiving-workspace", headers=first).json()["workspace_id"]
+    second_workspace = client.post(base + "/receiving-workspace", headers=second).json()["workspace_id"]
+    assert first_workspace != second_workspace
+    assert client.get(f"/api/v1/workspaces/{first_workspace}", headers=first).status_code == 200
+    assert client.get(f"/api/v1/workspaces/{first_workspace}", headers=second).status_code == 404
+    second_state, = client.get(BASE + "/me", headers=second).json()
+    assert second_state["workspace_id"] == second_workspace
+    assert second_state["notes"] == {}
+    client.put(note_url, json={"text": "My copy"}, headers=second).raise_for_status()
+    first_state, = client.get(BASE + "/me", headers=first).json()
+    assert first_state["notes"] == {"receive-a-delivery": note}
 
 
 def test_published_examples_match_the_lesson_outputs():

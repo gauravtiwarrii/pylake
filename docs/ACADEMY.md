@@ -1,5 +1,7 @@
 # PyLake Academy implementation and verification
 
+**Historical release record.** For current Clerk authentication, regression evidence and the production migration hold, see the [Academy 2.0 implementation manifest](ACADEMY_IMPLEMENTATION_MANIFEST.md). The browser recipes below describe the pre-Clerk sign-in flow.
+
 The 3 December release adds the retail ingestion course, registered screenshots, lesson search and Academy tutoring. See the [current completion manifest and local setup](ACADEMY_INGESTION.md). The inventory below records the 2 December foundation release.
 
 ## Delivered learning experience
@@ -64,7 +66,7 @@ The browser script uses disposable loopback services and mirrors the production 
 
 ## Deployment requirements
 
-Install the backend package with its ReportLab dependency and apply `python -m alembic upgrade head` from the backend directory before serving traffic. The API and worker require the same application database and storage. Start the worker with `python -m app.worker`. Set `ACADEMY_PUBLIC_URL` to the public HTTPS frontend origin so printed QR codes resolve to the correct issuer. Configure the existing production cookie, CORS and authentication settings. Same-origin deployments forward `/api/*` to FastAPI. Split-origin deployments set `NEXT_PUBLIC_API_URL` at frontend build time.
+The original local release used a disposable database upgraded to the then-current revision. Consult the current manifest before any production migration. The API and worker require the same application database and storage. Start the worker with `python -m app.worker`. Set `ACADEMY_PUBLIC_URL` to the public HTTPS frontend origin so printed QR codes resolve to the correct issuer. Configure the existing production cookie, CORS and authentication settings. Same-origin deployments forward `/api/*` to FastAPI. Split-origin deployments set `NEXT_PUBLIC_API_URL` at frontend build time.
 
 Validation used SQLite and local storage. Docker Desktop's Linux engine was unavailable on the verification host, so the PostgreSQL/MinIO deployment, horizontal load behavior and production rollout remain unverified. The native PDF fonts also require broader international-name coverage testing before a multilingual rollout.
 
