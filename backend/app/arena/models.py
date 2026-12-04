@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -23,6 +23,8 @@ class ArenaAttempt(Base):
     status: Mapped[str] = mapped_column(String(20), default="IN_PROGRESS", index=True, nullable=False)
     score: Mapped[int | None] = mapped_column(Integer)
     feedback_json: Mapped[dict | None] = mapped_column(JSON)
+    evaluation_seed: Mapped[str | None] = mapped_column(String(64))
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     hint_level: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -41,3 +43,65 @@ class ArenaXPTransaction(Base):
     mission_version: Mapped[int] = mapped_column(Integer, nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ArenaMissionVersion(Base):
+    __tablename__ = "arena_mission_versions"
+    __table_args__ = (UniqueConstraint("slug", "version", name="uq_arena_mission_version"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    slug: Mapped[str] = mapped_column(String(100), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    definition: Mapped[dict] = mapped_column(JSON)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    evaluator_version: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ArenaDraftRevision(Base):
+    __tablename__ = "arena_draft_revisions"
+    __table_args__ = (UniqueConstraint("attempt_id", "revision", name="uq_arena_draft_revision"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("arena_attempts.id"), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    sql_text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ArenaSubmission(Base):
+    """Append-only evaluation evidence; never reuse this record as a draft."""
+    __tablename__ = "arena_submissions"
+    __table_args__ = (UniqueConstraint("attempt_id", "revision", name="uq_arena_submission_revision"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("arena_attempts.id"), index=True)
+    mission_version_id: Mapped[UUID] = mapped_column(ForeignKey("arena_mission_versions.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    sql_text: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    evaluation_seed: Mapped[str] = mapped_column(String(64))
+    evaluator_version: Mapped[str] = mapped_column(String(40))
+    assisted: Mapped[bool] = mapped_column(Boolean)
+    hint_level: Mapped[int] = mapped_column(Integer)
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ArenaAuditEvent(Base):
+    __tablename__ = "arena_audit_events"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("arena_attempts.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    details: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def _immutable(mapper, connection, target):
+    raise ValueError("Arena evidence is append-only.")
+
+
+for _entity in (ArenaMissionVersion, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
+    event.listen(_entity, "before_update", _immutable)
+    event.listen(_entity, "before_delete", _immutable)

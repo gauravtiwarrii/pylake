@@ -1,0 +1,38 @@
+"""Container-only PostgreSQL acceptance checks on the disposable test database."""
+import os
+import subprocess
+import sys
+import time
+
+import psycopg
+
+
+def main():
+    url = os.environ["DATABASE_URL"].replace("postgresql+psycopg:", "postgresql:")
+    for _ in range(30):
+        try:
+            with psycopg.connect(url):
+                break
+        except psycopg.OperationalError:
+            time.sleep(1)
+    else:
+        raise RuntimeError("PostgreSQL did not become ready")
+    def alembic(*args):
+        subprocess.run([sys.executable, "-m", "alembic", *args], check=True)
+    alembic("upgrade", "head")
+    with psycopg.connect(url) as db:
+        try:
+            db.execute("UPDATE arena_mission_versions SET fingerprint='tampered'")
+        except psycopg.errors.RaiseException:
+            db.rollback()
+        else:
+            raise AssertionError("PostgreSQL evidence mutation was allowed")
+    print("PostgreSQL full migration and evidence trigger passed", flush=True)
+    subprocess.run([sys.executable, "-m", "pytest", "tests/test_arena_integrity.py", "-q", "--tb=short", "-p", "no:cacheprovider"], check=True)
+    alembic("downgrade", "20261204_0020")
+    alembic("upgrade", "head")
+    print("PostgreSQL rollback/re-upgrade passed", flush=True)
+
+
+if __name__ == "__main__":
+    main()

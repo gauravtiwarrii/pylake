@@ -1,5 +1,38 @@
 # Engineering Arena implementation status
 
+## Release verification — 2026-12-04
+
+- Local backend regression: 197 passed, 1 skipped. Ruff undefined-name check passed.
+- Frontend: 57 tests passed; lint passed with one existing pipeline graph warning; TypeScript and Next production build passed. Arena test isolation was fixed with per-test cleanup.
+- Disposable PostgreSQL 16: migrations through `20261204_0021`, evidence triggers, Arena concurrency tests, guarded downgrade, and re-upgrade passed. No application database was used.
+- Existing production at `https://pylake.hellogaurav.me`: home, Academy, Arena, and API health returned 200; anonymous Arena missions returned 401. These are read-only smoke checks of the currently deployed version, not validation of this branch in production.
+- Arena V2 remains blocked from production assessment deployment by the gates in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## V2 audit and implementation manifest — 2026-12-04
+
+**Milestone 1 is incomplete. Do not treat Arena as a verified or production-grade assessment.**
+
+| Area | Observed state and remaining work |
+|---|---|
+| Catalog | Two SQL missions. Fixed protected rows and expected results were replaced by server-generated randomized cases. Their generator is in source control, and this is not a complete anti-cheating boundary; broaden cases and protect grading operations. |
+| Attempts | Authenticated and user-scoped, with one reward per mission version. Completed attempts now reject ordinary edits and return the stored result on repeat submission; add atomic concurrency control, immutable submission records, fingerprints, audit events, and database-enforced lifecycle transitions. |
+| Versions | Attempts record a version; submission fails closed when the current catalog version differs. The latest evaluation seed is stored privately, but historical mission definitions, generator versions and earlier evaluation runs are not persisted, so long-term replay is not guaranteed. |
+| Autosave | Debounced PATCH exists, but does not serialize requests, retry, guard navigation, or reliably report saved state. A failed request now displays an error; implement revisions and robust retry. |
+| Execution | Submit is the only evaluation workflow and can award XP. Separate public run, practice tests and protected submission. DuckDB runs in the API process, not a hardened worker; process, network and OS isolation and quotas remain blockers. |
+| UI | Single Arena page and textarea. Existing SQL workspace has a reusable Monaco integration. No dedicated Arena routes, incident room, career or passport. |
+| Integration | Existing workspace, pipeline, quality, Academy and Copilot services are separate from Arena; their isolated integration requires design and verification. |
+| Assessment policy | Hints are recorded by level but rewards do not distinguish assistance. No competitions, credentials, institutions or administrative authoring. |
+| Testing and deployment | Existing evaluator and authenticated API tests cover the current small slice. PostgreSQL concurrency, migrations, browser journeys, security review, production build and deployment verification are still required. |
+
+Changes in this slice: remove complete starter solutions, reject edits to completed attempts, return stored results for repeat completed submissions, reject unavailable mission versions, and expose autosave errors. No migration was added. These changes do not solve races between concurrent save and submit requests. Historical test claims below describe the previous slice and are not V2 acceptance evidence.
+
+### Follow-up: generated evaluation cases
+
+- Replaced the two fixed protected datasets with seed-driven synthetic generators. A cryptographically random seed is created for each evaluation and the latest seed is stored on the attempt; neither the seed nor generated data is included in API responses. The seed is sensitive grading data and database access must remain restricted.
+- Migration `20261204_0020` adds a nullable seed column. Upgrade passed on a fresh in-memory SQLite database; PostgreSQL and downgrade have not been validated. Downgrading removes stored seeds and therefore loses replay information.
+- Targeted Arena tests: 10 passed, including reproducibility, variation and rejection of a solution hardcoded to public rows. `git diff --check` passed. No browser or running-application test was performed in this follow-up.
+- The seed and feedback for earlier failed evaluations are overwritten, and generator code is not versioned independently. Concurrency, audit history, protected execution isolation and production migration validation remain blockers.
+
 Updated: 2026-12-03
 
 ## Phase 1 — Arena Foundation

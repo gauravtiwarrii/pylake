@@ -55,7 +55,7 @@ export function describeHttpError(status: number, body: ErrorBody, path = ""): s
       ? "Your session security token is missing or expired. Please refresh the page and sign in again."
       : detail ?? "You do not have permission to perform this action.";
   } else if (status === 422) {
-    message = path.includes("/ai/autopilot/") && typeof body?.detail === "string"
+    message = (path.includes("/ai/autopilot/") || path.includes("/arena/")) && typeof body?.detail === "string"
       ? body.detail : "Request validation failed. Please check your input.";
   } else if (status === 429) {
     message = detail ?? "Too many attempts. Please try again later.";

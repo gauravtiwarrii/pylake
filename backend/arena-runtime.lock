@@ -1,0 +1,3 @@
+# Tested deterministic Arena SQL contract. Install alongside backend dependencies.
+duckdb==2.0.1
+sqlglot==30.35.0

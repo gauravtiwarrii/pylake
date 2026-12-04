@@ -1,12 +1,20 @@
-"""Deterministic, bounded SQL evaluation over isolated synthetic rows."""
-
-from decimal import Decimal
+"""Versioned result evaluation. Private fixtures never enter public results."""
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
 import threading
+import time
 
-import duckdb
 import sqlglot
 
 from app.arena.catalog import get_mission
+from app.arena.protected_cases import generate_cases
+from app.arena.versioning import EVALUATOR_VERSION
+from app.core.config import get_settings
 from app.engines.query_validator import SQLValidationError, validate_read_only_sql
 
 
@@ -14,110 +22,94 @@ class EvaluationError(ValueError):
     pass
 
 
-def _normalized(value):
-    if isinstance(value, Decimal):
-        return round(float(value), 2)
-    if isinstance(value, float):
-        return round(value, 2)
-    if hasattr(value, "isoformat"):
-        return value.isoformat()
-    return value
+class ExecutionUnavailable(EvaluationError):
+    pass
+
+
+_slots = threading.BoundedSemaphore(2)
 
 
 def _execute(mission: dict, rows: list[list], sql: str) -> tuple[list[str], list[list]]:
-    connection = duckdb.connect(database=":memory:")
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+        raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
+    if not _slots.acquire(blocking=False):
+        raise ExecutionUnavailable("Arena execution capacity is busy. Retry shortly.")
     try:
-        connection.execute("SET threads=1")
-        connection.execute("SET max_memory='128MB'")
-        column_defs = ", ".join(
-            f'"{column["name"]}" {"DECIMAL(12,2)" if column["type"] == "DECIMAL" else column["type"]}'
-            for column in mission["columns"]
-        )
-        connection.execute(f'CREATE TABLE "{mission["table"]}" ({column_defs})')
-        placeholders = ", ".join(["?"] * len(mission["columns"]))
-        connection.executemany(
-            f'INSERT INTO "{mission["table"]}" VALUES ({placeholders})',
-            rows,
-        )
-        connection.execute("SET enable_external_access=false")
-        connection.execute("SET autoinstall_known_extensions=false")
-        connection.execute("SET autoload_known_extensions=false")
-        connection.execute("SET lock_configuration=true")
-        timer = threading.Timer(3.0, connection.interrupt)
-        timer.start()
-        try:
-            cursor = connection.execute(sql)
-            names = [column[0] for column in cursor.description or []]
-            if len(names) > 20:
-                raise EvaluationError("The query returned too many columns.")
-            result = cursor.fetchmany(201)
-            if len(result) > 200:
-                raise EvaluationError("The query returned too many rows (limit: 200).")
-            return names, [[_normalized(value) for value in row] for row in result]
-        finally:
-            timer.cancel()
-    except duckdb.Error as error:
-        if "interrupt" in str(error).lower():
-            raise EvaluationError("Query exceeded the 3 second execution limit.") from error
-        raise EvaluationError("DuckDB could not execute this query. Check the syntax and column names.") from error
+        with tempfile.TemporaryDirectory(prefix="pylake-arena-") as workdir:
+            # Do not inherit database, AI, Clerk or storage credentials.
+            env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+            env.update({"TEMP": workdir, "TMP": workdir, "TMPDIR": workdir, "HOME": workdir})
+            payload = {"mission": {key: mission[key] for key in ("columns", "table")}, "rows": rows, "sql": sql}
+            try:
+                process = subprocess.run(
+                    [sys.executable, "-I", str(Path(__file__).with_name("sql_worker.py"))],
+                    input=json.dumps(payload, default=str), text=True, capture_output=True,
+                    cwd=workdir, env=env, timeout=5,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise EvaluationError("Query exceeded the 5 second worker deadline.") from error
+            if process.returncode or len(process.stdout.encode()) > 262145:
+                raise EvaluationError("Query could not execute within the SQL and output limits. Check syntax, column names and result size.")
+            try:
+                result = json.loads(process.stdout)
+                return result["columns"], result["rows"]
+            except (ValueError, KeyError) as error:
+                raise EvaluationError("The SQL worker did not return a valid result.") from error
     finally:
-        connection.close()
+        _slots.release()
 
 
-def evaluate(slug: str, sql: str) -> dict:
-    mission = get_mission(slug)
-    if not mission:
-        raise EvaluationError("Mission is unavailable.")
+def _query(mission, sql):
+    if len(sql) > 20000:
+        raise EvaluationError("SQL is limited to 20,000 characters.")
     try:
-        tables, columns = validate_read_only_sql(sql)
+        tables, _ = validate_read_only_sql(sql)
     except SQLValidationError as error:
         raise EvaluationError(str(error)) from error
     if set(name.lower() for name in tables) != {mission["table"].lower()}:
         raise EvaluationError(f"Use the supplied {mission['table']} table to complete this mission.")
-    source_columns = {column["name"].lower() for column in mission["columns"]}
-    if not set(mission["required_columns"]).issubset({name.lower() for name in columns}):
-        raise EvaluationError("The query must use the required source fields: " + ", ".join(mission["required_columns"]) + ".")
-    if any(name != "*" and name.lower() not in source_columns and name.lower() not in mission["expected_columns"] for name in columns):
-        raise EvaluationError("The query references an unavailable source column.")
+    # DuckDB resolves aliases/types; requiring literal column tokens here would
+    # incorrectly reject equivalent SELECT * and derived-table solutions.
+    return sqlglot.parse_one(sql, dialect="duckdb").sql(dialect="duckdb")
 
-    query = sqlglot.parse_one(sql, dialect="duckdb").sql(dialect="duckdb")
-    try:
-        public_columns, public_rows = _execute(mission, mission["rows"], query)
-    except EvaluationError:
-        raise
-    except Exception as error:
-        raise EvaluationError("Query execution failed. Check the SQL and try again.") from error
 
-    expected_columns = mission["expected_columns"]
-    if public_columns != expected_columns:
-        return {
-            "score": 10,
-            "passed": False,
-            "feedback": "The query runs against the example data, but its output columns must be " + ", ".join(expected_columns) + ".",
-            "criteria": {"public_example": False, "protected_cases": False, "output_contract": False, "safe_execution": True},
-            "columns": public_columns,
-            "rows": public_rows[:50],
-        }
-    public_passed = public_rows == mission["expected_rows"]
-    try:
-        hidden_columns, hidden_rows = _execute(mission, mission["hidden_rows"], query)
-        hidden_passed = hidden_columns == expected_columns and hidden_rows == mission["hidden_expected_rows"]
-    except EvaluationError:
-        hidden_passed = False
+def practice(mission, sql, *, tests=False):
+    started = time.monotonic()
+    columns, rows = _execute(mission, mission["rows"], _query(mission, sql))
+    contract = columns == mission["expected_columns"]
+    passed = contract and rows == mission["expected_rows"]
+    return {"mode": "tests" if tests else "run", "score": None, "passed": passed if tests else None,
+            "feedback": ("Public practice checks passed." if passed else "Public practice checks failed. Check the output contract and business requirements.") if tests else "Public example executed. Submit Solution to verify completion.",
+            "criteria": {"public_example": passed, "output_contract": contract} if tests else {},
+            "columns": columns, "rows": rows, "runtime_ms": round((time.monotonic() - started) * 1000),
+            "xp_awarded": 0}
 
-    score = (40 if public_passed else 0) + (30 if hidden_passed else 0) + 20 + 10
+
+def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | None = None,
+             evaluator_version=EVALUATOR_VERSION) -> dict:
+    if evaluator_version != EVALUATOR_VERSION:
+        raise ExecutionUnavailable("The historical evaluator is unavailable; submission is disabled.")
+    mission = mission or get_mission(slug)
+    if not mission:
+        raise EvaluationError("Mission is unavailable.")
+    query = _query(mission, sql)
+    public_columns, public_rows = _execute(mission, mission["rows"], query)
+    contract = public_columns == mission["expected_columns"]
+    public_passed = contract and public_rows == mission["expected_rows"]
+    hidden_passed = False
+    if contract:
+        private_rows, private_expected = generate_cases(slug, seed or secrets.token_hex(32))
+        try:
+            hidden_columns, hidden_rows = _execute(mission, private_rows, query)
+            hidden_passed = hidden_columns == mission["expected_columns"] and hidden_rows == private_expected
+        except ExecutionUnavailable:
+            raise
+        except EvaluationError:
+            hidden_passed = False
     passed = public_passed and hidden_passed
-    if passed:
-        feedback = "Both the published example and protected edge cases match. Output contract and read-only execution checks passed."
-    elif public_passed:
-        feedback = "The published example matches, but a protected edge case does not. Recheck filtering and aggregation so the query works for unseen rows."
-    else:
-        feedback = "The query ran safely, but its rows do not match the expected business result. Recheck the filters, grouping, and ordering."
-    return {
-        "score": score,
-        "passed": passed,
-        "feedback": feedback,
-        "criteria": {"public_example": public_passed, "protected_cases": hidden_passed, "output_contract": True, "safe_execution": True},
-        "columns": public_columns,
-        "rows": public_rows[:50],
-    }
+    score = (40 if public_passed else 0) + (30 if hidden_passed else 0) + (20 if contract else 0) + 10
+    return {"mode": "submit", "score": score, "passed": passed,
+            "feedback": "Published and protected cases passed." if passed else "Some checks failed. Recheck the output columns, filtering, grouping and ordering for unseen data.",
+            "criteria": {"public_example": public_passed, "protected_cases": hidden_passed, "output_contract": contract, "safe_execution": True},
+            "columns": public_columns, "rows": public_rows[:50]}

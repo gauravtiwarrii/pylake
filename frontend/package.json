@@ -2,6 +2,11 @@
   "name": "pylake-frontend",
   "version": "0.1.0",
   "private": true,
+  "overrides": {
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

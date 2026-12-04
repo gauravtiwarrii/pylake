@@ -9,6 +9,7 @@ from app.core.db import Base, get_db
 from app.main import app
 
 from app.arena.evaluator import EvaluationError, evaluate
+from app.arena.protected_cases import generate_cases
 
 
 RETENTION_SQL = """
@@ -27,6 +28,22 @@ GROUP BY payment_ref
 HAVING COUNT(*) > 1
 ORDER BY payment_ref ASC
 """
+
+
+def test_protected_cases_are_reproducible_and_vary_by_seed():
+    for slug in ("customer-retention-sql", "payment-duplicate-audit"):
+        assert generate_cases(slug, "seed-one") == generate_cases(slug, "seed-one")
+        assert generate_cases(slug, "seed-one") != generate_cases(slug, "seed-two")
+
+
+def test_hardcoded_public_answers_fail_private_cases():
+    sql = """SELECT payment_ref, COUNT(*) AS row_count FROM payments
+             WHERE payment_ref IN ('ref-a', 'ref-b')
+             GROUP BY payment_ref HAVING COUNT(*) > 1 ORDER BY payment_ref"""
+    result = evaluate("payment-duplicate-audit", sql, seed="test-seed")
+    assert result["criteria"]["public_example"] is True
+    assert result["criteria"]["protected_cases"] is False
+    assert not result["passed"]
 
 
 @pytest.mark.parametrize(
@@ -128,13 +145,18 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     saved = client.patch(
         f"/api/v1/arena/attempts/{attempt_id}",
         headers=learner_headers,
-        json={"sql": RETENTION_SQL},
+        json={"sql": RETENTION_SQL, "revision": 0},
     )
     assert saved.status_code == 200
     submitted = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
     assert submitted.status_code == 200
     assert submitted.json()["result"]["passed"] is True
+    assert "evaluation_seed" not in submitted.json()
     assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
+
+    edited = client.patch(f"/api/v1/arena/attempts/{attempt_id}", headers=learner_headers, json={"sql": "SELECT 1", "revision": 1})
+    assert edited.status_code == 409
+    assert client.get(f"/api/v1/arena/attempts/{attempt_id}", headers=learner_headers).json()["sql"] == RETENTION_SQL
 
     repeated = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
     assert repeated.status_code == 200

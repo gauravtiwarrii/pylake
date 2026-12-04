@@ -46,17 +46,8 @@ MISSIONS = [
             ["o-401", "c-04", "2026-10-06", 30.0, "completed"],
             ["o-402", "c-04", "2026-10-22", 30.0, "completed"],
         ],
-        "hidden_rows": [
-            ["h-101", "c-11", "2026-11-01", 10.25, "completed"],
-            ["h-102", "c-11", "2026-11-02", 9.75, "completed"],
-            ["h-103", "c-11", "2026-11-03", 500.0, "refunded"],
-            ["h-201", "c-12", "2026-11-04", 40.0, "completed"],
-            ["h-202", "c-13", "2026-11-05", 50.0, "completed"],
-            ["h-203", "c-13", "2026-11-06", 50.0, "completed"],
-        ],
         "expected_columns": ["customer_id", "order_count", "total_spend"],
         "expected_rows": [["c-01", 2, 120.0], ["c-02", 2, 65.0], ["c-04", 2, 60.0]],
-        "hidden_expected_rows": [["c-13", 2, 100.0], ["c-11", 2, 20.0]],
         "required_columns": ["customer_id", "amount", "status"],
         "hint_levels": [
             "Think about which rows qualify as revenue before you aggregate.",
@@ -105,17 +96,8 @@ MISSIONS = [
             ["p-05", "ref-b", 14.0, "2026-10-01 10:10:00"],
             ["p-06", "ref-b", 14.0, "2026-10-01 10:12:00"],
         ],
-        "hidden_rows": [
-            ["h-01", "x", 1.0, "2026-11-01 10:00:00"],
-            ["h-02", "y", 2.0, "2026-11-01 10:01:00"],
-            ["h-03", "y", 2.0, "2026-11-01 10:02:00"],
-            ["h-04", "z", 3.0, "2026-11-01 10:03:00"],
-            ["h-05", "z", 3.0, "2026-11-01 10:04:00"],
-            ["h-06", "z", 3.0, "2026-11-01 10:05:00"],
-        ],
         "expected_columns": ["payment_ref", "row_count"],
         "expected_rows": [["ref-a", 2], ["ref-b", 3]],
-        "hidden_expected_rows": [["y", 2], ["z", 3]],
         "required_columns": ["payment_ref"],
         "hint_levels": [
             "You need one row per payment reference, not one row per payment ID.",
@@ -136,8 +118,11 @@ COMING_SOON = [
 
 def public_mission(mission: dict) -> dict:
     """Return user-facing content without hidden fixtures or grading data."""
-    excluded = {"hidden_rows", "expected_columns", "expected_rows", "hidden_expected_rows", "required_columns", "hint_levels"}
-    return {key: deepcopy(value) for key, value in mission.items() if key not in excluded}
+    allowed = {"slug", "version", "title", "category", "difficulty", "difficulty_rank",
+               "estimated_minutes", "xp_reward", "summary", "business_context",
+               "problem_statement", "requirements", "acceptance_criteria",
+               "resource_constraints", "table", "columns", "rows"}
+    return {key: deepcopy(value) for key, value in mission.items() if key in allowed}
 
 
 def get_mission(slug: str) -> dict | None:

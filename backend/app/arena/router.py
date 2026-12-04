@@ -1,15 +1,17 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
+import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.arena.catalog import COMING_SOON, MISSIONS, get_mission, public_mission
-from app.arena.evaluator import EvaluationError, evaluate
-from app.arena.models import ArenaAttempt, ArenaXPTransaction
+from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
+from app.arena.models import ArenaAttempt, ArenaXPTransaction, ArenaSubmission, ArenaDraftRevision, ArenaAuditEvent
+from app.arena.versioning import fingerprint, mission_version
 from app.core.db import get_db
 from app.core.rate_limit import check_database_rate_limit
 from app.models.entities import User, utcnow
@@ -23,6 +25,15 @@ class StartAttempt(BaseModel):
 
 
 class SaveAttempt(BaseModel):
+    sql: str = Field(max_length=20_000)
+    revision: int = Field(ge=0)
+
+
+class SubmitAttempt(BaseModel):
+    revision: int = Field(ge=0)
+
+
+class PracticeRequest(BaseModel):
     sql: str = Field(max_length=20_000)
 
 
@@ -39,6 +50,7 @@ def _attempt_payload(attempt: ArenaAttempt) -> dict:
         "status": attempt.status,
         "score": attempt.score,
         "hint_level": attempt.hint_level,
+        "revision": attempt.revision,
         "feedback": attempt.feedback_json,
         "started_at": attempt.started_at,
         "submitted_at": attempt.submitted_at,
@@ -52,20 +64,46 @@ def _owned_attempt(db: Session, user: User, attempt_id: UUID) -> ArenaAttempt:
     return attempt
 
 
+def _audit(db, attempt, kind, **details):
+    db.add(ArenaAuditEvent(attempt_id=attempt.id, kind=kind, details=details))
+
+
+def _submission_payload(item):
+    return {"id": item.id, "revision": item.revision, "sql": item.sql_text,
+            "fingerprint": item.fingerprint, "evaluator_version": item.evaluator_version,
+            "assisted": item.assisted, "hint_level": item.hint_level,
+            "result": item.result, "created_at": item.created_at}
+
+
+def _lock_attempt(db, user, attempt_id):
+    # Conditional UPDATE also serializes on SQLite, unlike SELECT FOR UPDATE.
+    # The transaction stays open only for the bounded grading operation. A
+    # process crash rolls it back, leaving the editable draft recoverable.
+    # Hints on another attempt must not race an unassisted achievement.
+    db.query(User).filter_by(id=user.id).update({User.id: User.id}, synchronize_session=False)
+    changed = db.query(ArenaAttempt).filter_by(id=attempt_id, user_id=user.id).update(
+        {ArenaAttempt.revision: ArenaAttempt.revision}, synchronize_session=False)
+    if not changed:
+        raise HTTPException(404, "Arena attempt not found.")
+    db.expire_all()
+    return _owned_attempt(db, user, attempt_id)
+
+
 @router.get("/missions")
 def missions(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     rewards = db.query(ArenaXPTransaction).filter_by(user_id=user.id).all()
-    completed = {reward.mission_slug for reward in rewards}
     latest = {}
     for attempt in db.query(ArenaAttempt).filter_by(user_id=user.id).order_by(ArenaAttempt.started_at.desc()).all():
         latest.setdefault(attempt.mission_slug, attempt)
     published = []
     for mission in MISSIONS:
-        public = public_mission(mission)
-        public["completed"] = mission["slug"] in completed
+        definition = mission_version(db, mission["slug"])
+        public = public_mission(definition.definition)
+        public["completed"] = any(reward.mission_slug == mission["slug"] and reward.mission_version == definition.version for reward in rewards)
         recent = latest.get(mission["slug"])
         public["latest_attempt"] = _attempt_payload(recent) if recent else None
         published.append(public)
+    db.commit()
     return {"missions": published, "coming_soon": COMING_SOON}
 
 
@@ -85,7 +123,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         (item.created_at.date() if item.created_at.tzinfo else item.created_at.date())
         for item in earned
     }
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     cursor = today if today in days else today - timedelta(days=1)
     streak = 0
     while cursor in days:
@@ -111,7 +149,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "rank": ["Apprentice", "Junior Engineer", "Data Engineer", "Senior Engineer", "Lead Engineer", "Staff Engineer", "Principal Engineer"][level - 1],
         "xp": xp,
         "xp_to_next_level": max(0, next_xp - xp) if next_xp is not None else 0,
-        "completed_missions": len(earned),
+        "completed_missions": len({reward.mission_slug for reward in earned}),
         "streak_days": streak,
         "active_missions": active_count,
         "recent_attempts": [
@@ -123,6 +161,9 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "skill_ratings": [],
         "leaderboard": None,
         "achievements": [],
+        "assisted_completions": db.query(ArenaSubmission).join(ArenaAttempt).filter(
+            ArenaAttempt.user_id == user.id, ArenaSubmission.assisted.is_(True),
+            ArenaSubmission.result["passed"].as_boolean().is_(True)).count(),
         "recommendation": next((public_mission(item) for item in MISSIONS if item["slug"] not in {e.mission_slug for e in earned}), None),
     }
 
@@ -139,10 +180,12 @@ def start_attempt(payload: StartAttempt, db: Session = Depends(get_db), user: Us
         if existing.mission_slug != mission["slug"]:
             raise HTTPException(status.HTTP_409_CONFLICT, "This idempotency key belongs to another mission.")
         return _attempt_payload(existing)
+    check_database_rate_limit(db, str(user.id), "arena_start", attempts=60)
+    definition = mission_version(db, mission["slug"])
     attempt = ArenaAttempt(
         user_id=user.id,
         mission_slug=mission["slug"],
-        mission_version=mission["version"],
+        mission_version=definition.version,
         idempotency_key=payload.idempotency_key,
     )
     db.add(attempt)
@@ -153,6 +196,8 @@ def start_attempt(payload: StartAttempt, db: Session = Depends(get_db), user: Us
         existing = db.query(ArenaAttempt).filter_by(user_id=user.id, idempotency_key=payload.idempotency_key).first()
         if not existing:
             raise HTTPException(status.HTTP_409_CONFLICT, "Attempt could not be created.") from None
+        if existing.mission_slug != payload.mission_slug:
+            raise HTTPException(409, "This idempotency key belongs to another mission.")
         return _attempt_payload(existing)
     db.refresh(attempt)
     return _attempt_payload(attempt)
@@ -160,28 +205,59 @@ def start_attempt(payload: StartAttempt, db: Session = Depends(get_db), user: Us
 
 @router.get("/attempts/{attempt_id}")
 def get_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return _attempt_payload(_owned_attempt(db, user, attempt_id))
+    attempt = _owned_attempt(db, user, attempt_id)
+    definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
+    db.commit()
+    return {**_attempt_payload(attempt), "mission": public_mission(definition.definition)}
 
 
 @router.patch("/attempts/{attempt_id}")
 def save_attempt(attempt_id: UUID, payload: SaveAttempt, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     attempt = _owned_attempt(db, user, attempt_id)
-    if attempt.status == "SURRENDERED":
-        raise HTTPException(status.HTTP_409_CONFLICT, "A surrendered attempt is read-only.")
-    attempt.sql_text = payload.sql
+    if attempt.status != "IN_PROGRESS":
+        raise HTTPException(status.HTTP_409_CONFLICT, "A finalized attempt is read-only.")
+    if payload.revision != attempt.revision:
+        # Retrying a save whose response was lost is safe only if identical.
+        if payload.revision + 1 == attempt.revision and payload.sql == attempt.sql_text:
+            return _attempt_payload(attempt)
+        raise HTTPException(409, "Draft changed in another request. Reload before saving; your local text has been retained.")
+    if payload.sql == attempt.sql_text:
+        return _attempt_payload(attempt)
+    changed = db.query(ArenaAttempt).filter_by(id=attempt.id, user_id=user.id,
+        status="IN_PROGRESS", revision=payload.revision).update(
+            {ArenaAttempt.sql_text: payload.sql, ArenaAttempt.revision: payload.revision + 1}, synchronize_session=False)
+    if not changed:
+        db.rollback()
+        raise HTTPException(409, "Draft changed or was finalized. Reload before saving.")
+    db.add(ArenaDraftRevision(attempt_id=attempt.id, revision=payload.revision + 1, sql_text=payload.sql))
     db.commit()
     db.refresh(attempt)
     return _attempt_payload(attempt)
 
 
 @router.post("/attempts/{attempt_id}/submit")
-def submit_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    attempt = _owned_attempt(db, user, attempt_id)
-    if attempt.status == "SURRENDERED":
-        raise HTTPException(status.HTTP_409_CONFLICT, "This attempt was surrendered.")
-    check_database_rate_limit(db, str(user.id), "arena_sql_submit", attempts=30)
+def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _owned_attempt(db, user, attempt_id)
+    check_database_rate_limit(db, str(user.id), "arena_execution", attempts=30)
+    attempt = _lock_attempt(db, user, attempt_id)
+    if payload and payload.revision != attempt.revision:
+        raise HTTPException(409, "The draft changed before submission. Save and review the latest revision.")
+    existing = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id, revision=attempt.revision).first()
+    if existing:
+        return {**_attempt_payload(attempt), "result": existing.result, "submission": _submission_payload(existing)}
+    if attempt.status == "COMPLETED":
+        return {**_attempt_payload(attempt), "result": attempt.feedback_json}
+    if attempt.status != "IN_PROGRESS":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is finalized.")
+    definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
+    seed = secrets.token_hex(32)
     try:
-        result = evaluate(attempt.mission_slug, attempt.sql_text)
+        result = evaluate(attempt.mission_slug, attempt.sql_text, seed=seed,
+                          mission=definition.definition, evaluator_version=definition.evaluator_version)
+    except ExecutionUnavailable as error:
+        db.rollback()
+        raise HTTPException(503, str(error)) from None
     except EvaluationError as error:
         result = {
             "score": 0,
@@ -191,8 +267,21 @@ def submit_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User =
             "columns": [],
             "rows": [],
         }
-    attempt.score = max(attempt.score or 0, result["score"])
+    assisted = db.query(ArenaAttempt.id).filter(ArenaAttempt.user_id == user.id,
+        ArenaAttempt.mission_slug == attempt.mission_slug,
+        (ArenaAttempt.hint_level > 0) | (ArenaAttempt.status == "SURRENDERED")).first() is not None
+    submission = ArenaSubmission(attempt_id=attempt.id, mission_version_id=definition.id,
+        revision=attempt.revision, sql_text=attempt.sql_text,
+        fingerprint=fingerprint({"mission": definition.fingerprint, "sql": attempt.sql_text,
+                                 "evaluator": definition.evaluator_version, "assisted": assisted}),
+        evaluation_seed=seed, evaluator_version=definition.evaluator_version,
+        assisted=assisted, hint_level=attempt.hint_level, result=result)
+    db.add(submission)
+    _audit(db, attempt, "SUBMITTED", revision=attempt.revision, fingerprint=submission.fingerprint,
+           assisted=assisted, passed=result["passed"], score=result["score"])
+    attempt.score = result["score"]
     attempt.feedback_json = result
+    attempt.evaluation_seed = seed
     attempt.submitted_at = utcnow()
     if result["passed"]:
         attempt.status = "COMPLETED"
@@ -200,45 +289,80 @@ def submit_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User =
             user_id=user.id, mission_slug=attempt.mission_slug, mission_version=attempt.mission_version
         ).first()
         if not reward:
-            mission = get_mission(attempt.mission_slug)
-            db.add(ArenaXPTransaction(
-                user_id=user.id,
-                attempt_id=attempt.id,
-                mission_slug=attempt.mission_slug,
-                mission_version=attempt.mission_version,
-                amount=mission["xp_reward"],
-            ))
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        attempt = _owned_attempt(db, user, attempt_id)
-        attempt.status = "COMPLETED" if result["passed"] else attempt.status
-        attempt.feedback_json = result
-        db.commit()
-    return {**_attempt_payload(attempt), "result": result}
+            # Conflict only rolls back the reward insert, never the evaluation.
+            try:
+                with db.begin_nested():
+                    db.add(ArenaXPTransaction(user_id=user.id, attempt_id=attempt.id,
+                        mission_slug=attempt.mission_slug, mission_version=attempt.mission_version,
+                        amount=definition.definition["xp_reward"]))
+                    db.flush()
+            except IntegrityError:
+                pass
+    db.commit()
+    return {**_attempt_payload(attempt), "result": result, "submission": _submission_payload(submission)}
 
 
 @router.post("/attempts/{attempt_id}/hints")
 def get_hint(attempt_id: UUID, payload: HintRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    attempt = _owned_attempt(db, user, attempt_id)
-    mission = get_mission(attempt.mission_slug)
-    if not mission:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Mission not found.")
+    attempt = _lock_attempt(db, user, attempt_id)
+    mission = mission_version(db, attempt.mission_slug, attempt.mission_version).definition
     if payload.level == 5 and attempt.status not in {"COMPLETED", "SURRENDERED"}:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete or surrender the mission to reveal the full explanation.")
     final_reveal = payload.level == 5 and attempt.status in {"COMPLETED", "SURRENDERED"}
     if payload.level > attempt.hint_level + 1 and not final_reveal:
         raise HTTPException(status.HTTP_409_CONFLICT, "Hints unlock one level at a time.")
     attempt.hint_level = max(attempt.hint_level, payload.level)
+    _audit(db, attempt, "HINT_REVEALED", level=payload.level)
     db.commit()
     return {"level": payload.level, "hint": mission["hint_levels"][payload.level - 1]}
 
 
 @router.post("/attempts/{attempt_id}/surrender")
 def surrender(attempt_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    attempt = _owned_attempt(db, user, attempt_id)
+    attempt = _lock_attempt(db, user, attempt_id)
     if attempt.status != "COMPLETED":
         attempt.status = "SURRENDERED"
+        _audit(db, attempt, "SURRENDERED")
         db.commit()
     return _attempt_payload(attempt)
+
+
+def _practice_attempt(db, user, attempt_id, payload, *, tests):
+    attempt = _owned_attempt(db, user, attempt_id)
+    check_database_rate_limit(db, str(user.id), "arena_execution", attempts=30)
+    definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
+    db.commit()
+    try:
+        return practice(definition.definition, payload.sql, tests=tests)
+    except ExecutionUnavailable as error:
+        raise HTTPException(503, str(error)) from None
+    except EvaluationError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@router.post("/attempts/{attempt_id}/run")
+def run_code(attempt_id: UUID, payload: PracticeRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return _practice_attempt(db, user, attempt_id, payload, tests=False)
+
+
+@router.post("/attempts/{attempt_id}/tests")
+def run_tests(attempt_id: UUID, payload: PracticeRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return _practice_attempt(db, user, attempt_id, payload, tests=True)
+
+
+@router.get("/attempts/{attempt_id}/submissions")
+def submissions(attempt_id: UUID, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+                db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _owned_attempt(db, user, attempt_id)
+    items = db.query(ArenaSubmission).filter_by(attempt_id=attempt_id).order_by(
+        ArenaSubmission.created_at.desc()).offset(offset).limit(limit).all()
+    return {"submissions": [_submission_payload(item) for item in items]}
+
+
+@router.get("/attempts/{attempt_id}/revisions")
+def revisions(attempt_id: UUID, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+              db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _owned_attempt(db, user, attempt_id)
+    items = db.query(ArenaDraftRevision).filter_by(attempt_id=attempt_id).order_by(
+        ArenaDraftRevision.revision.desc()).offset(offset).limit(limit).all()
+    return {"revisions": [{"revision": item.revision, "sql": item.sql_text, "created_at": item.created_at} for item in items]}
