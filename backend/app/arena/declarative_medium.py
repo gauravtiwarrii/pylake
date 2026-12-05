@@ -167,7 +167,16 @@ def _parse(slug: str, text: str) -> BaseModel:
     if schema is None:
         raise ValueError("The configuration evaluator is unavailable for this mission.")
     try:
-        raw = json.loads(ConfigSubmissionInput.model_validate({"sql": text}).sql)
+        def unique_object(pairs: list[tuple[str, object]]) -> dict:
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON key")
+                result[key] = value
+            return result
+
+        raw = json.loads(ConfigSubmissionInput.model_validate({"sql": text}).sql,
+                         object_pairs_hook=unique_object)
         if not isinstance(raw, dict):
             raise ValueError("Configuration must be a JSON object")
         return schema.model_validate(raw)

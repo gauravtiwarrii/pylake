@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from app.arena.catalog import public_mission
 from app.arena.declarative_medium import (
     DECLARATIVE_MISSIONS, ConfigPracticeOutcome, ConfigSubmissionOutcome,
     generate_fixture, grade, practice,
@@ -37,7 +38,6 @@ def test_starter_and_hardcoded_answer_fail(slug):
     mission = MISSIONS[slug]
     wrong = grade(slug, mission["starter_code"], seed="fixed-seed", mission=mission)
     assert not wrong["passed"]
-    assert wrong["xp_awarded"] == 0 if "xp_awarded" in wrong else True
     assert not wrong["criteria"]["protected_cases"]
     with pytest.raises(ValueError, match="valid, bounded JSON"):
         grade(slug, json.dumps({"score": 100, "passed": True, "rows": mission["rows"]}),
@@ -90,6 +90,11 @@ def test_invalid_types_unknown_fields_and_wrong_mission_fail_closed(slug):
         grade(slug, json.dumps({**answer, "client_score": 100}), seed="fixed", mission=mission)
     with pytest.raises(ValueError, match="valid, bounded JSON"):
         grade(slug, json.dumps(list(answer.values())), seed="fixed", mission=mission)
+    first_key = next(iter(answer))
+    first_value = json.dumps(answer[first_key])
+    duplicate = json.dumps(answer)[:-1] + f', "{first_key}": {first_value}' + "}"
+    with pytest.raises(ValueError, match="valid, bounded JSON"):
+        grade(slug, duplicate, seed="fixed", mission=mission)
     with pytest.raises(ValueError, match="valid, bounded JSON"):
         grade(slug, "{" * 20_001, seed="fixed", mission=mission)
     with pytest.raises(ValueError, match="contract is unavailable"):
@@ -111,6 +116,13 @@ def test_bronze_preserves_duplicate_ids_and_malformed_bytes():
     assert ["evt-2", "{invalid", "s3://landing/b.jsonl", "2027-04-01T08:02:00Z", "quarantine"] in rows
 
 
+def test_idempotent_batch_replay_keeps_latest_event_once():
+    mission = MISSIONS["arena-m065"]
+    rows = practice(mission, json.dumps(mission["reference_config"]))["rows"]
+    assert rows == [["event-1", 2, 125], ["event-2", 1, 200]]
+    assert len({row[0] for row in rows}) == len(rows)
+
+
 def test_schedule_changes_utc_offset_at_dst_boundary():
     mission = MISSIONS["arena-m066"]
     rows = practice(mission, json.dumps(mission["reference_config"]))["rows"]
@@ -125,3 +137,19 @@ def test_star_schema_has_line_grain_distinct_dimensions_and_quarantine():
     assert len([row for row in rows if row[0] == "dim_customer"]) == 2
     assert len([row for row in rows if row[0] == "dim_product"]) == 2
     assert not any(row[1] == "l-4" for row in rows)
+    fact = next(row for row in rows if row[:2] == ["fact_sales", "l-1"])
+    assert json.loads(fact[2]) == {"order_id": "o-1", "customer_key": "c-1",
+                                   "product_key": "p-1", "quantity": 2, "gross_amount": 80}
+
+
+@pytest.mark.parametrize("slug", ["arena-m045", "arena-m061", "arena-m065"])
+def test_public_serialization_and_submission_hide_reference_and_protected_cases(slug):
+    mission = MISSIONS[slug]
+    public = public_mission(mission)
+    assert "reference_config" not in public
+    assert "generator_version" not in public
+    assert "feedback_guidance" not in public
+    assert "expected_rows" not in public
+    result = grade(slug, json.dumps(mission["reference_config"]), seed="private-seed", mission=mission)
+    assert "hidden-" not in json.dumps(result)
+    assert "private-seed" not in json.dumps(result)
