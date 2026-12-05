@@ -1,6 +1,8 @@
-# Arena m060 Parquet artifact evaluator candidate
+# Arena m060 Parquet artifact evaluator
 
-`arena-m060` remains **unpublished**. The candidate accepts a versioned JSON
+`arena-m060` is published in the **development catalog** under the exact
+`parquet-artifact-v1` evaluator contract. Production execution remains disabled.
+The evaluator accepts a versioned JSON
 Parquet write plan, not arbitrary Python or SQL. The separate worker creates an
 actual Parquet artifact from synthetic source rows, reopens it, and checks
 schema, row integrity (including duplicates and nulls), ZSTD compression,
@@ -13,9 +15,10 @@ transport enforces a digest-pinned image, non-root identity, no network, a
 read-only root, a private bounded tmpfs, CPU/memory/PID/file limits, a seccomp
 profile, timeout, cancellation and force cleanup. Its generic `{columns,rows}`
 wire format carries artifact checks; the SQL worker image cannot run this
-candidate. The image recipe is `arena_sandbox/ParquetDockerfile` and pins
-PyArrow 26.0.1. No API route, evaluator registration, catalog entry, XP grant,
-or production gate change is included.
+mission. The image recipe is `arena_sandbox/ParquetDockerfile` and pins
+PyArrow 26.0.1. The development catalog and typed evaluator registry are
+connected; public runs cannot award XP, and passing submissions follow the
+existing versioned XP ledger. The production gate has not changed.
 
 Local PyArrow tests verify real artifact metadata and integrity semantics,
 incorrect plans, seeded reproducibility, bounded input/output and sanitized
@@ -46,5 +49,4 @@ $env:ARENA_PARQUET_SECCOMP_PROFILE = (Resolve-Path arena_sandbox/seccomp-moby-do
 ```
 
 The image and profile require independent production review and verification
-on the dedicated worker host before publication. Production execution remains
-disabled.
+on the dedicated worker host before production execution is enabled.

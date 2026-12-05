@@ -684,10 +684,10 @@
       "title": "Parquet Storage Optimization",
       "difficulty": "medium",
       "description": "Transform a synthetic dataset into Parquet and verify schema, row integrity and file statistics.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "parquet-artifact-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container_isolation",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m061",
@@ -816,9 +816,9 @@
       "title": "Slowly Changing Dimension Type 2",
       "difficulty": "hard",
       "description": "Preserve historical dimension changes with non-overlapping validity intervals.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -827,9 +827,9 @@
       "title": "Change Data Capture Engine",
       "difficulty": "hard",
       "description": "Apply insert, update and delete events using deterministic event ordering.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -838,9 +838,9 @@
       "title": "Payment System Reconciliation",
       "difficulty": "hard",
       "description": "Reconcile orders, payment settlements, fees, refunds and chargebacks.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -860,10 +860,10 @@
       "title": "Exactly-Once Processing Simulation",
       "difficulty": "hard",
       "description": "Recover from replayed events and worker failures with idempotent writes and checkpointing.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h077",
@@ -871,10 +871,10 @@
       "title": "Streaming Window Aggregation",
       "difficulty": "hard",
       "description": "Implement event-time tumbling and sliding windows in a controlled streaming simulator.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h078",
@@ -882,10 +882,10 @@
       "title": "Out-of-Order Event Recovery",
       "difficulty": "hard",
       "description": "Process events using watermark policies and produce deterministic correction outputs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h079",
@@ -948,9 +948,9 @@
       "title": "Enterprise Data Migration",
       "difficulty": "hard",
       "description": "Migrate a synthetic legacy dataset into a target model with reconciliation checks.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -959,9 +959,9 @@
       "title": "Temporal Join Engineering",
       "difficulty": "hard",
       "description": "Join fact records to dimension values valid at each event timestamp.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -970,9 +970,9 @@
       "title": "Point-in-Time ML Feature Store",
       "difficulty": "hard",
       "description": "Generate leakage-free training features using historical event availability.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -992,9 +992,9 @@
       "title": "Privacy-Safe Data Lake",
       "difficulty": "hard",
       "description": "Apply masking and anonymization policies to synthetic sensitive records.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -1003,9 +1003,9 @@
       "title": "Data Retention and Deletion Compliance",
       "difficulty": "hard",
       "description": "Apply simulated retention and deletion requests while preserving required audit evidence.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -1014,9 +1014,9 @@
       "title": "End-to-End Data Observability",
       "difficulty": "hard",
       "description": "Detect volume, schema, freshness and distribution anomalies across multiple datasets.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -1025,10 +1025,10 @@
       "title": "Pipeline Dependency Deadlock",
       "difficulty": "hard",
       "description": "Identify cyclic dependencies, repair the graph and execute valid tasks.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h092",
@@ -1058,9 +1058,9 @@
       "title": "Metadata and Lineage Reconstruction",
       "difficulty": "hard",
       "description": "Recover missing dependency metadata from actual execution evidence.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -1091,9 +1091,9 @@
       "title": "AI Training Dataset Engineering",
       "difficulty": "hard",
       "description": "Construct validated training datasets with deduplication, leakage prevention and reproducible splits.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented_candidate",
+      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
       "publication_status": "not_published"
     },
     {
@@ -1132,8 +1132,8 @@
   ],
   "counts": {
     "planned": 100,
-    "implemented": 69,
-    "verified": 69,
-    "published": 69
+    "implemented": 85,
+    "verified": 74,
+    "published": 74
   }
 }

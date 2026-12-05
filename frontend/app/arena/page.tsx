@@ -247,7 +247,7 @@ export default function EngineeringArenaPage() {
     const mission = missions.find(candidate => candidate.slug === item.slug);
     return mission ? [mission] : [];
   }) : catalogLoading || catalogError ? [] : missions;
-  const configMission = selected?.evaluator_type === "pipeline-config-v1";
+  const configMission = ["pipeline-config-v1", "parquet-artifact-v1", "hard-pipeline-v1"].includes(selected?.evaluator_type ?? "");
 
   if (!loaded) return <main className={styles.loading}><LoaderCircle className="animate-spin" size={20} /> Loading Engineering Arena…</main>;
   if (!dashboard || !missions.length) return <main className={styles.loading}><p role="alert">{notice || "No published missions are available."}</p><button onClick={() => void refresh(true)}>Retry</button></main>;
@@ -255,7 +255,7 @@ export default function EngineeringArenaPage() {
   return <main className={styles.arena}>
     <header className={styles.topbar}>
       <Link href="/workspaces" className={styles.brand}><span className={styles.brandmark}><Braces size={18} /></span><span>PyLake <i>/</i> Arena</span></Link>
-      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/career">Pathways</Link><Link href="/arena/competitions">Competitions</Link><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
+      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/career">Pathways</Link><Link href="/arena/passport">Passport</Link><Link href="/arena/appeals">Appeals</Link><Link href="/arena/competitions">Competitions</Link><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
       <span className={styles.online}><span /> ENGINEERING PRACTICE</span>
     </header>
 

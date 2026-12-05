@@ -1,9 +1,9 @@
-"""Unpublished m060 Parquet artifact evaluator candidate.
+"""Development m060 Parquet artifact evaluator.
 
 Only a dedicated worker may call this module. The submitted JSON plan is
 executed in a separately pinned container image via isolated_runtime; neither
-the API process nor this module parses untrusted Parquet bytes. This candidate
-has no evaluator registration, API route, XP path, or production permission.
+the API process nor this module parses untrusted Parquet bytes. Production
+execution remains disabled.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from app.arena.isolated_runtime import SandboxPolicy, SandboxUnavailable, run_sql
 from app.core.config import get_settings
 
-EVALUATOR_TYPE = "parquet-artifact-v1-candidate"
+EVALUATOR_TYPE = "parquet-artifact-v1"
 OUTPUT_COLUMNS = ["schema_ok", "rows_ok", "stats_ok", "size_bytes", "row_count"]
 SOURCE_COLUMNS = ("order_id", "region", "order_date", "net_amount")
 EXPECTED_TYPES = {
@@ -62,6 +62,12 @@ REFERENCE_PLAN = ParquetPlan(
     types=EXPECTED_TYPES, deduplicate=False, drop_null_amount=False,
 ).model_dump()
 
+STARTER_PLAN = ParquetPlan(
+    format="parquet", compression="snappy", write_statistics=False,
+    row_group_size=64, column_order=list(SOURCE_COLUMNS),
+    types=EXPECTED_TYPES, deduplicate=False, drop_null_amount=False,
+).model_dump()
+
 
 class ArtifactCheck(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -74,7 +80,7 @@ class ArtifactCheck(BaseModel):
 
 class CandidateOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    evaluator_type: Literal["parquet-artifact-v1-candidate"]
+    evaluator_type: Literal["parquet-artifact-v1"]
     passed: bool
     score: int = Field(ge=0, le=100)
     public_example: ArtifactCheck
@@ -127,20 +133,41 @@ def _decode_check(result: dict) -> ArtifactCheck:
         raise SandboxUnavailable("Parquet artifact worker returned an invalid result.") from None
 
 
+def parse_plan(plan_json: str) -> ParquetPlan:
+    """Reject duplicate keys and non-finite JSON before strict schema validation."""
+    if not isinstance(plan_json, str) or not 1 <= len(plan_json) <= 20_000:
+        raise ValueError("Parquet plan must be 1 to 20,000 characters.")
+
+    def unique_keys(pairs: list[tuple[str, object]]) -> dict:
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("Duplicate Parquet plan key")
+            value[key] = item
+        return value
+
+    def reject_constant(_value: str):
+        raise ValueError("Non-finite Parquet plan value")
+
+    try:
+        raw = json.loads(plan_json, object_pairs_hook=unique_keys,
+                         parse_constant=reject_constant)
+        if not isinstance(raw, dict):
+            raise ValueError("Parquet plan must be an object")
+        return ParquetPlan.model_validate(raw)
+    except (ValidationError, ValueError, TypeError):
+        raise ValueError("Parquet plan does not match the versioned contract.") from None
+
+
 def grade_candidate(plan_json: str, *, seed: str | None, policy: SandboxPolicy) -> dict:
-    """Evaluate public and protected artifacts; never grant XP or publish.
+    """Evaluate public and protected artifacts; never grant XP directly.
 
     The policy must identify the reviewed Parquet worker image, not the SQL
     worker image. Deployment must independently verify its digest/entrypoint.
     """
     if get_settings().app_env.lower() not in {"local", "development", "test"}:
         raise SandboxUnavailable("Arena Parquet execution is disabled in production.")
-    if not isinstance(plan_json, str) or not 1 <= len(plan_json) <= 20_000:
-        raise ValueError("Parquet plan must be 1 to 20,000 characters.")
-    try:
-        plan = ParquetPlan.model_validate_json(plan_json)
-    except ValidationError:
-        raise ValueError("Parquet plan does not match the versioned contract.") from None
+    plan = parse_plan(plan_json)
     fixture_seed = seed or secrets.token_hex(32)
     if not isinstance(fixture_seed, str) or not 1 <= len(fixture_seed) <= 128:
         raise ValueError("Invalid fixture seed")
@@ -167,4 +194,5 @@ def grade_candidate(plan_json: str, *, seed: str | None, policy: SandboxPolicy) 
 
 
 def starter_code() -> str:
-    return json.dumps(REFERENCE_PLAN, indent=2)
+    """A valid but incomplete plan; never expose the private reference."""
+    return json.dumps(STARTER_PLAN, indent=2)

@@ -27,6 +27,16 @@ from app.arena.query_performance import (
     PerformanceSubmissionOutcome, grade as grade_performance,
     practice as practice_performance,
 )
+from app.arena.parquet_evaluator import (
+    ParquetPracticeOutcome, ParquetSubmissionInput, ParquetSubmissionOutcome,
+    grade as grade_parquet, practice as practice_parquet,
+)
+from app.arena.parquet_artifact import EVALUATOR_TYPE as PARQUET_EVALUATOR_VERSION
+from app.arena.isolated_runtime import SandboxUnavailable
+from app.arena.hard_pipeline import (
+    EVALUATOR_TYPE as HARD_PIPELINE_VERSION,
+    grade as grade_hard_pipeline, practice as practice_hard_pipeline,
+)
 from app.arena.protected_cases import generate_cases
 from app.arena.versioning import EVALUATOR_VERSION
 from app.core.config import get_settings
@@ -179,12 +189,31 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
         except ValueError as error:
             raise EvaluationError(str(error)) from error
+    if contract.evaluator_type == HARD_PIPELINE_VERSION:
+        _require_development_execution()
+        try:
+            result = practice_hard_pipeline(mission, sql, tests=tests)
+            return contract.practice_schema.model_validate(result).model_dump()
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
     if contract.evaluator_type == PERFORMANCE_EVALUATOR_VERSION:
         result = practice_performance(mission, sql, tests=tests)
         try:
             return contract.practice_schema.model_validate(result).model_dump()
         except ValidationError:
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
+    if contract.evaluator_type == PARQUET_EVALUATOR_VERSION:
+        try:
+            result = practice_parquet(mission, sql, tests=tests)
+            return contract.practice_schema.model_validate(result).model_dump()
+        except SandboxUnavailable as error:
+            raise ExecutionUnavailable(str(error)) from error
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
     started = time.monotonic()
     columns, rows = _execute(mission, _public_rows(mission), _query(mission, sql))
     output_contract = columns == mission["expected_columns"]
@@ -277,6 +306,9 @@ def _generated_rows(mission: dict, seed: str) -> list[list] | dict[str, list[lis
     if version == "medium-v1":
         from app.arena.medium_missions import generate_medium_rows
         return generate_medium_rows(mission["slug"], seed)
+    if version == "hard-sql-v1":
+        from app.arena.hard_sql_missions import generate_hard_rows
+        return generate_hard_rows(mission["slug"], seed)
     raise ExecutionUnavailable("The mission fixture generator is unavailable.")
 
 
@@ -321,6 +353,22 @@ register_evaluator(EvaluatorContract(
         practice_schema=PerformancePracticeOutcome,
         run=grade_performance,
 ))
+register_evaluator(EvaluatorContract(
+        evaluator_type=PARQUET_EVALUATOR_VERSION,
+        version=PARQUET_EVALUATOR_VERSION,
+        input_schema=ParquetSubmissionInput,
+        outcome_schema=ParquetSubmissionOutcome,
+        practice_schema=ParquetPracticeOutcome,
+        run=grade_parquet,
+))
+register_evaluator(EvaluatorContract(
+        evaluator_type=HARD_PIPELINE_VERSION,
+        version=HARD_PIPELINE_VERSION,
+        input_schema=ConfigSubmissionInput,
+        outcome_schema=ConfigSubmissionOutcome,
+        practice_schema=ConfigPracticeOutcome,
+        run=grade_hard_pipeline,
+))
 
 
 def _require_development_execution() -> None:
@@ -346,7 +394,9 @@ def _validated_sql(contract: EvaluatorContract, sql: str) -> str:
     try:
         request = contract.input_schema.model_validate({"sql": sql})
     except ValidationError:
-        label = "JSON configuration" if contract.evaluator_type == CONFIG_EVALUATOR_VERSION else "SQL"
+        label = "JSON configuration" if contract.evaluator_type in {
+            CONFIG_EVALUATOR_VERSION, PARQUET_EVALUATOR_VERSION, HARD_PIPELINE_VERSION,
+        } else "SQL"
         raise EvaluationError(f"{label} must contain 1 to 20,000 characters.") from None
     return request.sql
 
@@ -358,13 +408,15 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         raise EvaluationError("Mission is unavailable.")
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
-    if contract.evaluator_type == CONFIG_EVALUATOR_VERSION:
+    if contract.evaluator_type in {CONFIG_EVALUATOR_VERSION, HARD_PIPELINE_VERSION}:
         _require_development_execution()
     started = time.monotonic()
     try:
         result = contract.run(slug, sql, seed=seed, mission=mission)
     except EvaluationError:
         raise
+    except SandboxUnavailable as error:
+        raise ExecutionUnavailable(str(error)) from error
     except ValueError as error:
         raise EvaluationError(str(error)) from error
     result = {**result, "runtime_ms": round((time.monotonic() - started) * 1000), "xp_awarded": 0}

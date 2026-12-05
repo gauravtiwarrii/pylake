@@ -152,3 +152,17 @@ it("uses a JSON editor for configuration missions and links Academy mentoring", 
   expect(await screen.findByText("Check the retry boundary.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Read Lifecycle/ })).toHaveAttribute("href", "/academy/courses/intro/lessons/lifecycle");
 });
+
+it("uses a JSON editor for the published Parquet write-plan mission", async () => {
+  const parquet = { ...mission, slug: "arena-m060", title: "Parquet Storage Optimization",
+    evaluator_type: "parquet-artifact-v1", starter_code: "{\"compression\": \"snappy\"}" };
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) return { data: { missions: [parquet], total: 1, next_offset: null } };
+    if (path.endsWith("/missions")) return { data: { missions: [parquet], coming_soon: [] } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  expect(await screen.findByRole("textbox", { name: "JSON solution" })).toHaveValue("{\"compression\": \"snappy\"}");
+  expect(screen.getByText("solution.json")).toBeInTheDocument();
+});

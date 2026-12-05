@@ -6,6 +6,8 @@ from app.arena.easy_missions import EASY_MISSIONS
 from app.arena.medium_missions import MEDIUM_MISSIONS
 from app.arena.declarative_medium import DECLARATIVE_MISSIONS
 from app.arena.query_performance import PERFORMANCE_MISSION
+from app.arena.parquet_m060 import PARQUET_MISSION
+from app.arena.hard_pipeline import HARD_PIPELINE_MISSIONS
 
 
 MISSIONS = [
@@ -118,6 +120,8 @@ MISSIONS.extend(EASY_MISSIONS)
 MISSIONS.extend(MEDIUM_MISSIONS)
 MISSIONS.extend(DECLARATIVE_MISSIONS)
 MISSIONS.append(PERFORMANCE_MISSION)
+MISSIONS.append(PARQUET_MISSION)
+MISSIONS.extend(HARD_PIPELINE_MISSIONS)
 
 COMING_SOON = [
     {"slug": "incremental-etl-recovery", "title": "Recover an incremental load", "category": "Pipeline engineering", "difficulty": "Data Engineer"},
