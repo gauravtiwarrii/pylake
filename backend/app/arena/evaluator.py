@@ -16,6 +16,17 @@ import sqlglot
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.arena.catalog import get_mission
+from app.arena.declarative_medium import (
+    EVALUATOR_TYPE as CONFIG_EVALUATOR_VERSION,
+    ConfigPracticeOutcome, ConfigSubmissionInput, ConfigSubmissionOutcome,
+    grade as grade_config, practice as practice_config,
+)
+from app.arena.query_performance import (
+    EVALUATOR_TYPE as PERFORMANCE_EVALUATOR_VERSION,
+    PerformancePracticeOutcome, PerformanceSubmissionInput,
+    PerformanceSubmissionOutcome, grade as grade_performance,
+    practice as practice_performance,
+)
 from app.arena.protected_cases import generate_cases
 from app.arena.versioning import EVALUATOR_VERSION
 from app.core.config import get_settings
@@ -159,6 +170,21 @@ def _query(mission, sql):
 def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
+    if contract.evaluator_type == CONFIG_EVALUATOR_VERSION:
+        _require_development_execution()
+        try:
+            result = practice_config(mission, sql, tests=tests)
+            return contract.practice_schema.model_validate(result).model_dump()
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
+    if contract.evaluator_type == PERFORMANCE_EVALUATOR_VERSION:
+        result = practice_performance(mission, sql, tests=tests)
+        try:
+            return contract.practice_schema.model_validate(result).model_dump()
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
     started = time.monotonic()
     columns, rows = _execute(mission, _public_rows(mission), _query(mission, sql))
     output_contract = columns == mission["expected_columns"]
@@ -279,6 +305,27 @@ register_evaluator(EvaluatorContract(
         practice_schema=SqlPracticeOutcome,
         run=_evaluate_sql,
 ))
+register_evaluator(EvaluatorContract(
+        evaluator_type=CONFIG_EVALUATOR_VERSION,
+        version=CONFIG_EVALUATOR_VERSION,
+        input_schema=ConfigSubmissionInput,
+        outcome_schema=ConfigSubmissionOutcome,
+        practice_schema=ConfigPracticeOutcome,
+        run=grade_config,
+))
+register_evaluator(EvaluatorContract(
+        evaluator_type=PERFORMANCE_EVALUATOR_VERSION,
+        version=PERFORMANCE_EVALUATOR_VERSION,
+        input_schema=PerformanceSubmissionInput,
+        outcome_schema=PerformanceSubmissionOutcome,
+        practice_schema=PerformancePracticeOutcome,
+        run=grade_performance,
+))
+
+
+def _require_development_execution() -> None:
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+        raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
 
 
 def _resolve_contract(mission: dict, evaluator_version: str) -> EvaluatorContract:
@@ -299,7 +346,8 @@ def _validated_sql(contract: EvaluatorContract, sql: str) -> str:
     try:
         request = contract.input_schema.model_validate({"sql": sql})
     except ValidationError:
-        raise EvaluationError("SQL must contain 1 to 20,000 characters.") from None
+        label = "JSON configuration" if contract.evaluator_type == CONFIG_EVALUATOR_VERSION else "SQL"
+        raise EvaluationError(f"{label} must contain 1 to 20,000 characters.") from None
     return request.sql
 
 
@@ -310,8 +358,15 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         raise EvaluationError("Mission is unavailable.")
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
+    if contract.evaluator_type == CONFIG_EVALUATOR_VERSION:
+        _require_development_execution()
     started = time.monotonic()
-    result = contract.run(slug, sql, seed=seed, mission=mission)
+    try:
+        result = contract.run(slug, sql, seed=seed, mission=mission)
+    except EvaluationError:
+        raise
+    except ValueError as error:
+        raise EvaluationError(str(error)) from error
     result = {**result, "runtime_ms": round((time.monotonic() - started) * 1000), "xp_awarded": 0}
     try:
         return contract.outcome_schema.model_validate(result).model_dump()

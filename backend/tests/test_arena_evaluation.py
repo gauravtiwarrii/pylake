@@ -1,4 +1,6 @@
 import pytest
+import json
+import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -12,6 +14,7 @@ from dataclasses import replace
 from copy import deepcopy
 
 from app.arena.catalog import MISSIONS
+from app.arena.declarative_medium import DECLARATIVE_MISSIONS
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
 import app.arena.evaluator as evaluator
 from app.arena.protected_cases import generate_cases
@@ -140,6 +143,35 @@ def arena_client():
         yield client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
+
+
+def test_configuration_mission_is_versioned_and_awards_ledger_xp(arena_client):
+    client = arena_client
+    provision(client, "arena-config@example.com", "Config Learner")
+    assert sign_in(client, "arena-config@example.com").status_code == 200
+    headers = current_headers(client)
+    mission = next(item for item in DECLARATIVE_MISSIONS if item["slug"] == "arena-m058")
+    public = client.get("/api/v1/arena/missions", headers=headers).json()["missions"]
+    published = next(item for item in public if item["slug"] == mission["slug"])
+    assert published["evaluator_type"] == "pipeline-config-v1"
+    assert "reference_config" not in published and "feedback_guidance" not in published
+    started = client.post("/api/v1/arena/attempts", headers=headers, json={
+        "mission_slug": mission["slug"], "idempotency_key": str(uuid.uuid4()),
+    })
+    assert started.status_code == 201
+    attempt_id = started.json()["id"]
+    content = json.dumps(mission["reference_config"])
+    run = client.post(f"/api/v1/arena/attempts/{attempt_id}/run", headers=headers, json={"sql": content})
+    assert run.status_code == 200 and run.json()["score"] is None
+    saved = client.patch(f"/api/v1/arena/attempts/{attempt_id}", headers=headers,
+                         json={"sql": content, "revision": 0})
+    assert saved.status_code == 200
+    submitted = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=headers)
+    assert submitted.status_code == 200
+    assert submitted.json()["result"]["passed"] is True
+    assert submitted.json()["result"]["xp_awarded"] == mission["xp_reward"]
+    assert submitted.json()["submission"]["evaluator_version"] == "pipeline-config-v1"
+    assert client.get("/api/v1/arena/dashboard", headers=headers).json()["xp"] == mission["xp_reward"]
 
 
 def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_client):

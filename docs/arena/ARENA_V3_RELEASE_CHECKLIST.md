@@ -34,13 +34,13 @@ until all required evidence is recorded.
 ## Mission and evaluation quality
 
 - [ ] 100 additional missions are implemented: 30 Easy, 40 Medium, 30 Hard.
-- [x] The 30 Easy and 32 SQL-evaluable Medium missions pass the development
-  grading matrix and are published in the development catalog. Eight Medium
+- [x] The 30 Easy, 32 SQL Medium, six configuration Medium, and one measured
+  performance Medium missions pass the development grading matrix. One Medium
   and 30 Hard missions remain unpublished.
 - [ ] Every mission has a typed evaluator and immutable evaluator version.
 - [ ] Every mission passes reference, invalid, adversarial, randomized,
   reproducibility, and version tests.
-- [x] Catalog and manifest statuses match the 62 verified development missions;
+- [x] Catalog and manifest statuses match the 69 verified development missions;
   unfinished missions remain unavailable.
 - [x] Current XP, completion, level, skill coverage, achievements, and portfolio
   claims derive from persisted evaluation/ledger evidence. Competition ranking

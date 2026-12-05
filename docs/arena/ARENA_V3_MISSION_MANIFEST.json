@@ -519,10 +519,10 @@
       "title": "Retail Star Schema",
       "difficulty": "medium",
       "description": "Construct fact and dimension datasets at explicitly defined grains.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m046",
@@ -662,10 +662,10 @@
       "title": "Pipeline Retry Configuration",
       "difficulty": "medium",
       "description": "Configure retryable and non-retryable failures using controlled task settings.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m059",
@@ -673,10 +673,10 @@
       "title": "Partition Strategy Design",
       "difficulty": "medium",
       "description": "Choose a partitioning configuration that satisfies workload and cardinality constraints.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m060",
@@ -695,10 +695,10 @@
       "title": "Bronze Layer Ingestion",
       "difficulty": "medium",
       "description": "Ingest raw data while preserving source contents and metadata.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m062",
@@ -739,10 +739,10 @@
       "title": "Idempotent Batch Processing",
       "difficulty": "medium",
       "description": "Run the same batch twice without duplicating records or outputs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m066",
@@ -750,10 +750,10 @@
       "title": "Data Pipeline Scheduling",
       "difficulty": "medium",
       "description": "Configure a valid timezone-aware schedule and evaluate upcoming executions.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m067",
@@ -794,10 +794,10 @@
       "title": "Query Performance Clinic",
       "difficulty": "medium",
       "description": "Optimize an inefficient analytical query while preserving equivalent results.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "query-performance-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay_measured_scan",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h071",
@@ -1132,8 +1132,8 @@
   ],
   "counts": {
     "planned": 100,
-    "implemented": 62,
-    "verified": 62,
-    "published": 62
+    "implemented": 69,
+    "verified": 69,
+    "published": 69
   }
 }

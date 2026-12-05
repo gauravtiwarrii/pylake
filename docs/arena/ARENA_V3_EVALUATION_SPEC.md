@@ -5,8 +5,9 @@ implemented behavior. Current behavior is identified separately.
 
 ## Current evaluator
 
-The catalog uses `sql-result-v2`. It resolves through an exact
-`(type, version)` registry with strict, bounded SQL input and validated SQL
+The catalog uses `sql-result-v2`, `pipeline-config-v1`, and
+`query-performance-v1`. All resolve through an exact
+`(type, version)` registry with strict, bounded input and validated
 practice and submission results. Registration rejects duplicate keys. Only the
 two frozen V1 missions may omit the type field; unknown pairs and fixture
 generator versions fail closed. It validates read-only SQL, restricts reads to
@@ -14,7 +15,11 @@ the mission's supplied table or table set, executes in a disposable child
 process, compares exact output columns/rows for public and seeded protected
 cases, and records the evaluator version with evidence. The 62 new runnable
 missions use versioned, deterministic generators and a private reference SQL
-query to derive protected expected results. The two V1 paths retain their
+query to derive protected expected results. Six Medium missions instead parse
+bounded JSON into strict mission-specific configuration schemas and simulate
+public plus two seeded protected case sets without executing learner code.
+Their expected behavior comes from server-held reference configurations. The
+two V1 SQL paths retain their
 original generators. Submission feedback identifies failed criterion groups and
 uses safe mission-specific guidance; runtime is measured, and XP delta is
 derived from the award ledger after grading. The authoring API can
@@ -70,8 +75,9 @@ fixture.
 | Family | Input and comparison | State |
 |---|---|---|
 | SQL result | Restricted SQL over supplied synthetic relations; validate output schema and compare public plus protected cases. | Current `sql-result-v2`; 62 development missions use seed-versioned generators, legacy missions retain their historical generators, and author-published versions may use explicit protected fixtures. |
+| Measured SQL performance | Restricted SQL over synthetic clustered data; compare public/protected results and actual DuckDB rows scanned per workload against a baseline. | Current `query-performance-v1` for development mission m070; worker requires DuckDB 2.0.1, production remains disabled. |
 | Data quality | Bounded synthetic records plus typed quality rules; compare rule outcomes and aggregate counts. | Planned; no V3 implementation yet. |
-| Pipeline contract | Declarative DAG/configuration and deterministic synthetic stage outputs; validate topology, dependencies, and expected artifacts without arbitrary user code. | Planned; no V3 implementation yet. |
+| Pipeline contract | Strict JSON configuration with deterministic synthetic stage outputs and artifacts; reject unknown fields and compare public plus protected behavior without arbitrary user code. | Current `pipeline-config-v1` for six development missions (m045, m058, m059, m061, m065, m066). General DAG evaluation remains planned. |
 | Lineage/artifact | Versioned synthetic metadata and declared lineage/artifact assertions. | Planned; no V3 implementation yet. |
 | Incident/recovery | Explicit incident state machine in a disposable lab; grade required detection, repair, and recovery evidence. | Planned; cannot run until lab isolation is reviewed. |
 

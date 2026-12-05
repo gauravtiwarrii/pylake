@@ -1,5 +1,31 @@
 # Arena V3 test report
 
+## Typed configuration, mentoring, and measured SQL continuation — 2026-12-05
+
+- Six `pipeline-config-v1` Medium missions (m045, m058, m059, m061, m065,
+  m066): 55 focused tests passed, including mutated fields, incorrect and
+  hardcoded responses, deterministic seed replay, private-fixture boundaries,
+  and public serialization. Exact evaluator dispatch passed for all six;
+  authenticated m058 practice/save/submit awarded the ledger-backed 180 XP.
+- m070 `query-performance-v1`: 12 focused tests passed. Correct results with
+  the inherited casted-date query failed the measured scan budget, while the
+  reference passed on two seeded 100,000-row workloads. A DuckDB 2.0.1 guard
+  rejects other optimizer versions. The combined registry test passed.
+- Academy mentor: four focused owner-scope/context tests passed. Published
+  lesson guidance is the production fallback; learner SQL and protected
+  grading evidence are excluded from AI context.
+- Isolated runtime and broker security fixes: 19 targeted tests passed for
+  credential isolation, result validation, cleanup audit, and SQLite quota
+  locking. Live Docker adversarial tests remain blocked by the missing Linux
+  daemon.
+- Frontend: 66 Vitest tests passed in 22 files, including the JSON editor and
+  Academy mentor control. TypeScript and Next production build passed. ESLint
+  passed with the existing `pipeline-graph.tsx` warning. The updated full
+  backend regression is being completed for this continuation.
+- m060 Parquet artifact and all 30 Hard missions remain unverified and
+  unpublished. No authenticated Clerk browser session or disposable PostgreSQL
+  daemon became available.
+
 ## Phase 2 content and Phase 3 groundwork continuation — 2026-12-05
 
 - Full backend regression: **420 passed, 1 skipped** (421 collected). This

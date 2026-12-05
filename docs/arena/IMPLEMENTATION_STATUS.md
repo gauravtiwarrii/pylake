@@ -2,16 +2,19 @@
 
 ## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
 
-From baseline `9e24b06`, the development catalog now contains 30 Easy and 32
-Medium additions, plus the two unchanged V1 missions (64 runnable development
-definitions). Each new entry has a catalog-matched business brief, public
-synthetic schema and example, starter SQL, private reference SQL, two
+From baseline `9e24b06`, the development catalog now contains 30 Easy and 39
+Medium additions, plus the two unchanged V1 missions (71 runnable development
+definitions). The 62 SQL additions have a catalog-matched business brief,
+public synthetic schema and example, starter SQL, private reference SQL, two
 seed-versioned protected cases, five progressive hints, XP policy, and safe
-criterion-specific feedback. The published IDs and test states are recorded in
-[the mission manifest](ARENA_V3_MISSION_MANIFEST.json). The eight remaining
-Medium briefs (m045, m058–m061, m065–m066, m070) cannot be faithfully graded
-by SQL result comparison and are not in the runnable catalog. All 30 Hard
-missions remain unpublished.
+criterion-specific feedback. Six further Medium missions use typed JSON
+configuration and deterministic simulation of model materialization, retry,
+partition, bronze ingestion, idempotent batch, and scheduling behavior. Their
+mission-specific reference configurations and fixtures stay server-side. The
+published IDs and test states are recorded in
+[the mission manifest](ARENA_V3_MISSION_MANIFEST.json). The remaining Medium
+brief (m060 Parquet artifact) remains unpublished. All 30 Hard missions remain
+unpublished.
 
 The `sql-result-v2` implementation now accepts mission-owned multi-table
 fixtures, enforces strict input and result schemas, registers exact
@@ -24,6 +27,19 @@ portfolio lists only passing versioned submissions; dashboard skill coverage
 and achievements derive from persisted XP and passing evidence. The
 competition leaderboard remains unavailable.
 
+The exact `pipeline-config-v1` evaluator validates bounded JSON against strict
+mission-specific schemas, simulates public and two seeded protected fixture
+sets, checks typed outcomes, and rejects unknown evaluator versions. Existing
+attempt text storage is reused without a migration; new built-in snapshots pin
+their declared evaluator version. The editor selects JSON for these missions.
+An owner-scoped Academy mentor endpoint uses only published mission content and
+an Academy lesson; it never sends learner SQL or grading secrets to an AI
+provider. Production uses a static course guide, and the UI links to the lesson.
+The `query-performance-v1` mission compares public and seeded protected
+results, then measures actual DuckDB rows scanned in a bounded child process
+against an inherited baseline. Its 60% per-fixture scan budget has a DuckDB
+2.0.1 runtime guard and is development-only.
+
 Additive migration 0025 introduces durable, owner-scoped lab leases and
 append-only lifecycle events. The candidate digest-pinned Docker runner sets
 non-root identity, network denial, read-only root filesystem, bounded scratch,
@@ -31,6 +47,9 @@ CPU/memory/pid limits, no capabilities, timeout/cancellation, and cleanup.
 Its adapter is **not wired into production execution**. The existing production
 gate stays closed until the isolated host, actual container adversarial tests,
 PostgreSQL acceptance, and independent security review are complete.
+Security review fixed Docker credential inheritance, result validation, and
+SQLite quota locking in `4ddf78b`; 19 targeted tests passed. The runtime is
+still unwired and has no real-container evidence.
 
 Changed areas: `backend/app/arena/{catalog,easy_missions,medium_missions,
 evaluator,sql_worker,router,jobs,models,lab_broker,isolated_runtime}.py`,
@@ -39,20 +58,20 @@ mission catalog/manifest, evaluation specification, release checklist, and
 this tracker. No prior mission version, attempt, submission, or XP record was
 rewritten.
 
-Verification so far: all 30 Easy and 32 Medium references passed the actual
+Verification so far: all 30 Easy and 39 Medium references passed the actual
 evaluator with fixed seeds; hardcoded public outputs and incorrect submissions
-failed as expected. Reproducibility and seed variation passed the per-mission
-matrices. The combined Arena regression passed after fixing an append-only
+failed as expected for SQL missions, and invalid/adversarial configurations
+failed for the six JSON missions. Reproducibility and seed variation passed
+the per-mission matrices. The combined Arena regression passed after fixing an append-only
 submission update exposed by the XP outcome change. The isolated runtime
 unit/SQLite migration checks passed, including 0025 downgrade/re-upgrade.
-Full backend/frontend regressions are being rerun for this continuation and
+Full backend/frontend regressions for the new six-mission slice are being run and
 are recorded in [the test report](ARENA_V3_TEST_REPORT.md). `docker info`
 cannot reach `npipe:////./pipe/dockerDesktopLinuxEngine`; disposable
 PostgreSQL verification through 0025 and live isolation tests are unverified.
-Authenticated Clerk browser acceptance is also pending. Next: implement typed
-artifact/stateful evaluator families for the eight Medium briefs, then verify
-their grading matrices; production Hard labs wait on the reviewed isolation
-boundary.
+Authenticated Clerk browser acceptance is also pending. Next: add the isolated
+Parquet artifact evaluator when its worker can be verified; production Hard
+labs wait on the reviewed isolation boundary.
 
 ## Phase 1 authoring continuation — 2026-12-05
 

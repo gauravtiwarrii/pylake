@@ -48,7 +48,7 @@ Baseline: 2026-12-05. The two existing published SQL missions are retained at th
 | `arena-m042` | Medium | Cross-Source Identity Matching | Match synthetic customer identities using documented normalization and matching rules. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m043` | Medium | Data Contract Validator | Validate required fields, types, uniqueness and allowed values. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m044` | Medium | Nested JSON Flattening | Transform nested e-commerce event payloads into structured tabular records. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
-| `arena-m045` | Medium | Retail Star Schema | Construct fact and dimension datasets at explicitly defined grains. | Unassigned | Not started | Not run | Not published |
+| `arena-m045` | Medium | Retail Star Schema | Construct fact and dimension datasets at explicitly defined grains. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m046` | Medium | Many-to-Many Relationship Rescue | Correct inaccurate metrics caused by relationship fanout. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m047` | Medium | Product Price History | Calculate effective pricing intervals and historical transaction values. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m048` | Medium | Employee Hierarchy Analytics | Resolve multi-level management relationships with bounded recursion. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
@@ -61,19 +61,19 @@ Baseline: 2026-12-05. The two existing published SQL missions are retained at th
 | `arena-m055` | Medium | Synthetic PII Detection | Identify potential sensitive fields using documented patterns without exposing actual personal data. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m056` | Medium | Referential Integrity Rescue | Detect orphaned foreign keys and route invalid records to quarantine. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m057` | Medium | Failed Batch Investigation | Analyze pipeline run metadata to identify the first failed dependency. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
-| `arena-m058` | Medium | Pipeline Retry Configuration | Configure retryable and non-retryable failures using controlled task settings. | Unassigned | Not started | Not run | Not published |
-| `arena-m059` | Medium | Partition Strategy Design | Choose a partitioning configuration that satisfies workload and cardinality constraints. | Unassigned | Not started | Not run | Not published |
+| `arena-m058` | Medium | Pipeline Retry Configuration | Configure retryable and non-retryable failures using controlled task settings. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
+| `arena-m059` | Medium | Partition Strategy Design | Choose a partitioning configuration that satisfies workload and cardinality constraints. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m060` | Medium | Parquet Storage Optimization | Transform a synthetic dataset into Parquet and verify schema, row integrity and file statistics. | Unassigned | Not started | Not run | Not published |
-| `arena-m061` | Medium | Bronze Layer Ingestion | Ingest raw data while preserving source contents and metadata. | Unassigned | Not started | Not run | Not published |
+| `arena-m061` | Medium | Bronze Layer Ingestion | Ingest raw data while preserving source contents and metadata. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m062` | Medium | Silver Layer Transformation | Produce typed, deduplicated and validated intermediate data. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m063` | Medium | Gold Layer Business Metrics | Generate business-ready aggregate datasets with verified metric definitions. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m064` | Medium | Automated Quality Report | Generate validation results for multiple data quality dimensions. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
-| `arena-m065` | Medium | Idempotent Batch Processing | Run the same batch twice without duplicating records or outputs. | Unassigned | Not started | Not run | Not published |
-| `arena-m066` | Medium | Data Pipeline Scheduling | Configure a valid timezone-aware schedule and evaluate upcoming executions. | Unassigned | Not started | Not run | Not published |
+| `arena-m065` | Medium | Idempotent Batch Processing | Run the same batch twice without duplicating records or outputs. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
+| `arena-m066` | Medium | Data Pipeline Scheduling | Configure a valid timezone-aware schedule and evaluate upcoming executions. | `pipeline-config-v1` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m067` | Medium | Missing Data Backfill | Recover missing historical date ranges without duplicating existing records. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m068` | Medium | Log Analytics Pipeline | Transform structured application logs into operational metrics. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
 | `arena-m069` | Medium | Dataset Lineage Investigation | Trace the actual upstream dependencies of a derived dataset. | `sql-result-v2` | Implemented | Passed grading matrix | Development catalog |
-| `arena-m070` | Medium | Query Performance Clinic | Optimize an inefficient analytical query while preserving equivalent results. | Unassigned | Not started | Not run | Not published |
+| `arena-m070` | Medium | Query Performance Clinic | Optimize an inefficient analytical query while preserving equivalent results. | `query-performance-v1` | Implemented | Passed measured grading matrix | Development catalog |
 | `arena-h071` | Hard | End-to-End Retail Lakehouse | Build and verify a complete Bronze, Silver and Gold pipeline from multiple raw sources. | Unassigned | Not started | Not run | Not published |
 | `arena-h072` | Hard | Slowly Changing Dimension Type 2 | Preserve historical dimension changes with non-overlapping validity intervals. | Unassigned | Not started | Not run | Not published |
 | `arena-h073` | Hard | Change Data Capture Engine | Apply insert, update and delete events using deterministic event ordering. | Unassigned | Not started | Not run | Not published |

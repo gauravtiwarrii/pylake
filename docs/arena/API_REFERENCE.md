@@ -11,13 +11,14 @@ users' attempt identifiers return 404. UUIDs are untrusted identifiers, not acce
 | GET `/portfolio` | Owner-scoped passing, versioned submission evidence; `limit` 1–50 (default 20), `offset` >= 0; returns score, evaluator version, assistance flag, fingerprint and verification time |
 | POST `/attempts` | `{mission_slug, idempotency_key: UUID}`; creates or replays an attempt; same key for another mission returns 409 |
 | GET `/attempts/{id}` | Draft/status/revision and the exact historical public mission definition |
-| PATCH `/attempts/{id}` | `{sql, revision}`; compare-and-swap save; max 20,000 characters; stale/finalized writes 409; missing revision 422 |
-| POST `/attempts/{id}/run` | `{sql}`; public examples only, no grading score/XP |
+| PATCH `/attempts/{id}` | `{sql, revision}`; compare-and-swap save; max 20,000 characters; `sql` contains JSON text for `pipeline-config-v1`; stale/finalized writes 409; missing revision 422 |
+| POST `/attempts/{id}/run` | `{sql}`; public examples only, no grading score/XP; accepts the mission's SQL or JSON text |
 | POST `/attempts/{id}/tests` | `{sql}`; public practice checks only, no XP |
 | POST `/attempts/{id}/submit` | `{revision}`; immutable grading result and submission evidence; repeated revision replays result |
 | GET `/attempts/{id}/submissions` | Newest first, `limit` 1–100 (default 20), `offset` >= 0; public evidence only |
 | GET `/attempts/{id}/revisions` | Newest first, same pagination; saved SQL revisions |
 | POST `/attempts/{id}/hints` | `{level: 1..5}`; sequential assistance; level 5 only after completion/surrender |
+| POST `/attempts/{id}/mentor` | `{mode: "concept" | "next_step" | "debug"}`; owner-scoped Academy lesson guidance; AI only for an enrolled, authorized development workspace; no learner SQL or private grading data sent |
 | POST `/attempts/{id}/surrender` | Finalizes the draft; no reward |
 
 For compatibility, submit without a body grades the revision atomically present
@@ -27,7 +28,8 @@ reviewed. Revisionless PATCH is intentionally rejected to prevent lost updates.
 Run/test responses include mode, public rows/columns, feedback, criteria,
 runtime_ms and xp_awarded=0. Submit outcomes include measured `runtime_ms`,
 safe criterion feedback, and the XP ledger delta; a repeat submit reports zero
-new XP. Submit responses include the attempt projection,
+new XP. `query-performance-v1` submissions also report measured candidate,
+baseline, and budget rows scanned over two seeded workloads. Submit responses include the attempt projection,
 result and submission (ID, revision, SQL, fingerprint, evaluator version,
 assisted, hint level, timestamp). Evaluation seeds and private rows are never
 response fields. Legacy completed attempts may return stored feedback without a

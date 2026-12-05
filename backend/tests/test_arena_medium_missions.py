@@ -8,6 +8,8 @@ import pytest
 from app.arena.medium_missions import (
     MEDIUM_MISSIONS, UNSUPPORTED_MEDIUM, generate_medium_rows, reference_result,
 )
+from app.arena.declarative_medium import DECLARATIVE_MISSIONS
+from app.arena.query_performance import PERFORMANCE_MISSION
 from app.arena.evaluator import evaluate
 
 
@@ -31,16 +33,19 @@ def test_medium_manifest_coverage_and_unsupported_boundaries():
     manifest_path = Path(__file__).parents[2] / "docs" / "arena" / "ARENA_V3_MISSION_MANIFEST.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     planned = {item["slug"]: item for item in manifest["new_missions"] if item["difficulty"] == "medium"}
-    implemented = {mission["slug"]: mission for mission in MEDIUM_MISSIONS}
+    implemented = {mission["slug"]: mission for mission in
+                   [*MEDIUM_MISSIONS, *DECLARATIVE_MISSIONS, PERFORMANCE_MISSION]}
     assert len(planned) == 40
-    assert len(implemented) == 32
+    assert len(implemented) == 39
     assert set(implemented) | set(UNSUPPORTED_MEDIUM) == set(planned)
     assert not set(implemented) & set(UNSUPPORTED_MEDIUM)
     for slug, mission in implemented.items():
         assert mission["title"] == planned[slug]["title"]
-        assert mission["evaluator_type"] == "sql-result-v2"
-        assert mission["generator_version"] == "medium-v1"
-        assert mission["reference_sql"] not in mission["starter_code"]
+        assert mission["evaluator_type"] == planned[slug]["evaluator_type"]
+        assert mission["generator_version"] == ("medium-v1" if slug in {
+            item["slug"] for item in MEDIUM_MISSIONS} else mission["evaluator_type"])
+        if mission["evaluator_type"] == "sql-result-v2":
+            assert mission["reference_sql"] not in mission["starter_code"]
         assert len(mission["hint_levels"]) == 5
         assert len(mission["tables"]) >= 1
         assert all(source["rows"] for source in mission["tables"])

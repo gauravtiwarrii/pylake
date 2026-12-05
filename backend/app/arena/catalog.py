@@ -4,6 +4,8 @@ from copy import deepcopy
 
 from app.arena.easy_missions import EASY_MISSIONS
 from app.arena.medium_missions import MEDIUM_MISSIONS
+from app.arena.declarative_medium import DECLARATIVE_MISSIONS
+from app.arena.query_performance import PERFORMANCE_MISSION
 
 
 MISSIONS = [
@@ -114,6 +116,8 @@ MISSIONS = [
 
 MISSIONS.extend(EASY_MISSIONS)
 MISSIONS.extend(MEDIUM_MISSIONS)
+MISSIONS.extend(DECLARATIVE_MISSIONS)
+MISSIONS.append(PERFORMANCE_MISSION)
 
 COMING_SOON = [
     {"slug": "incremental-etl-recovery", "title": "Recover an incremental load", "category": "Pipeline engineering", "difficulty": "Data Engineer"},

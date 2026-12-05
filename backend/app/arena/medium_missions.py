@@ -290,14 +290,7 @@ MEDIUM_MISSIONS = [
 # These catalog briefs require effects or measurements that result comparison
 # cannot prove. They are not exported as runnable missions or awarded XP.
 UNSUPPORTED_MEDIUM = {
-    "arena-m045": "A star schema produces multiple fact and dimension artifacts.",
-    "arena-m058": "Retry policy needs a task failure and retry simulator.",
-    "arena-m059": "Partition choice needs measured workload and cardinality limits.",
     "arena-m060": "Parquet optimization needs file schema, rows, and statistics checks.",
-    "arena-m061": "Bronze ingestion must persist and inspect raw source metadata.",
-    "arena-m065": "Idempotence must compare outputs across two executions.",
-    "arena-m066": "Timezone-aware scheduling needs an execution clock and schedule parser.",
-    "arena-m070": "Performance optimization needs measured equivalent query executions.",
 }
 
 

@@ -40,8 +40,9 @@ def mission_version(db, slug, version=None):
         raise HTTPException(409, "The mission version for this attempt is unavailable.")
     # Existing v1 attempts are adopted without altering their SQL, score or XP.
     snapshot = deepcopy(current)
+    evaluator_version = snapshot.get("evaluator_type", EVALUATOR_VERSION)
     stored = ArenaMissionVersion(slug=slug, version=version, definition=snapshot,
-                                 fingerprint=fingerprint(snapshot), evaluator_version=EVALUATOR_VERSION)
+                                 fingerprint=fingerprint(snapshot), evaluator_version=evaluator_version)
     try:
         with db.begin_nested():
             db.add(stored)

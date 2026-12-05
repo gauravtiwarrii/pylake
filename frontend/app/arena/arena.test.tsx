@@ -4,8 +4,8 @@ import EngineeringArenaPage from "./page";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
-vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; onChange: (value: string) => void }) =>
-  <textarea aria-label="SQL solution" value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
+vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; language?: string; onChange: (value: string) => void }) =>
+  <textarea aria-label={props.language === "json" ? "JSON solution" : "SQL solution"} value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
 afterEach(cleanup);
 const mission = { slug: "payment-duplicate-audit", version: 1, title: "Audit payment references", category: "Data quality",
   difficulty: "Junior Engineer", xp_reward: 100, summary: "Find repeated references", business_context: "Finance needs an audit.",
@@ -130,4 +130,25 @@ it("moves through server-paginated mission results", async () => {
   await waitFor(() => expect(screen.queryByRole("button", { name: /Mission 0/ })).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));
   expect(await screen.findByRole("button", { name: /Mission 0/ })).toBeInTheDocument();
+});
+
+it("uses a JSON editor for configuration missions and links Academy mentoring", async () => {
+  const configured = { ...mission, slug: "arena-m058", title: "Retry policy",
+    evaluator_type: "pipeline-config-v1", starter_code: "{\"max_attempts\": 1}" };
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) return { data: { missions: [configured], total: 1, next_offset: null } };
+    if (path.endsWith("/missions")) return { data: { missions: [configured], coming_soon: [] } };
+    if (path.endsWith("/mentor")) return { data: { source: "course_guide", explanation: "Check the retry boundary.",
+      question: "Which failures should stop?", academy: { course_slug: "intro", lesson_slug: "lifecycle",
+        course_title: "Introduction", lesson_title: "Lifecycle" } } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  expect(await screen.findByRole("textbox", { name: "JSON solution" })).toHaveValue("{\"max_attempts\": 1}");
+  fireEvent.click(screen.getByRole("button", { name: "New attempt" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Ask mentor" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Ask mentor" }));
+  expect(await screen.findByText("Check the retry boundary.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Read Lifecycle/ })).toHaveAttribute("href", "/academy/courses/intro/lessons/lifecycle");
 });

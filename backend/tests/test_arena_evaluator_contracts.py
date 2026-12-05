@@ -1,10 +1,13 @@
 """Exact evaluator dispatch and multi-source fixture boundaries."""
 
 from dataclasses import replace
+import json
 
 import pytest
 
 from app.arena import evaluator
+from app.arena.declarative_medium import DECLARATIVE_MISSIONS
+from app.arena.query_performance import PERFORMANCE_MISSION
 
 
 def _joined_mission():
@@ -74,3 +77,43 @@ def test_strict_input_and_output_contract(monkeypatch):
     }))
     with pytest.raises(evaluator.EvaluationError, match="invalid result"):
         evaluator.evaluate(mission["slug"], mission["reference_sql"], mission=mission)
+
+
+@pytest.mark.parametrize("mission", DECLARATIVE_MISSIONS, ids=lambda mission: mission["slug"])
+def test_registered_configuration_missions_pass_full_dispatch(mission):
+    content = json.dumps(mission["reference_config"])
+    result = evaluator.evaluate(mission["slug"], content, seed="fixed-seed", mission=mission,
+                                evaluator_version="pipeline-config-v1")
+    assert result["passed"] and result["score"] == 100
+    assert evaluator.practice(mission, content, tests=True,
+                              evaluator_version="pipeline-config-v1")["passed"] is True
+    with pytest.raises(evaluator.ExecutionUnavailable):
+        evaluator.evaluate(mission["slug"], content, mission=mission,
+                           evaluator_version="pipeline-config-v2")
+
+
+def test_configuration_production_gate_stays_closed(monkeypatch):
+    from types import SimpleNamespace
+
+    mission = DECLARATIVE_MISSIONS[0]
+    monkeypatch.setattr(evaluator, "get_settings", lambda: SimpleNamespace(app_env="production"))
+    with pytest.raises(evaluator.ExecutionUnavailable, match="disabled"):
+        evaluator.evaluate(mission["slug"], json.dumps(mission["reference_config"]),
+                           mission=mission, evaluator_version="pipeline-config-v1")
+
+
+def test_registered_performance_evaluator_measures_reference_and_rejects_baseline():
+    mission = PERFORMANCE_MISSION
+    reference = evaluator.evaluate(mission["slug"], mission["reference_sql"],
+                                   seed="fixed-seed", mission=mission,
+                                   evaluator_version="query-performance-v1")
+    assert reference["passed"] and reference["criteria"]["performance_budget"]
+    assert reference["measurement"]["candidate_rows_scanned"] <= reference["measurement"]["budget_rows_scanned"]
+    baseline = evaluator.evaluate(mission["slug"], mission["baseline_sql"],
+                                  seed="fixed-seed", mission=mission,
+                                  evaluator_version="query-performance-v1")
+    assert not baseline["passed"] and baseline["criteria"]["protected_cases"]
+    assert not baseline["criteria"]["performance_budget"]
+    with pytest.raises(evaluator.ExecutionUnavailable):
+        evaluator.evaluate(mission["slug"], mission["reference_sql"], mission=mission,
+                           evaluator_version="query-performance-v2")
