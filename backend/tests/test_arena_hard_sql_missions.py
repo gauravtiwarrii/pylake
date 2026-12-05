@@ -9,19 +9,6 @@ from app.arena.hard_sql_missions import (
 from app.arena.medium_missions import reference_result
 
 
-@pytest.fixture(autouse=True)
-def hard_generator_dispatch(monkeypatch):
-    """Exercise the real evaluator while the candidate remains unregistered."""
-    original = evaluator._generated_rows
-
-    def generated(mission, seed):
-        if mission.get("generator_version") == GENERATOR_VERSION:
-            return generate_hard_rows(mission["slug"], seed)
-        return original(mission, seed)
-
-    monkeypatch.setattr(evaluator, "_generated_rows", generated)
-
-
 def _sql_literal(value):
     if value is None:
         return "NULL"
@@ -113,6 +100,9 @@ def test_hard_near_correct_boundary_violation_fails(mission):
         "arena-h094": ("r.status='success' AND o.state='committed'", "o.state='committed'"),
         "arena-h084": ("WHERE state='cleared' GROUP BY legacy_customer_id",
                        "GROUP BY legacy_customer_id"),
+        "arena-h088": ("WHERE c.consent AND t.public_token IS NOT NULL",
+                       "WHERE t.public_token IS NOT NULL"),
+        "arena-h089": ("WHEN r.legal_hold THEN 'retain'", "WHEN r.legal_hold THEN 'delete'"),
     }[mission["slug"]]
     assert source in mission["reference_sql"]
     incorrect = mission["reference_sql"].replace(source, mistake, 1)
@@ -169,3 +159,30 @@ def test_seeded_edge_cases_cover_business_boundaries():
     assert any(sum(1 for other in customers if other[1] == row[1]) > 1 for row in customers)
     assert any(row[3] == "pending" for row in rows["legacy_payments"])
     assert len(rows["customer_crosswalk"]) < len(customers)
+
+    rows = generate_hard_rows("arena-h088", "edge")
+    assert any(row[4] is False for row in rows["customer_records"])
+    assert any(row[1].startswith(" Seed") for row in rows["customer_records"])
+    assert len(rows["surrogate_tokens"]) < len(rows["customer_records"])
+
+    rows = generate_hard_rows("arena-h089", "edge")
+    assert any(row[3] is True for row in rows["stored_records"])
+    assert any(row[2] == "2026-10-03 12:00:00" for row in rows["deletion_requests"])
+    assert any(row[2] > "2026-10-03 12:00:00" for row in rows["deletion_requests"])
+
+
+def test_privacy_output_and_retention_audit_contract():
+    by_slug = {mission["slug"]: mission for mission in HARD_SQL_MISSIONS}
+    privacy = by_slug["arena-h088"]
+    assert privacy["expected_columns"] == [
+        "public_token", "masked_email", "masked_phone", "region",
+    ]
+    for token, email, phone, _ in privacy["expected_rows"]:
+        assert token.startswith("tok-")
+        assert email is None or email.startswith("***@")
+        assert phone is None or phone.startswith("***-***-")
+    retention = by_slug["arena-h089"]
+    for _, disposition, reason, request_id in retention["expected_rows"]:
+        assert disposition in {"retain", "delete"}
+        assert reason in {"legal_hold", "request", "expired", "active"}
+        assert (request_id is not None) == (reason == "request" and disposition == "delete")

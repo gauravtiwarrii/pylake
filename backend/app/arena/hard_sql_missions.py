@@ -353,6 +353,76 @@ HARD_SQL_MISSIONS = [
          "Keep unmatched crosswalk rows in the output and label them quarantine."),
         minutes=75,
     ),
+    _mission(
+        "arena-h088", "Privacy-Safe Data Lake",
+        "A sharing team creates a synthetic, de-identified customer extract. Release policy requires active consent and a mapped surrogate token; direct contact details must be masked before output.",
+        "Release only consented records with a non-null surrogate token. Return public token, masked email, masked phone, and region ordered by token. A valid email becomes ***@lowercase-domain; an invalid email becomes null. A ten-digit phone becomes ***-***-last-four digits after removing punctuation; any other phone becomes null. Never return record ID or unmasked contact data.",
+        [
+            _table("customer_records", "record_id:VARCHAR,email:VARCHAR,phone:VARCHAR,region:VARCHAR,consent:BOOLEAN", [
+                ["r1", " Alice@Example.Test ", "555-123-4567", "north", True],
+                ["r2", "bob@example.test", "5551234568", "south", False],
+                ["r3", "broken-address", "555-123-4569", "east", True],
+                ["r4", "cy@example.test", "short", "west", True],
+                ["r5", "di@example.test", "555-123-4570", "north", True],
+            ]),
+            _table("surrogate_tokens", "record_id:VARCHAR,public_token:VARCHAR", [
+                ["r1", "tok-a"], ["r2", "tok-b"], ["r3", "tok-c"], ["r4", "tok-d"],
+            ]),
+        ],
+        """WITH prepared AS (
+          SELECT t.public_token,c.region,lower(trim(c.email)) AS email,
+            regexp_replace(c.phone,'[^0-9]','','g') AS digits
+          FROM customer_records c JOIN surrogate_tokens t USING(record_id)
+          WHERE c.consent AND t.public_token IS NOT NULL
+        ) SELECT public_token,
+          CASE WHEN regexp_matches(email,'^[^@ ]+@[^@ ]+\\.[A-Za-z]{2,}$')
+            THEN '***@'||split_part(email,'@',2) END AS masked_email,
+          CASE WHEN length(digits)=10 THEN '***-***-'||right(digits,4) END AS masked_phone,
+          region FROM prepared ORDER BY public_token""",
+        ("Filter consent and token mapping before projecting the shared extract.",
+         "Validate email and phone shape before creating masked values.",
+         "Project only the surrogate token, masked contacts, and permitted region."),
+        minutes=70,
+    ),
+    _mission(
+        "arena-h089", "Data Retention and Deletion Compliance",
+        "A governance team simulates a deletion run against synthetic records. The decision output is the audit plan; a separate production service would perform any real deletion.",
+        "For every record, return record ID, disposition (retain or delete), reason (legal_hold, request, expired, or active), and audit request ID ordered by record ID. Legal hold always retains. Otherwise a deletion request made by the fixed 2026-10-03 12:00 clock deletes; choose the earliest request by time then request ID. Otherwise records created strictly before 2025-10-03 12:00 expire. Only request-driven deletions carry an audit request ID.",
+        [
+            _table("stored_records", "record_id:VARCHAR,subject_id:VARCHAR,created_at:TIMESTAMP,legal_hold:BOOLEAN", [
+                ["r1", "s1", "2025-01-01 00:00:00", False],
+                ["r2", "s2", "2026-01-01 00:00:00", False],
+                ["r3", "s3", "2025-01-01 00:00:00", True],
+                ["r4", "s4", "2025-10-03 12:00:00", False],
+                ["r5", "s5", "2026-01-01 00:00:00", False],
+            ]),
+            _table("deletion_requests", "request_id:VARCHAR,subject_id:VARCHAR,requested_at:TIMESTAMP", [
+                ["q1", "s2", "2026-10-01 09:00:00"],
+                ["q2", "s2", "2026-10-02 09:00:00"],
+                ["q3", "s3", "2026-10-01 09:00:00"],
+                ["q4", "s5", "2026-10-04 09:00:00"],
+            ]),
+        ],
+        """WITH ranked_requests AS (
+          SELECT *,row_number() OVER (PARTITION BY subject_id
+            ORDER BY requested_at,request_id) AS rn
+          FROM deletion_requests WHERE requested_at<=TIMESTAMP '2026-10-03 12:00:00'
+        ) SELECT r.record_id,
+          CASE WHEN r.legal_hold THEN 'retain'
+            WHEN q.request_id IS NOT NULL OR r.created_at<TIMESTAMP '2025-10-03 12:00:00'
+              THEN 'delete' ELSE 'retain' END AS disposition,
+          CASE WHEN r.legal_hold THEN 'legal_hold' WHEN q.request_id IS NOT NULL THEN 'request'
+            WHEN r.created_at<TIMESTAMP '2025-10-03 12:00:00' THEN 'expired'
+            ELSE 'active' END AS reason,
+          CASE WHEN NOT r.legal_hold THEN q.request_id END AS audit_request_id
+          FROM stored_records r LEFT JOIN ranked_requests q
+            ON r.subject_id=q.subject_id AND q.rn=1
+          ORDER BY r.record_id""",
+        ("Apply the legal hold override before considering deletion reasons.",
+         "Only requests received by the fixed clock count; rank eligible requests per subject.",
+         "Expiration uses a strict cutoff, while request-driven deletion carries the selected request ID."),
+        minutes=70,
+    ),
 ]
 
 
@@ -455,5 +525,24 @@ def generate_hard_rows(slug: str, seed: str) -> dict[str, list[list]]:
         sources[2]["rows"].extend([
             [f"p1-{suffix}", legacy, 17, "cleared"],
             [f"p2-{suffix}", legacy, 30, "pending"],
+        ])
+    elif slug == "arena-h088":
+        record = f"record-{suffix}"
+        sources[0]["rows"].extend([
+            [record, f" Seed{suffix}@Example.Test ", "555-987-4321", "central", True],
+            [f"blocked-{suffix}", "private@example.test", "555-987-4322", "central", False],
+        ])
+        sources[1]["rows"].extend([
+            [record, f"tok-{suffix}"], [f"blocked-{suffix}", f"blocked-tok-{suffix}"],
+        ])
+    elif slug == "arena-h089":
+        subject = f"subject-{suffix}"
+        sources[0]["rows"].extend([
+            [f"record1-{suffix}", subject, "2025-10-03 11:59:59", False],
+            [f"record2-{suffix}", subject, "2026-01-01 00:00:00", True],
+        ])
+        sources[1]["rows"].extend([
+            [f"request1-{suffix}", subject, "2026-10-03 12:00:00"],
+            [f"request2-{suffix}", subject, "2026-10-04 12:00:00"],
         ])
     return {source["table"]: source["rows"] for source in sources}
