@@ -144,7 +144,7 @@ MEDIUM_MISSIONS = [
     _mission("arena-m041", "Order-Payment Reconciliation",
         "Finance compares completed order totals with settled payments and needs to see missing, partial, and overpaid balances.",
         "Return order ID, order amount, settled amount, and reconciliation status for every completed order, ordered by ID.",
-        [_table("orders", "order_id:VARCHAR,amount:DECIMAL,status:VARCHAR", [["o1", 100, "completed"], ["o2", 50, "completed"], ["o3", 30, "completed"], ["o4", 20, "cancelled"]]),
+        [_table("orders", "order_id:VARCHAR,amount:DECIMAL,status:VARCHAR", [["o1", 100, "completed"], ["o2", 50, "completed"], ["o3", 30, "completed"], ["o4", 20, "cancelled"], ["o5", 12, "completed"]]),
          _table("payments", "payment_id:VARCHAR,order_id:VARCHAR,amount:DECIMAL,status:VARCHAR", [["p1", "o1", 40, "settled"], ["p2", "o1", 60, "settled"], ["p3", "o2", 25, "settled"], ["p4", "o3", 40, "settled"], ["p5", "o2", 99, "failed"]])],
         "WITH settled AS (SELECT order_id,sum(amount) AS paid FROM payments WHERE status='settled' GROUP BY order_id) SELECT o.order_id,o.amount AS order_amount,coalesce(s.paid,0) AS settled_amount,CASE WHEN s.paid IS NULL THEN 'unmatched' WHEN s.paid<o.amount THEN 'partial' WHEN s.paid>o.amount THEN 'overpaid' ELSE 'matched' END AS reconciliation_status FROM orders o LEFT JOIN settled s USING(order_id) WHERE o.status='completed' ORDER BY o.order_id",
         ("Filter source orders and payments by their business statuses.", "Aggregate settled payments before joining to orders.", "Compare the settled total with the order amount, including missing settlements.")),
@@ -156,10 +156,10 @@ MEDIUM_MISSIONS = [
         "WITH c AS (SELECT customer_id,lower(trim(email)) AS email_key FROM crm_customers), s AS (SELECT profile_id,lower(trim(email)) AS email_key FROM support_profiles), unique_s AS (SELECT email_key,min(profile_id) AS profile_id FROM s GROUP BY email_key HAVING count(*)=1) SELECT c.customer_id,u.profile_id FROM c JOIN unique_s u USING(email_key) WHERE c.email_key<>'' ORDER BY c.customer_id",
         ("Normalize both sides with the same rules.", "A support email mapping to multiple profiles is ambiguous.", "Join only uniquely mapped normalized support emails.")),
     _mission("arena-m043", "Data Contract Validator",
-        "An order feed must have unique IDs, positive amounts, and supported statuses before finance accepts it.",
+        "An order feed must have unique IDs, parseable positive amounts, and supported statuses before finance accepts it.",
         "Return each invalid row ID and an error reason; use missing_id, duplicate_id, invalid_amount, invalid_status precedence, sorted by row ID.",
-        [_table("raw_orders", "row_id:VARCHAR,order_id:VARCHAR,amount:DECIMAL,status:VARCHAR", [["r1", "o1", 20, "completed"], ["r2", None, 10, "completed"], ["r3", "o2", 15, "completed"], ["r4", "o2", 15, "completed"], ["r5", "o3", -5, "completed"], ["r6", "o4", 10, "unknown"]])],
-        "WITH checked AS (SELECT *,count(*) OVER (PARTITION BY order_id) AS id_count FROM raw_orders) SELECT row_id,CASE WHEN order_id IS NULL OR trim(order_id)='' THEN 'missing_id' WHEN id_count>1 THEN 'duplicate_id' WHEN amount IS NULL OR amount<=0 THEN 'invalid_amount' WHEN status NOT IN ('completed','cancelled','pending') OR status IS NULL THEN 'invalid_status' END AS error_reason FROM checked WHERE error_reason IS NOT NULL ORDER BY row_id",
+        [_table("raw_orders", "row_id:VARCHAR,order_id:VARCHAR,raw_amount:VARCHAR,status:VARCHAR", [["r1", "o1", "20.00", "completed"], ["r2", None, "10.00", "completed"], ["r3", "o2", "15.00", "completed"], ["r4", "o2", "15.00", "completed"], ["r5", "o3", "-5.00", "completed"], ["r6", "o4", "10.00", "unknown"], ["r7", "o5", "not-a-number", "completed"]])],
+        "WITH checked AS (SELECT *,count(*) OVER (PARTITION BY order_id) AS id_count,try_cast(raw_amount AS DECIMAL(12,2)) AS amount FROM raw_orders) SELECT row_id,CASE WHEN order_id IS NULL OR trim(order_id)='' THEN 'missing_id' WHEN id_count>1 THEN 'duplicate_id' WHEN amount IS NULL OR amount<=0 THEN 'invalid_amount' WHEN status NOT IN ('completed','cancelled','pending') OR status IS NULL THEN 'invalid_status' END AS error_reason FROM checked WHERE error_reason IS NOT NULL ORDER BY row_id",
         ("Validation order is part of the contract.", "Use a window count to detect duplicate business IDs.", "Build a CASE expression in the specified precedence and filter valid rows.")),
     _mission("arena-m044", "Nested JSON Flattening",
         "Commerce event payloads arrive as JSON strings with nested customer and order fields.",
@@ -176,11 +176,11 @@ MEDIUM_MISSIONS = [
         ("Duplicate attribution links must not duplicate money.", "Deduplicate order-campaign pairs before calculating weights.", "Allocate each completed order's amount across its distinct campaign links.")),
     _mission("arena-m047", "Product Price History",
         "Finance needs the product price that was in force when each order was booked, not today's price.",
-        "Return order ID, effective unit price, and historical line revenue; use the latest price effective on or before the order date.",
+        "Return order ID, price valid-from and exclusive valid-until dates, effective unit price, and historical line revenue; use the price interval containing the order date.",
         [_table("orders", "order_id:VARCHAR,product_id:VARCHAR,order_date:DATE,quantity:INTEGER", [["o1", "p1", "2026-09-10", 2], ["o2", "p1", "2026-10-10", 3], ["o3", "p2", "2026-10-10", 1]]),
          _table("prices", "product_id:VARCHAR,effective_date:DATE,unit_price:DECIMAL", [["p1", "2026-09-01", 10], ["p1", "2026-10-01", 12], ["p2", "2026-08-01", 25]])],
-        "WITH matched AS (SELECT o.order_id,o.quantity,p.unit_price,row_number() OVER (PARTITION BY o.order_id ORDER BY p.effective_date DESC) AS rn FROM orders o JOIN prices p ON p.product_id=o.product_id AND p.effective_date<=o.order_date) SELECT order_id,unit_price,unit_price*quantity AS line_revenue FROM matched WHERE rn=1 ORDER BY order_id",
-        ("Join by product and effective date, not just product.", "Rank eligible prices newest first for each order.", "Multiply the chosen historical price by ordered quantity.")),
+        "WITH intervals AS (SELECT product_id,effective_date AS valid_from,lead(effective_date) OVER (PARTITION BY product_id ORDER BY effective_date) AS valid_until,unit_price FROM prices) SELECT o.order_id,p.valid_from,p.valid_until,p.unit_price,p.unit_price*o.quantity AS line_revenue FROM orders o JOIN intervals p ON p.product_id=o.product_id AND o.order_date>=p.valid_from AND (p.valid_until IS NULL OR o.order_date<p.valid_until) ORDER BY o.order_id",
+        ("Derive each price's end date from the next effective date.", "Treat valid-until as exclusive and open-ended intervals as current.", "Join each order to the interval containing its date, then multiply by quantity.")),
     _mission("arena-m048", "Employee Hierarchy Analytics",
         "People operations needs the number of reporting levels beneath the CEO for an access review.",
         "Return employee ID, manager ID, and depth from the root manager; cap recursion at ten levels and sort by depth then employee ID.",
@@ -266,12 +266,12 @@ MEDIUM_MISSIONS = [
         "WITH marked AS (SELECT *,count(*) OVER (PARTITION BY order_id) AS copies FROM orders) SELECT 'duplicate_order' AS rule_name,count(*) FILTER (WHERE copies>1) AS failing_rows FROM marked UNION ALL SELECT 'invalid_amount',count(*) FILTER (WHERE amount IS NULL OR amount<=0) FROM marked UNION ALL SELECT 'missing_customer',count(*) FILTER (WHERE customer_id IS NULL OR trim(customer_id)='') FROM marked ORDER BY rule_name",
         ("Report every rule even when its count is zero.", "A window count marks all rows sharing a duplicate order ID.", "Use conditional counts for each rule and combine the three one-row results.")),
     _mission("arena-m067", "Missing Data Backfill",
-        "A daily fact table missed a processing date; a backfill planner must identify exactly which dates need work.",
-        "Return missing business dates in the requested calendar range, sorted ascending; existing dates may contain multiple rows.",
-        [_table("calendar_days", "business_date:DATE", [[f"2026-10-{day:02d}"] for day in range(1,8)]),
-         _table("daily_facts", "fact_id:VARCHAR,business_date:DATE", [["f1", "2026-10-01"], ["f2", "2026-10-02"], ["f3", "2026-10-02"], ["f4", "2026-10-04"], ["f5", "2026-10-07"]])],
-        "SELECT c.business_date FROM calendar_days c WHERE NOT EXISTS (SELECT 1 FROM daily_facts f WHERE f.business_date=c.business_date) ORDER BY c.business_date",
-        ("Use the requested calendar as the complete domain.", "Fact duplicates must not produce duplicate backfill dates.", "An anti-join or NOT EXISTS finds dates with no fact row.")),
+        "A daily fact table missed source records during a historical load; the backfill output must contain only absent fact IDs.",
+        "Return fact ID, business date, and amount for source records in the requested range that are absent from the current fact table, sorted by date and ID.",
+        [_table("source_facts", "fact_id:VARCHAR,business_date:DATE,amount:DECIMAL", [["f1", "2026-10-01", 10], ["f2", "2026-10-02", 20], ["f3", "2026-10-03", 30], ["f4", "2026-10-04", 40], ["f5", "2026-10-05", 50]]),
+         _table("daily_facts", "fact_id:VARCHAR,business_date:DATE,amount:DECIMAL", [["f1", "2026-10-01", 10], ["f2", "2026-10-02", 20], ["f5", "2026-10-05", 50]])],
+        "SELECT s.fact_id,s.business_date,s.amount FROM source_facts s WHERE s.business_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-05' AND NOT EXISTS (SELECT 1 FROM daily_facts f WHERE f.fact_id=s.fact_id) ORDER BY s.business_date,s.fact_id",
+        ("The source records contain the rows to recover.", "Compare stable fact IDs to existing outputs to prevent duplicates.", "Restrict the requested date range and return only absent source facts.")),
     _mission("arena-m068", "Log Analytics Pipeline",
         "On-call engineers need hourly error rates from structured application logs.",
         "Return service, hour, total events, error events, and error percentage rounded to two decimals, sorted by service and hour.",
@@ -349,8 +349,6 @@ def generate_medium_rows(slug: str, seed: str) -> dict[str, list[list]]:
         inputs[0]["rows"].append(sample)
     elif slug == "arena-m064":
         inputs[0]["rows"].append(list(inputs[0]["rows"][0]))
-    elif slug == "arena-m067":
-        inputs[1]["rows"] = [row for row in inputs[1]["rows"] if row[1] != "2026-10-04"]
     elif slug == "arena-m068":
         sample = list(inputs[0]["rows"][0])
         sample[0] = f"log-{rng.getrandbits(32):08x}"
