@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAuth, RedirectToSignIn } from "@clerk/nextjs";
-import { WorkspaceProfile } from "./auth-provider";
+import { SessionTokenBridge, WorkspaceProfile } from "./auth-provider";
 
 const WorkspaceShell = dynamic(() => import("./workspace-shell"), { loading: () => <LoadingWorkspace /> });
 
@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!pathname.startsWith("/workspaces") && !pathname.startsWith("/arena")) return <>{children}</>;
   if (!isLoaded) return <LoadingWorkspace />;
   if (!userId) return <RedirectToSignIn />;
-  if (pathname.startsWith("/arena")) return <>{children}</>;
+  if (pathname.startsWith("/arena")) return <SessionTokenBridge>{children}</SessionTokenBridge>;
   return (
     <WorkspaceProfile key={userId}>
       <WorkspaceShell key={pathname.split("/")[2] ?? "directory"}>{children}</WorkspaceShell>

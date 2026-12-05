@@ -14,6 +14,15 @@ export type User = {
 
 const ProfileContext = createContext<User | null>(null);
 
+export function SessionTokenBridge({ children }: { children: React.ReactNode }) {
+  const { getToken, isLoaded, isSignedIn } = useClerkAuth();
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    return registerSessionTokenProvider(getToken);
+  }, [getToken, isLoaded, isSignedIn]);
+  return <>{children}</>;
+}
+
 // Membership APIs use PyLake UUIDs. Load the local profile for workspace consumers.
 export function WorkspaceProfile({ children }: { children: React.ReactNode }) {
   const { getToken, isLoaded, isSignedIn } = useClerkAuth();
