@@ -8,6 +8,7 @@ import pytest
 from app.arena.medium_missions import (
     MEDIUM_MISSIONS, UNSUPPORTED_MEDIUM, generate_medium_rows, reference_result,
 )
+from app.arena.evaluator import evaluate
 
 
 @pytest.mark.parametrize("mission", MEDIUM_MISSIONS, ids=lambda mission: mission["slug"])
@@ -48,3 +49,41 @@ def test_medium_manifest_coverage_and_unsupported_boundaries():
 def test_unknown_medium_generator_fails_closed():
     with pytest.raises(ValueError, match="Unknown medium mission"):
         generate_medium_rows("arena-m999", "seed")
+
+
+@pytest.mark.parametrize("mission", MEDIUM_MISSIONS, ids=lambda mission: mission["slug"])
+def test_medium_reference_grades_through_actual_evaluator(mission):
+    result = evaluate(mission["slug"], mission["reference_sql"],
+                      seed="medium-integration-v1", mission=mission)
+    assert result["passed"] is True, mission["slug"]
+    assert result["score"] == 100
+    assert result["criteria"]["protected_cases"] is True
+
+
+def _literal(value):
+    if value is None:
+        return "NULL"
+    if isinstance(value, str):
+        return "'" + value.replace("'", "''") + "'"
+    return str(value)
+
+
+@pytest.mark.parametrize("mission", MEDIUM_MISSIONS, ids=lambda mission: mission["slug"])
+def test_medium_hardcoded_public_output_fails_protected_fixture(mission):
+    values = ",".join("(" + ",".join(_literal(cell) for cell in row) + ")"
+                      for row in mission["expected_rows"])
+    columns = ",".join(f'"{name}"' for name in mission["expected_columns"])
+    sql = (f"SELECT v.* FROM (VALUES {values}) AS v({columns}) "
+           f"WHERE EXISTS (SELECT 1 FROM {mission['table']})")
+    result = evaluate(mission["slug"], sql, seed="medium-integration-v1", mission=mission)
+    assert result["criteria"]["public_example"] is True, mission["slug"]
+    assert result["criteria"]["protected_cases"] is False, mission["slug"]
+    assert result["passed"] is False
+
+
+@pytest.mark.parametrize("mission", MEDIUM_MISSIONS, ids=lambda mission: mission["slug"])
+def test_medium_untransformed_source_is_incorrect(mission):
+    result = evaluate(mission["slug"], f"SELECT * FROM {mission['table']}",
+                      seed="medium-integration-v1", mission=mission)
+    assert result["passed"] is False, mission["slug"]
+    assert result["criteria"]["public_example"] is False, mission["slug"]
