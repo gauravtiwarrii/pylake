@@ -1,6 +1,7 @@
 """Matrix for development-published bounded Hard pipeline simulations."""
 
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -165,3 +166,27 @@ def test_hard_pipeline_attempt_snapshots_exact_version(client):
         entry = next(item for item in visible if item["slug"] == slug)
         assert entry["evaluator_type"] == EVALUATOR_TYPE
         assert json.loads(entry["starter_code"]) != MISSIONS[slug]["reference_config"]
+
+
+@pytest.mark.parametrize("slug", sorted(MISSIONS))
+def test_hard_pipeline_http_practice_submit_and_evidence(client, slug):
+    created = client.post("/api/v1/arena/attempts", json={
+        "mission_slug": slug, "idempotency_key": str(uuid4()),
+    })
+    assert created.status_code == 201, created.text
+    url = "/api/v1/arena/attempts/" + created.json()["id"]
+    answer = json.dumps(MISSIONS[slug]["reference_config"])
+    public = client.post(url + "/run", json={"sql": answer})
+    assert public.status_code == 200, public.text
+    assert public.json()["score"] is None and public.json()["xp_awarded"] == 0
+    assert "protected_cases" not in public.json()["criteria"]
+    saved = client.patch(url, json={"sql": answer, "revision": 0})
+    assert saved.status_code == 200, saved.text
+    submitted = client.post(url + "/submit", json={"revision": 1})
+    assert submitted.status_code == 200, submitted.text
+    body = submitted.json()
+    assert body["result"]["passed"] is True
+    assert body["result"]["xp_awarded"] == MISSIONS[slug]["xp_reward"]
+    assert body["submission"]["evaluator_version"] == EVALUATOR_TYPE
+    assert "reference_config" not in json.dumps(body)
+    assert client.post(url + "/submit", json={"revision": 1}).json()["result"]["xp_awarded"] == 0
