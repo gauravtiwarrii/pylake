@@ -2,18 +2,27 @@
 
 ## Phase 2 completion and Phase 3 development — 2026-12-06
 
-- Development catalog: **76/100** new missions (30 Easy, 40 Medium, six Hard
-  declarative simulations). Eleven additional Hard SQL definitions remain
-  unpublished despite passing standalone seeded, incorrect, hardcoded and
-  replay matrices; SQL execution is not approved for production Hard grading.
-- The 11 unpublished Hard SQL definitions also passed an opt-in real-container
+- Development catalog: **87/100** new missions (30 Easy, 40 Medium, six Hard
+  declarative simulations, 11 isolated Hard SQL missions). Production Hard SQL
+  execution remains disabled pending independent security review.
+- The 11 Hard SQL definitions passed an opt-in real-container
   candidate check: **33** public/seeded reference cases and **22** public
   hardcoded-answer adversarial cases. The SQL image was locally built from a
   digest-pinned Python base and inspected as
   `pylake-arena-sql-dev@sha256:f3212f8e71549bdaf10987dcf50e20cb8e3fcf9a9077c43a600cdb02ad9848ae`.
   The reproducible verifier is `backend/scripts/verify_hard_sql_container.py`.
-  This is worker content evidence, not registered evaluator or production
-  security approval; the 11 missions remain unpublished.
+  The registered `isolated-sql-v1` evaluator then passed all 11 reference
+  submissions (score 100) and all 11 hardcoded submissions (score 70,
+  protected cases false) in real containers. An opt-in HTTP submission passed
+  one-time XP and exact evaluator version checks. The production security gate
+  remains closed.
+- The isolated SQL evaluator's typed registry, historical version separation,
+  missing-image 503 behavior, lease cleanup race, one-time XP, invalid-column
+  handling, and deadline mapping passed focused tests. A full backend run on
+  the first isolated SQL commit collected 691 tests with zero failures/errors
+  and seven skips. The final run on `8b8ee6b` collected **694 tests**, zero
+  failures/errors, and eight skips. The opt-in real HTTP and invalid-column
+  cases passed separately with the pinned container image.
 - m060: 16 opt-in tests passed in a real Linux container using the pinned
   development Parquet image and checked-in Moby seccomp profile. The combined
   isolated-runtime suite passed 31 tests. Checks included non-root identity,

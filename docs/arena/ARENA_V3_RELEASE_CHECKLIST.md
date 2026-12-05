@@ -36,16 +36,15 @@ until all required evidence is recorded.
 
 - [ ] 100 additional missions are implemented: 30 Easy, 40 Medium, 30 Hard.
 - [x] All 30 Easy and 40 Medium missions pass the development grading matrix.
-  Six Hard bounded simulations also pass; 11 verified Hard SQL candidates
-  remain unpublished after 55 real-container candidate checks, and 13 Hard
-  missions have not been implemented.
+  Six Hard bounded simulations and 11 isolated Hard SQL missions also pass and
+  are development-published. Thirteen Hard missions have not been implemented.
 - [x] Every published development mission has a registered, typed, versioned
   evaluator contract; unsupported types fail closed. Historical sql-result-v2
   snapshots retain their grading path.
 - [ ] All 100 missions pass reference, invalid, adversarial, randomized,
-  reproducibility, and version tests. The 76 published development missions
-  have targeted evidence; the remaining 24 are not published.
-- [x] Catalog and manifest statuses match 76 verified development missions;
+  reproducibility, and version tests. The 87 published development missions
+  have targeted evidence; the remaining 13 are not published.
+- [x] Catalog and manifest statuses match 87 verified development missions;
   unfinished and gated missions remain unavailable.
 - [x] Current XP, completion, level, skill coverage, achievements, portfolio,
   career practice counts, and competition rankings derive from persisted

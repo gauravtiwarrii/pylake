@@ -72,12 +72,12 @@ record the prior baseline and should be read with this update.
 
 ## Phase 3 - Isolated labs and 30 Hard missions
 
-Current evidence (2026-12-06): six bounded declarative Hard simulations are
-registered and development-published. Eleven Hard SQL missions have verified
-standalone content and 55 candidate real-container checks, but remain
-unpublished pending reviewed evaluator registration. Thirteen Hard missions are not yet
-implemented. Worker lease heartbeat is implemented and targeted tests pass.
-Production execution remains disabled pending independent security review.
+Current evidence (2026-12-06): six bounded declarative Hard simulations and
+11 isolated Hard SQL missions are registered and development-published. The SQL
+worker passed 55 candidate cases, 22 registered real-container submissions,
+and an opt-in HTTP XP journey. Thirteen Hard missions are not yet implemented.
+Worker lease heartbeat is implemented and targeted tests pass. Production
+execution remains disabled pending independent security review.
 
 - [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
   cleanup, and a deny-by-default boundary from ordinary workspaces. Additive
@@ -113,8 +113,8 @@ Production execution remains disabled pending independent security review.
 ## Phase 5 - Release verification
 
 - [x] Run backend and frontend regression suites, focused tests, type checks,
-  lint, and production builds on the development commit. Backend: 684 collected,
-  zero failures/errors, six skips. Frontend: 79 tests, typecheck, lint (one
+  lint, and production builds on the development commit. Backend: 694 collected,
+  zero failures/errors, eight skips. Frontend: 79 tests, typecheck, lint (one
   warning), and production build passed.
 - [x] Run disposable PostgreSQL migration, trigger, concurrency, downgrade
   guard, and re-upgrade checks through migration 0027 on a disposable database.
