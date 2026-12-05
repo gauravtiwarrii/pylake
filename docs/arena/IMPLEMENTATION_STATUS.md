@@ -1,5 +1,55 @@
 # Engineering Arena implementation status
 
+## Phase 1 authoring continuation — 2026-12-05
+
+Added `/arena/authoring`, backed by the allowlisted authoring API, with a
+working definition editor, own drafts, independent review queue, explicit
+draft/review/approved/published states, validation errors, and published-version
+history. A new audited selection API lets an authorized author select an earlier
+published version for **new** attempts. Existing attempts, submissions, XP, and
+immutable version definitions are preserved. Concurrent selection uses a
+compare-and-swap version check; one of two competing requests succeeds.
+
+Changed areas: `backend/app/arena/{authoring,evaluator,jobs,models,router,versioning}.py`,
+`backend/alembic/versions/20261205_0024_arena_selection.py`,
+`backend/scripts/arena_postgres_checks.py`, `backend/tests/test_arena_integrity.py`,
+`frontend/app/arena/authoring/*`, `frontend/app/arena/{page,arena.test}.tsx`,
+`frontend/app/arena/arena.module.css`, `README.md`, and Arena API, deployment,
+authoring, roadmap, release, and test documentation. Migration 0024
+adds only a mutable active-version pointer and append-only selection events;
+its downgrade refuses to discard populated selection history. The frozen 0021
+seed and historical data are unchanged.
+
+Phase 2 continuation: the live SQL evaluator now resolves an exact evaluator
+type/version pair, checks bounded input and typed output, and fails closed for
+unknown versions or inconsistent grading. The two frozen V1 missions retain
+replay compatibility. This registry is used by direct API practice and queued
+worker evaluation. Other evaluator families and the 70 planned Easy/Medium
+missions remain outstanding.
+
+Independent Phase 4 discovery work: `/api/v1/arena/catalog` now serves
+searchable, filtered, paginated public mission metadata without account or
+private grading fields. The mission board uses this endpoint for search and
+pagination while the existing account-scoped mission API retains progress and
+attempt state. Targeted backend catalog and frontend page tests passed.
+
+Verification: targeted integrity tests passed, including concurrent selection,
+SQLite migration/trigger guards, private serialization, and attempt pinning.
+Frontend: 65 Vitest tests passed; TypeScript, production build, and lint passed
+(one existing pipeline graph warning). Ruff and `git diff --check` passed.
+The full backend suite passed after registry/catalog integration (211 passed,
+1 skipped); targeted migration and selection checks added afterward also passed.
+The post-registry Arena suite passed (34 tests); see the current
+[test report](ARENA_V3_TEST_REPORT.md) for the final result.
+
+Remaining Phase 1 gate: production review/publishing still returns 503 until
+reference SQL runs in a reviewed isolated worker. Docker Linux daemon is
+unavailable in this workspace, so migration 0024 has no new disposable
+PostgreSQL evidence yet. Authenticated browser acceptance and production
+deployment were not performed. The next eligible milestone is the remaining
+Phase 2 evaluator/outcome contract and verified Easy/Medium mission content,
+starting with `arena-e001` after its reference and adversarial matrix passes.
+
 ## Phase A continuation — 2026-12-05
 
 The workbench now uses durable evaluation jobs and the Monaco SQL editor. Queue

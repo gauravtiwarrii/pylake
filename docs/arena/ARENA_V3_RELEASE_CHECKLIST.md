@@ -8,9 +8,11 @@ until all required evidence is recorded.
 - [x] Keep migration 0021's V1 seed and evidence guards unchanged.
 - [x] Preserve existing attempts, XP, mission snapshots, submissions, and audit
   records as the compatibility baseline.
-- [x] Add only additive, reviewed migrations for V3 persistence (0023).
+- [x] Add only additive migrations for V3 authoring and version selection (0023–0024).
 - [x] Run migration upgrade, trigger, concurrency, guarded downgrade, and
-  re-upgrade checks against disposable PostgreSQL.
+  re-upgrade checks against disposable PostgreSQL through 0023.
+- [ ] Rerun disposable PostgreSQL acceptance for migration 0024 and selection
+  event triggers; Docker Linux daemon is unavailable in this workspace.
 - [x] Verify app startup does not substitute `create_all` for migrations.
 
 ## Authorization and publishing
@@ -20,7 +22,11 @@ until all required evidence is recorded.
 - [x] Mission drafts, review, publish, and version changes are audited.
 - [x] Published versions are immutable; updates publish a new version.
 - [x] Historical attempts continue to reference their original snapshots.
-- [ ] Authoring UI and production-safe reference review are implemented.
+- [x] Authoring UI exposes draft, review, published, and selected version states;
+  server validation errors are surfaced.
+- [x] Earlier published versions can be selected for new attempts without
+  rewriting historical attempts; selection changes are audited (migration 0024).
+- [ ] Production-safe reference review is implemented in an isolated worker.
 
 ## Mission and evaluation quality
 

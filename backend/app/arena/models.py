@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     JSON,
     String,
@@ -67,6 +68,30 @@ class ArenaMissionVersion(Base):
     fingerprint: Mapped[str] = mapped_column(String(64))
     evaluator_version: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ArenaMissionSelection(Base):
+    """Mutable published-version pointer; immutable versions and attempts are untouched."""
+    __tablename__ = "arena_mission_selections"
+    __table_args__ = (ForeignKeyConstraint(
+        ["slug", "version"], ["arena_mission_versions.slug", "arena_mission_versions.version"],
+        name="fk_arena_selection_published_version",
+    ),)
+
+    slug: Mapped[str] = mapped_column(String(100), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ArenaMissionSelectionEvent(Base):
+    __tablename__ = "arena_mission_selection_events"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    slug: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    previous_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    selected_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    actor_clerk_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class ArenaMissionDraft(Base):
@@ -168,6 +193,6 @@ def _immutable(mapper, connection, target):
     raise ValueError("Arena evidence is append-only.")
 
 
-for _entity in (ArenaMissionVersion, ArenaMissionAuthoringEvent, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
+for _entity in (ArenaMissionVersion, ArenaMissionSelectionEvent, ArenaMissionAuthoringEvent, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
     event.listen(_entity, "before_update", _immutable)
     event.listen(_entity, "before_delete", _immutable)

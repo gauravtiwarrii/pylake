@@ -8,7 +8,12 @@ from clerk_sessions import current_headers, provision, sign_in
 from app.core.db import Base, get_db
 from app.main import app
 
-from app.arena.evaluator import EvaluationError, evaluate
+from dataclasses import replace
+from copy import deepcopy
+
+from app.arena.catalog import MISSIONS
+from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
+import app.arena.evaluator as evaluator
 from app.arena.protected_cases import generate_cases
 
 
@@ -74,6 +79,31 @@ def test_wrong_business_filter_fails_protected_cases():
 
     assert result["passed"] is False
     assert result["criteria"]["protected_cases"] is False
+
+
+def test_evaluator_registry_fails_closed_and_preserves_legacy_replay(monkeypatch):
+    mission = deepcopy(MISSIONS[1])
+    original = evaluate(mission["slug"], DUPLICATES_SQL, seed="fixed-seed", mission=mission)
+    assert original == evaluate(mission["slug"], DUPLICATES_SQL, seed="fixed-seed", mission=mission)
+    with pytest.raises(ExecutionUnavailable, match="version is unavailable"):
+        evaluate(mission["slug"], DUPLICATES_SQL, mission=mission, evaluator_version="sql-result-v3")
+    mission["evaluator_type"] = "unregistered"
+    with pytest.raises(ExecutionUnavailable, match="version is unavailable"):
+        evaluate(mission["slug"], DUPLICATES_SQL, mission=mission)
+    with pytest.raises(ExecutionUnavailable, match="version is unavailable"):
+        practice(mission, DUPLICATES_SQL)
+    mission["evaluator_type"] = "sql-result-v2"
+    with pytest.raises(EvaluationError, match="1 to 20,000"):
+        evaluate(mission["slug"], "x" * 20_001, mission=mission)
+
+    key = ("sql-result-v2", "sql-result-v2")
+    contract = evaluator._REGISTRY[key]
+    monkeypatch.setitem(evaluator._REGISTRY, key, replace(contract, run=lambda *args, **kwargs: {
+        **original, "score": 999, "feedback": "private fixture leaked"
+    }))
+    with pytest.raises(EvaluationError, match="invalid result") as error:
+        evaluate(mission["slug"], DUPLICATES_SQL, mission=mission)
+    assert "private fixture" not in str(error.value)
 
 
 @pytest.mark.parametrize(

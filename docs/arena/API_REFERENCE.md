@@ -5,6 +5,7 @@ users' attempt identifiers return 404. UUIDs are untrusted identifiers, not acce
 
 | Method and path | Request / behavior |
 |---|---|
+| GET `/catalog` | Public, cache-safe metadata with `q`, exact `category`/`difficulty`, `limit` 1–50 (default 10), and `offset` >= 0; returns `total` and `next_offset` without account or private grading fields |
 | GET `/missions` | Stored published definitions, public data, account completion and latest attempts |
 | GET `/dashboard` | Account-backed XP, rank, completion/activity, recent attempts and recommendation; unavailable features remain empty |
 | POST `/attempts` | `{mission_slug, idempotency_key: UUID}`; creates or replays an attempt; same key for another mission returns 409 |
@@ -32,3 +33,28 @@ new submission object; they are not silently regraded.
 429 indicates a rate limit. 503 indicates runtime/capacity unavailable; retry with
 the same revision. An invalid public run returns a safe 422 message. A graded SQL
 error is immutable failed evidence and can be followed by a new draft revision.
+
+## Mission authoring
+
+All `/authoring` endpoints require a Clerk subject in the server-configured
+`ARENA_AUTHOR_IDS` allowlist. The default empty allowlist denies access. Draft
+definitions include private reference SQL and protected fixtures and must never
+be cached or exposed to ordinary mission clients. The `/arena/authoring` UI uses
+these endpoints; independent review requires a different allowlisted author.
+
+| Method and path | Request / behavior |
+|---|---|
+| GET `/authoring/drafts` | Own drafts, including definition and revision |
+| GET `/authoring/reviews` | Up to 100 other authors' drafts awaiting review |
+| POST `/authoring/drafts` | `{definition}`; validates and creates revision 1 |
+| PATCH `/authoring/drafts/{id}` | `{revision, definition}`; owner-only compare-and-swap edit while DRAFT |
+| POST `/authoring/drafts/{id}/request-review` | `{revision}`; locks the validated draft for review |
+| POST `/authoring/drafts/{id}/review` | `{revision, approved}`; independent review, reference evaluation on approval |
+| POST `/authoring/drafts/{id}/publish` | `{revision}`; owner publishes unchanged APPROVED draft as an immutable version |
+| GET `/authoring/versions/{slug}` | Published version numbers, fingerprints, evaluator versions, and active selection; no private definition |
+| POST `/authoring/versions/{slug}/select` | `{version, expected_version}`; compare-and-swap selection of a published version for new attempts; stale request 409 |
+
+Publishing and review approval return 503 outside local/development/test until
+the isolated author-validation runtime is reviewed. Selecting a previously
+published version changes only new attempts. Existing attempts and submissions
+continue to use their stored version snapshots. Selection events are append-only.

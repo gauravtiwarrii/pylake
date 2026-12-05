@@ -12,6 +12,7 @@ type ArenaAttempt = { pending_job_id?: string | null; id: string; mission_slug: 
 type Evaluation = { mode?: string; score: number | null; passed: boolean | null; feedback: string; criteria: Record<string, boolean>; columns: string[]; rows: unknown[][] };
 type Mission = { slug: string; version: number; title: string; category: string; difficulty: string; difficulty_rank: number; estimated_minutes: number; xp_reward: number; summary: string; business_context: string; problem_statement: string; requirements: string[]; acceptance_criteria: string[]; resource_constraints: string; table: string; columns: { name: string; type: string; description: string }[]; rows: unknown[][]; completed: boolean; latest_attempt: ArenaAttempt | null; };
 type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number }[]; recommendation: Mission | null };
+type CatalogPage = { missions: { slug: string }[]; total: number; next_offset: number | null };
 
 const starters: Record<string, string> = {
   "customer-retention-sql": "-- Write your retention query against orders.\n",
@@ -40,6 +41,14 @@ export default function EngineeringArenaPage() {
   const activeId = useRef<string | null>(null);
   const startKey = useRef<{ slug: string; key: string } | null>(null);
   const [recovery, setRecovery] = useState<string | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogCategory, setCatalogCategory] = useState("");
+  const [catalogDifficulty, setCatalogDifficulty] = useState("");
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const [catalogPage, setCatalogPage] = useState<CatalogPage | null>(null);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(false);
 
   const adoptAttempt = useCallback((next: ArenaAttempt | null, fallback = "") => {
     saver.current?.dispose();
@@ -101,6 +110,22 @@ export default function EngineeringArenaPage() {
     const timer = window.setTimeout(() => { void refresh(true); }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
+
+  useEffect(() => {
+    if (!loaded || !missions.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const params = new URLSearchParams({ q: catalogQuery, category: catalogCategory,
+        difficulty: catalogDifficulty, limit: "10", offset: String(catalogOffset) });
+      const response = await api<CatalogPage>(`/api/v1/arena/catalog?${params}`);
+      if (cancelled) return;
+      setCatalogLoading(false);
+      if (response.data && Array.isArray(response.data.missions)) {
+        setCatalogPage(response.data); setCatalogError("");
+      } else setCatalogError(response.error ?? "Could not load mission search results.");
+    }, 200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [loaded, missions.length, catalogQuery, catalogCategory, catalogDifficulty, catalogOffset, catalogRetry]);
 
   const selectMission = async (mission: Mission) => {
     if (busy || (saver.current && !(await saver.current.flush()))) return;
@@ -200,6 +225,10 @@ export default function EngineeringArenaPage() {
   };
 
   const activity = useMemo(() => dashboard?.activity ?? [], [dashboard]);
+  const railMissions = catalogPage ? catalogPage.missions.flatMap(item => {
+    const mission = missions.find(candidate => candidate.slug === item.slug);
+    return mission ? [mission] : [];
+  }) : catalogLoading || catalogError ? [] : missions;
 
   if (!loaded) return <main className={styles.loading}><LoaderCircle className="animate-spin" size={20} /> Loading Engineering Arena…</main>;
   if (!dashboard || !missions.length) return <main className={styles.loading}><p role="alert">{notice || "No published missions are available."}</p><button onClick={() => void refresh(true)}>Retry</button></main>;
@@ -207,7 +236,7 @@ export default function EngineeringArenaPage() {
   return <main className={styles.arena}>
     <header className={styles.topbar}>
       <Link href="/workspaces" className={styles.brand}><span className={styles.brandmark}><Braces size={18} /></span><span>PyLake <i>/</i> Arena</span></Link>
-      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
+      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
       <span className={styles.online}><span /> ENGINEERING PRACTICE</span>
     </header>
 
@@ -227,9 +256,11 @@ export default function EngineeringArenaPage() {
 
     <section className={styles.workbench} id="missions">
       <aside className={styles.missionRail}>
-        <div className={styles.railTitle}><div><small>MISSION BOARD</small><strong>{missions.length} available</strong></div><span>v1</span></div>
-        <div className={styles.filters}><span>PUBLISHED SQL MISSIONS</span><span>2 TRACKS</span></div>
-        <div className={styles.missionList}>{missions.map((mission, index) => <button key={mission.slug} onClick={() => selectMission(mission)} className={`${mission.slug === selected?.slug ? styles.missionItem+" "+styles.activeMission : styles.missionItem}`} aria-current={mission.slug === selected?.slug ? "true" : undefined}><span className={styles.missionIndex}>{String(index + 1).padStart(2, "0")}</span><span className={styles.missionText}><strong>{mission.title}</strong><small>{mission.category} · {mission.difficulty}</small></span><span className={styles.missionStatus}>{mission.completed ? <Check size={15} /> : `${mission.xp_reward} XP`}</span></button>)}</div>
+        <div className={styles.railTitle}><div><small>MISSION BOARD</small><strong>{catalogPage?.total ?? missions.length} available</strong></div><span>SQL</span></div>
+        <div className={styles.catalogFilters}><input aria-label="Search missions" placeholder="Search missions" value={catalogQuery} onChange={event => { setCatalogQuery(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }} /><select aria-label="Filter category" value={catalogCategory} onChange={event => { setCatalogCategory(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }}><option value="">All categories</option>{[...new Set(missions.map(item => item.category))].map(item => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filter difficulty" value={catalogDifficulty} onChange={event => { setCatalogDifficulty(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }}><option value="">All difficulties</option>{[...new Set(missions.map(item => item.difficulty))].map(item => <option key={item} value={item}>{item}</option>)}</select></div>
+        {catalogError && <div className={styles.catalogError} role="alert">{catalogError}<button onClick={() => { setCatalogLoading(true); setCatalogRetry(value => value + 1); }}>Retry search</button></div>}
+        <div className={styles.missionList}>{railMissions.map((mission, index) => <button key={mission.slug} onClick={() => selectMission(mission)} className={`${mission.slug === selected?.slug ? styles.missionItem+" "+styles.activeMission : styles.missionItem}`} aria-current={mission.slug === selected?.slug ? "true" : undefined}><span className={styles.missionIndex}>{String(catalogOffset + index + 1).padStart(2, "0")}</span><span className={styles.missionText}><strong>{mission.title}</strong><small>{mission.category} · {mission.difficulty}</small></span><span className={styles.missionStatus}>{mission.completed ? <Check size={15} /> : `${mission.xp_reward} XP`}</span></button>)}{catalogLoading ? <p className={styles.catalogEmpty} role="status">Searching missions…</p> : !railMissions.length && !catalogError && <p className={styles.catalogEmpty}>No published missions match these filters.</p>}</div>
+        {catalogPage && (catalogOffset > 0 || catalogPage.next_offset !== null) && <div className={styles.catalogPaging}><button disabled={catalogOffset === 0} onClick={() => { setCatalogOffset(Math.max(0, catalogOffset - 10)); setCatalogPage(null); setCatalogLoading(true); }}>Previous</button><span>{catalogOffset + 1}–{Math.min(catalogOffset + 10, catalogPage.total)} of {catalogPage.total}</span><button disabled={catalogPage.next_offset === null} onClick={() => { setCatalogOffset(catalogPage.next_offset!); setCatalogPage(null); setCatalogLoading(true); }}>Next</button></div>}
         <div className={styles.comingSoon}><small>IN DEVELOPMENT</small>{comingSoon.map((mission) => <div key={mission.slug}><span className={styles.lockDot} /> <span>{mission.title}</span><small>SOON</small></div>)}</div>
       </aside>
 

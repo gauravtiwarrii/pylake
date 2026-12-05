@@ -3,6 +3,39 @@
 Report date: 2026-12-05. This report separates executed checks from inherited
 baselines and pending release tests.
 
+## Phase 1 authoring and version-selection continuation
+
+- Full backend regression after registry and catalog integration: 211 passed,
+  1 skipped (27 dependency/deprecation warnings). The subsequently added empty
+  0024 downgrade/re-upgrade test and adjusted initial-selection audit value
+  passed in targeted reruns.
+- Targeted `test_arena_integrity.py` passed, including a new concurrent
+  rollback-selection regression: one request selects the earlier published
+  version and the competing stale request returns 409. Attempts created before
+  the selection retain their exact mission versions. An ordinary account is
+  denied authoring access; version history contains no private reference SQL.
+- SQLite migration `20261205_0024` upgrades at `head`. Its selection-event
+  trigger rejects mutation; populated selection history blocks downgrade. An
+  empty selection schema downgrades to 0023 and re-upgrades successfully.
+- Frontend Vitest: 65 passed in 22 files. New author-console tests cover
+  server-denied access, JSON/server validation errors, and published states.
+- TypeScript and Next production build passed, including `/arena/authoring`.
+  ESLint passed with the pre-existing pipeline graph dependency warning.
+- Ruff undefined-name/unused-import check and `git diff --check` passed.
+- Phase 2 SQL registry targeted suite: 34 Arena evaluation, integrity and job
+  tests passed after fixing a practice-result variable collision found by the
+  first run. The final targeted run had no failures. The new test covers
+  deterministic `sql-result-v2` replay, unknown type/version denial, input
+  bounds, and rejection of an inconsistent result without leaking its contents.
+- Public catalog pagination/search/filter test passed on SQLite; response
+  contains no user completion or private grading fields and has a 30-second
+  public cache lifetime. Six Arena page tests passed, including mission-board
+  search and pagination against the catalog API. Authenticated browser
+  acceptance remains open.
+- Docker Linux daemon was unavailable, so disposable PostgreSQL validation of
+  0024 and its selection trigger was not rerun. Production migration, real
+  authenticated browser review, and isolated author-validation remain pending.
+
 ## Executed in this audit
 
 | Check | Result | Notes |
@@ -30,12 +63,11 @@ baselines and pending release tests.
   reproducibility, and version-compatibility matrix for the 100 planned
   additions. The authoring integration test covers one test-only SQL draft,
   not a catalog mission.
-- Rollback-selection tests.
 - Lab isolation, cross-tenant denial, resource exhaustion, expiry, and cleanup
   tests.
 - Authenticated browser journeys, accessibility/mobile checks, and performance
   measurements.
-- Production database migration through 0023 and production deployment; neither
+- Production database migration through 0024 and production deployment; neither
   was performed as part of this verification.
 - Production worker security verification; production execution remains
   disabled.

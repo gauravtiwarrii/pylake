@@ -12,10 +12,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.arena.catalog import MISSIONS, public_mission
-from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
+from app.arena.evaluator import EvaluationError, evaluate, practice
 from app.arena.models import (
     ArenaAuditEvent,
     ArenaMissionAuthoringEvent,
+    ArenaMissionSelectionEvent,
     ArenaMissionVersion,
     ArenaSubmission,
 )
@@ -73,6 +74,31 @@ def test_public_serialization_is_allowlist():
     public = public_mission(mission)
     assert "new_private_field" not in public
     assert not {"hint_levels", "expected_rows", "required_columns"}.intersection(public)
+
+
+def test_public_catalog_search_filters_pagination_and_cache_boundary(client):
+    client.headers.clear()
+    first = client.get("/api/v1/arena/catalog", params={"limit": 1})
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "public, max-age=30"
+    assert first.json()["total"] == 2
+    assert first.json()["next_offset"] == 1
+    second = client.get("/api/v1/arena/catalog", params={"limit": 1, "offset": 1})
+    assert second.status_code == 200
+    assert second.json()["next_offset"] is None
+    assert first.json()["missions"][0]["slug"] != second.json()["missions"][0]["slug"]
+    filtered = client.get("/api/v1/arena/catalog", params={
+        "q": "DUPLICATE", "category": "data quality", "difficulty": "junior engineer",
+    })
+    assert filtered.status_code == 200
+    assert [item["slug"] for item in filtered.json()["missions"]] == ["payment-duplicate-audit"]
+    assert client.get("/api/v1/arena/catalog", params={"offset": -1}).status_code == 422
+    assert client.get("/api/v1/arena/catalog", params={"limit": 51}).status_code == 422
+    for result in (first, second, filtered):
+        body = result.json()
+        for item in body["missions"]:
+            assert not {"latest_attempt", "completed", "protected_cases",
+                        "expected_rows", "reference_sql"}.intersection(item)
 
 
 def test_public_execution_never_generates_private_cases_or_rewards(client, monkeypatch):
@@ -217,8 +243,31 @@ def test_migration_evidence_triggers_and_non_destructive_rollback(tmp_path, monk
             VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','test',1,'{}','hash','v1',CURRENT_TIMESTAMP)"""))
         with pytest.raises(Exception, match="append-only"):
             db.execute(text("UPDATE arena_mission_versions SET fingerprint='tampered'"))
+        db.execute(text("""INSERT INTO arena_mission_selections (slug,version,updated_at)
+            VALUES ('test',1,CURRENT_TIMESTAMP)"""))
+        db.execute(text("""INSERT INTO arena_mission_selection_events
+            (id,slug,previous_version,selected_version,actor_clerk_id,created_at)
+            VALUES ('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','test',1,1,'author',CURRENT_TIMESTAMP)"""))
+        with pytest.raises(Exception, match="append-only"):
+            db.execute(text("UPDATE arena_mission_selection_events SET selected_version=2"))
     with pytest.raises(RuntimeError, match="cannot be downgraded"):
         command.downgrade(config, "20261204_0020")
+    engine.dispose()
+
+
+def test_empty_selection_migration_downgrades_and_reupgrades(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+
+    url = f"sqlite:///{tmp_path / 'empty-selection.db'}"
+    monkeypatch.setattr(get_settings(), "database_url", url)
+    config = Config("alembic.ini")
+    command.upgrade(config, "head")
+    command.downgrade(config, "20261205_0023")
+    command.upgrade(config, "head")
+    engine = create_engine(url)
+    with engine.connect() as db:
+        assert db.execute(text("SELECT count(*) FROM arena_mission_selections")).scalar() == 0
     engine.dispose()
 
 
@@ -363,5 +412,79 @@ def test_authoring_requires_independent_review_and_publishes_private_fixtures(cl
             slug="duplicate-reference-count", version=1
         ).one()
         version.fingerprint = "changed"
+        with pytest.raises(ValueError, match="append-only"):
+            db.commit()
+
+
+def test_version_selection_preserves_historical_attempts_and_is_author_only(client, monkeypatch):
+    import app.arena.authoring as authoring
+
+    monkeypatch.setattr(authoring, "get_settings", lambda: Settings(
+        arena_author_ids="user_integrity@example.com,user_reviewer@example.com"
+    ))
+    base = "/api/v1/arena/authoring"
+
+    def publish(title):
+        definition = _authoring_definition()
+        definition["title"] = title
+        draft = client.post(base + "/drafts", json={"definition": definition})
+        assert draft.status_code == 201, draft.text
+        url = base + "/drafts/" + draft.json()["id"]
+        assert client.post(url + "/request-review", json={"revision": 1}).status_code == 200
+        client.headers.update(bearer("reviewer@example.com", subject="user_reviewer@example.com"))
+        queue = client.get(base + "/reviews")
+        assert queue.status_code == 200
+        assert any(item["id"] == draft.json()["id"] for item in queue.json()["drafts"])
+        assert client.post(url + "/review", json={"revision": 1, "approved": True}).status_code == 200
+        client.headers.update(bearer("integrity@example.com", subject="user_integrity@example.com"))
+        result = client.post(url + "/publish", json={"revision": 1})
+        assert result.status_code == 200, result.text
+        return result.json()["version"]
+
+    assert publish("Original published title") == 1
+    first = client.post("/api/v1/arena/attempts", json={
+        "mission_slug": "duplicate-reference-count", "idempotency_key": str(uuid4()),
+    })
+    assert first.status_code == 201
+    assert first.json()["mission_version"] == 1
+    assert publish("Second published title") == 2
+    second = client.post("/api/v1/arena/attempts", json={
+        "mission_slug": "duplicate-reference-count", "idempotency_key": str(uuid4()),
+    })
+    assert second.status_code == 201
+    assert second.json()["mission_version"] == 2
+    versions_url = base + "/versions/duplicate-reference-count"
+    history = client.get(versions_url)
+    assert history.status_code == 200
+    assert history.json()["selected_version"] == 2
+    assert {item["version"] for item in history.json()["versions"]} == {1, 2}
+    assert "reference_sql" not in json.dumps(history.json())
+    assert client.post(versions_url + "/select", json={"version": 3, "expected_version": 2}).status_code == 404
+    client.headers.update(bearer("ordinary@example.com"))
+    assert client.get(versions_url).status_code == 403
+    assert client.post(versions_url + "/select", json={"version": 1, "expected_version": 2}).status_code == 403
+    client.headers.update(bearer("integrity@example.com", subject="user_integrity@example.com"))
+    with ThreadPoolExecutor(2) as pool:
+        selections = list(pool.map(
+            lambda _: client.post(versions_url + "/select", json={"version": 1, "expected_version": 2}),
+            range(2),
+        ))
+    assert sorted(item.status_code for item in selections) == [200, 409]
+    assert client.post(versions_url + "/select", json={"version": 2, "expected_version": 2}).status_code == 409
+    catalog = client.get("/api/v1/arena/missions").json()["missions"]
+    assert next(item for item in catalog if item["slug"] == "duplicate-reference-count")["title"] == "Original published title"
+    discovery = client.get("/api/v1/arena/catalog", params={"q": "duplicate-reference-count"}).json()
+    assert discovery["missions"][0]["title"] == "Original published title"
+    third = client.post("/api/v1/arena/attempts", json={
+        "mission_slug": "duplicate-reference-count", "idempotency_key": str(uuid4()),
+    })
+    assert third.status_code == 201
+    assert third.json()["mission_version"] == 1
+    assert client.get("/api/v1/arena/attempts/" + first.json()["id"]).json()["mission"]["version"] == 1
+    assert client.get("/api/v1/arena/attempts/" + second.json()["id"]).json()["mission"]["version"] == 2
+    with client.arena_factory() as db:
+        events = db.query(ArenaMissionSelectionEvent).order_by(ArenaMissionSelectionEvent.created_at).all()
+        assert [(item.previous_version, item.selected_version) for item in events] == [(0, 1), (1, 2), (2, 1)]
+        events[-1].selected_version = 2
         with pytest.raises(ValueError, match="append-only"):
             db.commit()

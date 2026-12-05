@@ -27,20 +27,27 @@ are not implemented or accepted.
   is absent; do not grant rights from workspace membership.
 - [x] Add authenticated draft, validation, independent-review, and publish
   APIs; published versions remain immutable. Rollback UI/API is still pending.
-- [ ] Add authoring UI with explicit draft/published state and validation errors.
+- [x] Add authoring UI with explicit draft/published state and validation errors.
 - [x] Test fail-closed authorization, independent review, publication, private
   fixture serialization, and historical attempt grading.
 - [x] Add an explicit concurrent-publish regression: exactly one request
   publishes a reviewed draft and the competing request conflicts.
-- [ ] Add rollback-selection regression tests.
+- [x] Add rollback-selection regression tests. Migration 0024 stores the active
+  version separately from immutable definitions and records append-only selection
+  events; concurrent selection and historical-attempt checks pass on SQLite.
 - [ ] Enable production author approval only after reference evaluation runs in
   the reviewed isolated worker.
 
 ## Phase 2 - Versioned evaluator registry and 70 Easy/Medium missions
 
+- [x] Route the existing SQL evaluator through an exact type/version registry
+  with bounded input and checked practice/submission outcomes. Frozen V1
+  definitions retain their explicit compatibility exception; unknown versions
+  fail closed.
 - [ ] Define typed evaluator contracts, version dispatch, input/output schemas,
-  deterministic grading semantics, and safe failure behavior.
-- [ ] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
+  deterministic grading semantics, and safe failure behavior for every planned
+  evaluator family and the full outcome contract.
+- [x] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
   as a new evaluator version.
 - [ ] Implement and verify the 30 Easy and 40 Medium missions from the
   [catalog](ARENA_V3_MISSION_CATALOG.md).
@@ -61,8 +68,8 @@ are not implemented or accepted.
 
 ## Phase 4 - Discovery, workbench, learning, and portfolio
 
-- [ ] Add paginated, searchable catalog APIs with filters and cache-safe public
-  metadata.
+- [x] Add a paginated, searchable public catalog API with category/difficulty
+  filters and cache-safe metadata; connect mission-board search and pagination.
 - [ ] Extend the existing workbench rather than replacing Monaco or its
   serialized autosave and queue protocols.
 - [ ] Add real, evidence-backed skill progress and achievement data; display an

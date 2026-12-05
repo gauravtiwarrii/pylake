@@ -7,9 +7,20 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.arena.catalog import get_mission
-from app.arena.models import ArenaMissionVersion
+from app.arena.models import ArenaMissionSelection, ArenaMissionVersion
 
 EVALUATOR_VERSION = "sql-result-v2"
+
+
+def selected_version(db, slug):
+    selection = db.get(ArenaMissionSelection, slug)
+    if selection:
+        return selection.version
+    latest = db.query(ArenaMissionVersion.version).filter_by(slug=slug).order_by(
+        ArenaMissionVersion.version.desc()
+    ).first()
+    current = get_mission(slug)
+    return max(latest[0] if latest else 0, current["version"] if current else 0)
 
 
 def fingerprint(value) -> str:
@@ -19,14 +30,9 @@ def fingerprint(value) -> str:
 def mission_version(db, slug, version=None):
     current = get_mission(slug)
     if version is None:
-        latest = db.query(ArenaMissionVersion).filter_by(slug=slug).order_by(
-            ArenaMissionVersion.version.desc()
-        ).first()
-        if latest and (not current or latest.version >= current["version"]):
-            return latest
-        if not current:
+        version = selected_version(db, slug)
+        if not version:
             raise HTTPException(404, "Mission is unavailable.")
-        version = current["version"]
     stored = db.query(ArenaMissionVersion).filter_by(slug=slug, version=version).first()
     if stored:
         return stored

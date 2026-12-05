@@ -135,7 +135,7 @@ def work_once(factory=SessionLocal):
     started = monotonic()
     error = None
     try:
-        result = evaluate(mission["slug"], sql, seed=seed, mission=mission, evaluator_version=evaluator_version) if mode == "submit" else practice(mission, sql, tests=mode == "tests")
+        result = evaluate(mission["slug"], sql, seed=seed, mission=mission, evaluator_version=evaluator_version) if mode == "submit" else practice(mission, sql, tests=mode == "tests", evaluator_version=evaluator_version)
     except ExecutionUnavailable:
         result, error = None, "EXECUTION_UNAVAILABLE"
     except EvaluationError as exc:

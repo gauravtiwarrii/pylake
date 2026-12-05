@@ -5,7 +5,10 @@ implemented behavior. Current behavior is identified separately.
 
 ## Current evaluator
 
-The legacy catalog uses `sql-result-v2`. It validates read-only SQL, restricts
+The legacy catalog uses `sql-result-v2`. It now resolves through an exact
+`(type, version)` registry with bounded SQL input and validated SQL practice and
+submission results. Only the two frozen V1 missions may omit the type field;
+unknown pairs fail closed. It validates read-only SQL, restricts
 reads to the mission's supplied table, executes in a disposable child process,
 compares exact output columns/rows for public and generated protected cases,
 and records the evaluator version with evidence. The new authoring API can

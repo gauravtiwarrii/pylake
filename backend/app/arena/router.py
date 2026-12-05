@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ from app.api.dependencies import get_current_user
 from app.arena.catalog import COMING_SOON, MISSIONS, public_mission
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
 from app.arena.models import (
-    ArenaAttempt, ArenaEvaluationJob, ArenaMissionVersion, ArenaSubmission,
+    ArenaAttempt, ArenaEvaluationJob, ArenaMissionSelection, ArenaMissionVersion, ArenaSubmission,
     ArenaDraftRevision, ArenaAuditEvent, ArenaXPTransaction,
 )
 from app.arena.versioning import fingerprint, mission_version
@@ -91,6 +91,12 @@ def _available_missions(db):
         current = definitions.get(version.slug)
         if current is None or version.version > current["version"]:
             definitions[version.slug] = version.definition
+    for selection in db.query(ArenaMissionSelection).all():
+        stored = db.query(ArenaMissionVersion).filter_by(
+            slug=selection.slug, version=selection.version
+        ).first()
+        if stored:
+            definitions[selection.slug] = stored.definition
     return list(definitions.values())
 
 
@@ -106,6 +112,33 @@ def _lock_attempt(db, user, attempt_id):
         raise HTTPException(404, "Arena attempt not found.")
     db.expire_all()
     return _owned_attempt(db, user, attempt_id)
+
+
+@router.get("/catalog")
+def catalog(
+    response: Response,
+    q: str = Query("", max_length=100),
+    category: str = Query("", max_length=100),
+    difficulty: str = Query("", max_length=50),
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Cache-safe public mission discovery with no account or grading fields."""
+    search = q.strip().casefold()
+    category_filter = category.strip().casefold()
+    difficulty_filter = difficulty.strip().casefold()
+    matches = [mission for mission in _available_missions(db)
+               if (not search or search in " ".join(str(mission.get(field, "")) for field in (
+                   "slug", "title", "category", "summary")).casefold())
+               and (not category_filter or mission["category"].casefold() == category_filter)
+               and (not difficulty_filter or mission["difficulty"].casefold() == difficulty_filter)]
+    matches.sort(key=lambda item: (item["difficulty_rank"], item["title"].casefold(), item["slug"]))
+    total = len(matches)
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return {"missions": [public_mission(item) for item in matches[offset:offset + limit]],
+            "total": total, "limit": limit, "offset": offset,
+            "next_offset": offset + limit if offset + limit < total else None}
 
 
 @router.get("/missions")
@@ -365,7 +398,8 @@ def _practice_attempt(db, user, attempt_id, payload, *, tests):
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
     db.commit()
     try:
-        return practice(definition.definition, payload.sql, tests=tests)
+        return practice(definition.definition, payload.sql, tests=tests,
+                        evaluator_version=definition.evaluator_version)
     except ExecutionUnavailable as error:
         raise HTTPException(503, str(error)) from None
     except EvaluationError as error:

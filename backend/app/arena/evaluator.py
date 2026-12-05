@@ -9,8 +9,11 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import dataclass
+from typing import Callable, Literal
 
 import sqlglot
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from app.arena.catalog import get_mission
 from app.arena.protected_cases import generate_cases
@@ -25,6 +28,69 @@ class EvaluationError(ValueError):
 
 class ExecutionUnavailable(EvaluationError):
     pass
+
+
+class SqlSubmissionInput(BaseModel):
+    sql: str = Field(min_length=1, max_length=20_000)
+
+
+class SqlCriteria(BaseModel):
+    public_example: bool
+    protected_cases: bool
+    output_contract: bool
+    safe_execution: bool
+
+
+class SqlSubmissionOutcome(BaseModel):
+    mode: Literal["submit"]
+    score: int = Field(ge=0, le=100)
+    passed: bool
+    feedback: str = Field(max_length=1000)
+    criteria: SqlCriteria
+    columns: list[str] = Field(max_length=20)
+    rows: list[list] = Field(max_length=50)
+
+    @model_validator(mode="after")
+    def consistent_grading(self):
+        checks = self.criteria
+        expected_pass = all((checks.public_example, checks.protected_cases,
+                             checks.output_contract, checks.safe_execution))
+        expected_score = (40 if checks.public_example else 0) + (
+            30 if checks.protected_cases else 0) + (
+            20 if checks.output_contract else 0) + (10 if checks.safe_execution else 0)
+        if self.passed != expected_pass or self.score != expected_score:
+            raise ValueError("Inconsistent SQL grading result")
+        return self
+
+
+class SqlPracticeOutcome(BaseModel):
+    mode: Literal["run", "tests"]
+    score: None
+    passed: bool | None
+    feedback: str = Field(max_length=1000)
+    criteria: dict[str, bool]
+    columns: list[str] = Field(max_length=20)
+    rows: list[list] = Field(max_length=200)
+    runtime_ms: int = Field(ge=0)
+    xp_awarded: Literal[0]
+
+    @model_validator(mode="after")
+    def practice_never_grades_run(self):
+        if self.mode == "run" and (self.passed is not None or self.criteria):
+            raise ValueError("Public run cannot grade")
+        if self.mode == "tests" and self.passed is None:
+            raise ValueError("Practice tests need a result")
+        return self
+
+
+@dataclass(frozen=True)
+class EvaluatorContract:
+    evaluator_type: str
+    version: str
+    input_schema: type[BaseModel]
+    outcome_schema: type[BaseModel]
+    practice_schema: type[BaseModel]
+    run: Callable
 
 
 _slots = threading.BoundedSemaphore(2)
@@ -78,25 +144,25 @@ def _query(mission, sql):
         raise EvaluationError("SQL could not be parsed.") from error
 
 
-def practice(mission, sql, *, tests=False):
+def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
+    contract = _resolve_contract(mission, evaluator_version)
+    sql = _validated_sql(contract, sql)
     started = time.monotonic()
     columns, rows = _execute(mission, mission["rows"], _query(mission, sql))
-    contract = columns == mission["expected_columns"]
-    passed = contract and rows == mission["expected_rows"]
-    return {"mode": "tests" if tests else "run", "score": None, "passed": passed if tests else None,
+    output_contract = columns == mission["expected_columns"]
+    passed = output_contract and rows == mission["expected_rows"]
+    result = {"mode": "tests" if tests else "run", "score": None, "passed": passed if tests else None,
             "feedback": ("Public practice checks passed." if passed else "Public practice checks failed. Check the output contract and business requirements.") if tests else "Public example executed. Submit Solution to verify completion.",
-            "criteria": {"public_example": passed, "output_contract": contract} if tests else {},
+            "criteria": {"public_example": passed, "output_contract": output_contract} if tests else {},
             "columns": columns, "rows": rows, "runtime_ms": round((time.monotonic() - started) * 1000),
             "xp_awarded": 0}
+    try:
+        return contract.practice_schema.model_validate(result).model_dump()
+    except ValidationError:
+        raise EvaluationError("The evaluator returned an invalid practice result.") from None
 
 
-def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | None = None,
-             evaluator_version=EVALUATOR_VERSION) -> dict:
-    if evaluator_version != EVALUATOR_VERSION:
-        raise ExecutionUnavailable("The historical evaluator is unavailable; submission is disabled.")
-    mission = mission or get_mission(slug)
-    if not mission:
-        raise EvaluationError("Mission is unavailable.")
+def _evaluate_sql(slug: str, sql: str, *, seed: str | None, mission: dict) -> dict:
     query = _query(mission, sql)
     public_columns, public_rows = _execute(mission, mission["rows"], query)
     contract = public_columns == mission["expected_columns"]
@@ -129,3 +195,51 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
             "feedback": "Published and protected cases passed." if passed else "Some checks failed. Recheck the output columns, filtering, grouping and ordering for unseen data.",
             "criteria": {"public_example": public_passed, "protected_cases": hidden_passed, "output_contract": contract, "safe_execution": True},
             "columns": public_columns, "rows": public_rows[:50]}
+
+
+_REGISTRY = {
+    (EVALUATOR_VERSION, EVALUATOR_VERSION): EvaluatorContract(
+        evaluator_type=EVALUATOR_VERSION,
+        version=EVALUATOR_VERSION,
+        input_schema=SqlSubmissionInput,
+        outcome_schema=SqlSubmissionOutcome,
+        practice_schema=SqlPracticeOutcome,
+        run=_evaluate_sql,
+    ),
+}
+
+
+def _resolve_contract(mission: dict, evaluator_version: str) -> EvaluatorContract:
+    declared = mission.get("evaluator_type")
+    if declared is None and mission.get("slug") in {
+        "customer-retention-sql", "payment-duplicate-audit"
+    } and mission.get("version") == 1:
+        # Frozen v1 catalog predates the type field. Do not apply this exception
+        # to new missions or later versions.
+        declared = EVALUATOR_VERSION
+    contract = _REGISTRY.get((declared, evaluator_version))
+    if contract is None:
+        raise ExecutionUnavailable("The mission evaluator version is unavailable; execution is disabled.")
+    return contract
+
+
+def _validated_sql(contract: EvaluatorContract, sql: str) -> str:
+    try:
+        request = contract.input_schema.model_validate({"sql": sql})
+    except ValidationError:
+        raise EvaluationError("SQL must contain 1 to 20,000 characters.") from None
+    return request.sql
+
+
+def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | None = None,
+             evaluator_version=EVALUATOR_VERSION) -> dict:
+    mission = mission or get_mission(slug)
+    if not mission:
+        raise EvaluationError("Mission is unavailable.")
+    contract = _resolve_contract(mission, evaluator_version)
+    sql = _validated_sql(contract, sql)
+    result = contract.run(slug, sql, seed=seed, mission=mission)
+    try:
+        return contract.outcome_schema.model_validate(result).model_dump()
+    except ValidationError:
+        raise EvaluationError("The evaluator returned an invalid result.") from None
