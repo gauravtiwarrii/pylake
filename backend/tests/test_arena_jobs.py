@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import timedelta, timezone
+from threading import Event
 from uuid import uuid4
 
 from app.arena import jobs
@@ -7,7 +8,9 @@ from app.arena.models import ArenaEvaluationJob
 from app.models.entities import utcnow
 from app.core.config import get_settings
 from clerk_sessions import bearer
-from test_arena_integrity import client, start, save
+from test_arena_integrity import start, save
+
+pytest_plugins = ("test_arena_integrity",)
 
 
 def enqueue(client, url, mode="submit", key=None):
@@ -102,6 +105,55 @@ def test_reclaimed_job_rejects_old_worker_result(client, monkeypatch):
     assert result["result"]["feedback"] != "stale worker result"
     assert client.get(url + "/submissions").json()["submissions"] == []
     assert client.get("/api/v1/arena/dashboard").json()["xp"] == 0
+
+
+def test_lease_renewal_is_fenced_by_token_expiry_and_cancellation(client):
+    url = start(client)
+    save(client, url).raise_for_status()
+    job = enqueue(client, url, "run").json()
+    with client.arena_factory() as db:
+        record = db.query(ArenaEvaluationJob).one()
+        record.status = "RUNNING"
+        record.claim_token = "current-worker"
+        record.lease_until = utcnow() + timedelta(seconds=1)
+        db.commit()
+        record_id = record.id
+    assert not jobs.renew_job_lease(client.arena_factory, record_id, "old-worker")
+    assert jobs.renew_job_lease(client.arena_factory, record_id, "current-worker")
+    with client.arena_factory() as db:
+        current = db.get(ArenaEvaluationJob, record_id)
+        assert current.lease_until.replace(tzinfo=timezone.utc) > utcnow() + timedelta(seconds=30)
+        current.lease_until = utcnow() - timedelta(seconds=1)
+        db.commit()
+    assert not jobs.renew_job_lease(client.arena_factory, record_id, "current-worker")
+    assert client.post("/api/v1/arena/jobs/" + job["id"] + "/cancel").status_code == 200
+    assert not jobs.renew_job_lease(client.arena_factory, record_id, "current-worker")
+
+
+def test_slow_evaluation_renews_lease_before_result(client, monkeypatch):
+    url = start(client)
+    save(client, url).raise_for_status()
+    job = enqueue(client, url, "run").json()
+    renewed = Event()
+    real_renew = jobs.renew_job_lease
+    monkeypatch.setattr(jobs, "JOB_HEARTBEAT_SECONDS", 0.01)
+
+    def record_renewal(*args):
+        result = real_renew(*args)
+        if result:
+            renewed.set()
+        return result
+
+    def slow_practice(*args, **kwargs):
+        assert renewed.wait(5)
+        return {"feedback": "renewed evaluation"}
+
+    monkeypatch.setattr(jobs, "renew_job_lease", record_renewal)
+    monkeypatch.setattr(jobs, "practice", slow_practice)
+    assert jobs.work_once(client.arena_factory)
+    result = client.get("/api/v1/arena/jobs/" + job["id"]).json()
+    assert result["status"] == "SUCCEEDED"
+    assert result["result"]["feedback"] == "renewed evaluation"
 
 
 def test_global_worker_capacity_and_user_admission(client):

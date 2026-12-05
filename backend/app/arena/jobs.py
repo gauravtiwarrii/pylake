@@ -2,6 +2,7 @@
 from datetime import timedelta
 import logging
 import secrets
+from threading import Event, Thread
 from time import monotonic
 from typing import Literal
 from uuid import UUID
@@ -24,6 +25,8 @@ from app.models.entities import User, utcnow
 router = APIRouter(prefix="/arena", tags=["engineering arena jobs"])
 logger = logging.getLogger("pylake.arena.jobs")
 ACTIVE = ("QUEUED", "RUNNING")
+JOB_LEASE_SECONDS = 60
+JOB_HEARTBEAT_SECONDS = 20
 
 
 class Enqueue(BaseModel):
@@ -97,6 +100,19 @@ def cancel_job(job_id: UUID, db: Session = Depends(get_db), user: User = Depends
     return payload(job)
 
 
+def renew_job_lease(factory, job_id: UUID, claim_token: str) -> bool:
+    """Extend only the current, unexpired worker claim in a new transaction."""
+    now = utcnow()
+    with factory() as db:
+        changed = db.query(Job).filter(
+            Job.id == job_id, Job.status == "RUNNING", Job.claim_token == claim_token,
+            Job.lease_until >= now,
+        ).update({Job.lease_until: now + timedelta(seconds=JOB_LEASE_SECONDS)},
+                 synchronize_session=False)
+        db.commit()
+        return changed == 1
+
+
 def work_once(factory=SessionLocal):
     """Claim one job; compute outside a transaction; fence stale worker results."""
     now = utcnow()
@@ -122,7 +138,7 @@ def work_once(factory=SessionLocal):
             return True
         changed = db.query(Job).filter(Job.id == job.id, eligible).update(
             {Job.status: "RUNNING", Job.claim_token: token, Job.tries: Job.tries + 1,
-             Job.lease_until: now + timedelta(seconds=60)}, synchronize_session=False)
+             Job.lease_until: now + timedelta(seconds=JOB_LEASE_SECONDS)}, synchronize_session=False)
         if changed != 1:
             db.rollback()
             return True
@@ -132,6 +148,21 @@ def work_once(factory=SessionLocal):
         definition = db.get(ArenaMissionVersion, job.mission_version_id)
         mission, evaluator_version = definition.definition, definition.evaluator_version
         mode, sql, seed = job.mode, job.sql_text, job.evaluation_seed
+    stopped = Event()
+
+    def heartbeat():
+        while not stopped.wait(JOB_HEARTBEAT_SECONDS):
+            try:
+                if not renew_job_lease(factory, job_id, token):
+                    return
+            except Exception:
+                # A missed renewal is recoverable through the existing fenced
+                # claim path; never log the token, SQL, or fixture data.
+                logger.error("evaluation_id=%s lease renewal failed", job_id)
+                return
+
+    keeper = Thread(target=heartbeat, name="arena-job-heartbeat", daemon=True)
+    keeper.start()
     started = monotonic()
     error = None
     try:
@@ -144,6 +175,9 @@ def work_once(factory=SessionLocal):
     except Exception:
         # No SQL, fixtures, user content, or internal error text in job output/logs.
         result, error = None, "EVALUATION_FAILED"
+    finally:
+        stopped.set()
+        keeper.join(timeout=5)
     with factory() as db:
         user = db.get(User, user_id)
         attempt = _lock_attempt(db, user, attempt_id)
