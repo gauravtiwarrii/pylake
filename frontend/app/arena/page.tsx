@@ -255,7 +255,7 @@ export default function EngineeringArenaPage() {
   return <main className={styles.arena}>
     <header className={styles.topbar}>
       <Link href="/workspaces" className={styles.brand}><span className={styles.brandmark}><Braces size={18} /></span><span>PyLake <i>/</i> Arena</span></Link>
-      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/competitions">Competitions</Link><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
+      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/career">Pathways</Link><Link href="/arena/competitions">Competitions</Link><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
       <span className={styles.online}><span /> ENGINEERING PRACTICE</span>
     </header>
 
