@@ -49,8 +49,17 @@ are not implemented or accepted.
   evaluator family and the full outcome contract.
 - [x] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
   as a new evaluator version.
+- [x] Extend the supported SQL evaluator with strict Pydantic input/output
+  contracts, duplicate-safe exact registration, measured runtime, ledger-derived
+  XP delta, multi-table read-only SQL, seed-versioned fixtures, and safe
+  mission-specific guidance. The two frozen V1 grading paths remain intact.
+- [x] Implement 30 Easy and 32 SQL-evaluable Medium missions in the development
+  catalog with public examples, reference SQL, protected seeded inputs,
+  progressive hints, XP policies, and grading matrices.
 - [ ] Implement and verify the 30 Easy and 40 Medium missions from the
-  [catalog](ARENA_V3_MISSION_CATALOG.md).
+  [catalog](ARENA_V3_MISSION_CATALOG.md). Eight Medium missions (m045,
+  m058–m061, m065–m066, m070) need artifact, stateful, scheduling, or measured
+  performance evaluators and remain unavailable.
 - [ ] For every mission, add public examples, reference implementation, invalid
   inputs, adversarial cases, randomized fixtures, deterministic reproduction,
   and version compatibility coverage.
@@ -59,7 +68,9 @@ are not implemented or accepted.
 ## Phase 3 - Isolated labs and 30 Hard missions
 
 - [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
-  cleanup, and a deny-by-default boundary from ordinary workspaces.
+  cleanup, and a deny-by-default boundary from ordinary workspaces. Additive
+  migration 0025, durable lease/events, and a digest-pinned Docker adapter
+  exist; container isolation and independent review remain unverified.
 - [ ] Do not execute arbitrary Python, shell, or user pipelines on the API host.
 - [ ] Implement verified incident/recovery and end-to-end hard missions only
   after their disposable lab boundary is reviewed.
@@ -73,11 +84,15 @@ are not implemented or accepted.
 - [ ] Extend the existing workbench rather than replacing Monaco or its
   serialized autosave and queue protocols.
 - [ ] Add real, evidence-backed skill progress and achievement data; display an
-  explicit unavailable state when evidence is absent.
+  explicit unavailable state when evidence is absent. Dashboard skill coverage
+  and achievements now derive from XP and passing submissions and the UI shows
+  the absence of evidence; broader progression remains.
 - [ ] Add an Arena mentor whose context excludes hidden fixtures, expected
   outputs, credentials, and other users' data.
 - [ ] Implement portfolio, career, and competition features only with verified
-  event records; do not introduce mock leaderboards or metrics.
+  event records; do not introduce mock leaderboards or metrics. An owner-scoped
+  portfolio endpoint and UI now list passing versioned submissions; career and
+  competition infrastructure remain pending.
 
 ## Phase 5 - Release verification
 

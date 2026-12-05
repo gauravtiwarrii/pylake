@@ -8,7 +8,7 @@ missions remain in the roadmap until their own evaluator contracts exist.
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from random import Random
 

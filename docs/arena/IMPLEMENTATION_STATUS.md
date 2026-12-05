@@ -1,5 +1,59 @@
 # Engineering Arena implementation status
 
+## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
+
+From baseline `9e24b06`, the development catalog now contains 30 Easy and 32
+Medium additions, plus the two unchanged V1 missions (64 runnable development
+definitions). Each new entry has a catalog-matched business brief, public
+synthetic schema and example, starter SQL, private reference SQL, two
+seed-versioned protected cases, five progressive hints, XP policy, and safe
+criterion-specific feedback. The published IDs and test states are recorded in
+[the mission manifest](ARENA_V3_MISSION_MANIFEST.json). The eight remaining
+Medium briefs (m045, m058–m061, m065–m066, m070) cannot be faithfully graded
+by SQL result comparison and are not in the runnable catalog. All 30 Hard
+missions remain unpublished.
+
+The `sql-result-v2` implementation now accepts mission-owned multi-table
+fixtures, enforces strict input and result schemas, registers exact
+type/version pairs without replacement, measures runtime, and reports XP from
+the actual ledger insertion. The V1 generator paths and stored evidence remain
+unchanged. Bad evaluator or generator versions fail closed. Public payloads
+exclude private rows, expected results, reference SQL, and hints. The Arena
+page displays multi-table schemas and mission starter SQL. An owner-scoped
+portfolio lists only passing versioned submissions; dashboard skill coverage
+and achievements derive from persisted XP and passing evidence. The
+competition leaderboard remains unavailable.
+
+Additive migration 0025 introduces durable, owner-scoped lab leases and
+append-only lifecycle events. The candidate digest-pinned Docker runner sets
+non-root identity, network denial, read-only root filesystem, bounded scratch,
+CPU/memory/pid limits, no capabilities, timeout/cancellation, and cleanup.
+Its adapter is **not wired into production execution**. The existing production
+gate stays closed until the isolated host, actual container adversarial tests,
+PostgreSQL acceptance, and independent security review are complete.
+
+Changed areas: `backend/app/arena/{catalog,easy_missions,medium_missions,
+evaluator,sql_worker,router,jobs,models,lab_broker,isolated_runtime}.py`,
+`backend/arena_sandbox/`, Alembic `20261205_0025`, Arena tests, the Arena page,
+mission catalog/manifest, evaluation specification, release checklist, and
+this tracker. No prior mission version, attempt, submission, or XP record was
+rewritten.
+
+Verification so far: all 30 Easy and 32 Medium references passed the actual
+evaluator with fixed seeds; hardcoded public outputs and incorrect submissions
+failed as expected. Reproducibility and seed variation passed the per-mission
+matrices. The combined Arena regression passed after fixing an append-only
+submission update exposed by the XP outcome change. The isolated runtime
+unit/SQLite migration checks passed, including 0025 downgrade/re-upgrade.
+Full backend/frontend regressions are being rerun for this continuation and
+are recorded in [the test report](ARENA_V3_TEST_REPORT.md). `docker info`
+cannot reach `npipe:////./pipe/dockerDesktopLinuxEngine`; disposable
+PostgreSQL verification through 0025 and live isolation tests are unverified.
+Authenticated Clerk browser acceptance is also pending. Next: implement typed
+artifact/stateful evaluator families for the eight Medium briefs, then verify
+their grading matrices; production Hard labs wait on the reviewed isolation
+boundary.
+
 ## Phase 1 authoring continuation — 2026-12-05
 
 Added `/arena/authoring`, backed by the allowlisted authoring API, with a

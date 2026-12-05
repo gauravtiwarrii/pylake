@@ -162,7 +162,8 @@ def work_once(factory=SessionLocal):
                 job.status, job.error_code, job.result = "FAILED", "DRAFT_CHANGED", None
             else:
                 definition = db.get(ArenaMissionVersion, job.mission_version_id)
-                complete_submission(db, user, attempt, definition, seed, result)
+                completed = complete_submission(db, user, attempt, definition, seed, result)
+                job.result = completed["result"]
         db.commit()
     logger.info("evaluation_id=%s mode=%s duration_ms=%s outcome=%s", job_id, mode,
                 round((monotonic() - started) * 1000), error or "completed")

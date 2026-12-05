@@ -1,13 +1,14 @@
 # Arena API
 
-Prefix: `/api/v1/arena`. All endpoints require a valid Clerk bearer token. Other
+Prefix: `/api/v1/arena`. All endpoints except `/catalog` require a valid Clerk bearer token. Other
 users' attempt identifiers return 404. UUIDs are untrusted identifiers, not access.
 
 | Method and path | Request / behavior |
 |---|---|
 | GET `/catalog` | Public, cache-safe metadata with `q`, exact `category`/`difficulty`, `limit` 1–50 (default 10), and `offset` >= 0; returns `total` and `next_offset` without account or private grading fields |
 | GET `/missions` | Stored published definitions, public data, account completion and latest attempts |
-| GET `/dashboard` | Account-backed XP, rank, completion/activity, recent attempts and recommendation; unavailable features remain empty |
+| GET `/dashboard` | Account-backed XP, level, skill coverage, achievements, completion/activity, recent attempts and recommendation; competition data remains unavailable |
+| GET `/portfolio` | Owner-scoped passing, versioned submission evidence; `limit` 1–50 (default 20), `offset` >= 0; returns score, evaluator version, assistance flag, fingerprint and verification time |
 | POST `/attempts` | `{mission_slug, idempotency_key: UUID}`; creates or replays an attempt; same key for another mission returns 409 |
 | GET `/attempts/{id}` | Draft/status/revision and the exact historical public mission definition |
 | PATCH `/attempts/{id}` | `{sql, revision}`; compare-and-swap save; max 20,000 characters; stale/finalized writes 409; missing revision 422 |
@@ -24,7 +25,9 @@ when the attempt is locked. New clients should always send the revision they
 reviewed. Revisionless PATCH is intentionally rejected to prevent lost updates.
 
 Run/test responses include mode, public rows/columns, feedback, criteria,
-runtime_ms and xp_awarded=0. Submit responses include the attempt projection,
+runtime_ms and xp_awarded=0. Submit outcomes include measured `runtime_ms`,
+safe criterion feedback, and the XP ledger delta; a repeat submit reports zero
+new XP. Submit responses include the attempt projection,
 result and submission (ID, revision, SQL, fingerprint, evaluator version,
 assisted, hint level, timestamp). Evaluation seeds and private rows are never
 response fields. Legacy completed attempts may return stored feedback without a

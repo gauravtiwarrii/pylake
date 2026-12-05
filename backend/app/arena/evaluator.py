@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Callable, Literal
 
 import sqlglot
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.arena.catalog import get_mission
 from app.arena.protected_cases import generate_cases
@@ -31,10 +31,12 @@ class ExecutionUnavailable(EvaluationError):
 
 
 class SqlSubmissionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     sql: str = Field(min_length=1, max_length=20_000)
 
 
 class SqlCriteria(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     public_example: bool
     protected_cases: bool
     output_contract: bool
@@ -42,6 +44,7 @@ class SqlCriteria(BaseModel):
 
 
 class SqlSubmissionOutcome(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["submit"]
     score: int = Field(ge=0, le=100)
     passed: bool
@@ -49,6 +52,8 @@ class SqlSubmissionOutcome(BaseModel):
     criteria: SqlCriteria
     columns: list[str] = Field(max_length=20)
     rows: list[list] = Field(max_length=50)
+    runtime_ms: int = Field(ge=0)
+    xp_awarded: Literal[0]
 
     @model_validator(mode="after")
     def consistent_grading(self):
@@ -64,6 +69,7 @@ class SqlSubmissionOutcome(BaseModel):
 
 
 class SqlPracticeOutcome(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["run", "tests"]
     score: None
     passed: bool | None
@@ -96,7 +102,7 @@ class EvaluatorContract:
 _slots = threading.BoundedSemaphore(2)
 
 
-def _execute(mission: dict, rows: list[list], sql: str) -> tuple[list[str], list[list]]:
+def _execute(mission: dict, rows: list[list] | dict[str, list[list]], sql: str) -> tuple[list[str], list[list]]:
     if get_settings().app_env.lower() not in {"local", "development", "test"}:
         raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
     if not _slots.acquire(blocking=False):
@@ -106,7 +112,10 @@ def _execute(mission: dict, rows: list[list], sql: str) -> tuple[list[str], list
             # Do not inherit database, AI, Clerk or storage credentials.
             env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
             env.update({"TEMP": workdir, "TMP": workdir, "TMPDIR": workdir, "HOME": workdir})
-            payload = {"mission": {key: mission[key] for key in ("columns", "table")}, "rows": rows, "sql": sql}
+            source = ({"tables": [{"table": table["table"], "columns": table["columns"]}
+                                   for table in mission["tables"]]} if mission.get("tables") else
+                      {key: mission[key] for key in ("columns", "table")})
+            payload = {"mission": source, "rows": rows, "sql": sql}
             try:
                 process = subprocess.run(
                     [sys.executable, "-I", str(Path(__file__).with_name("sql_worker.py"))],
@@ -134,8 +143,11 @@ def _query(mission, sql):
         tables, _ = validate_read_only_sql(sql)
     except SQLValidationError as error:
         raise EvaluationError(str(error)) from error
-    if set(name.lower() for name in tables) != {mission["table"].lower()}:
-        raise EvaluationError(f"Use the supplied {mission['table']} table to complete this mission.")
+    allowed = ({table["table"].lower() for table in mission["tables"]} if mission.get("tables")
+               else {mission["table"].lower()})
+    referenced = {name.lower() for name in tables}
+    if not referenced or not referenced.issubset(allowed):
+        raise EvaluationError("Use only the supplied mission tables to complete this mission.")
     # DuckDB resolves aliases/types; requiring literal column tokens here would
     # incorrectly reject equivalent SELECT * and derived-table solutions.
     try:
@@ -148,7 +160,7 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
     started = time.monotonic()
-    columns, rows = _execute(mission, mission["rows"], _query(mission, sql))
+    columns, rows = _execute(mission, _public_rows(mission), _query(mission, sql))
     output_contract = columns == mission["expected_columns"]
     passed = output_contract and rows == mission["expected_rows"]
     result = {"mode": "tests" if tests else "run", "score": None, "passed": passed if tests else None,
@@ -164,7 +176,7 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
 
 def _evaluate_sql(slug: str, sql: str, *, seed: str | None, mission: dict) -> dict:
     query = _query(mission, sql)
-    public_columns, public_rows = _execute(mission, mission["rows"], query)
+    public_columns, public_rows = _execute(mission, _public_rows(mission), query)
     contract = public_columns == mission["expected_columns"]
     public_passed = contract and public_rows == mission["expected_rows"]
     hidden_passed = False
@@ -181,6 +193,19 @@ def _evaluate_sql(slug: str, sql: str, *, seed: str | None, mission: dict) -> di
                     if hidden_columns != mission["expected_columns"] or hidden_rows != case["expected_rows"]:
                         hidden_passed = False
                         break
+            elif mission.get("generator_version"):
+                if not mission.get("reference_sql"):
+                    raise ExecutionUnavailable("The mission's reference evaluator is unavailable.")
+                reference = _query(mission, mission["reference_sql"])
+                hidden_passed = True
+                for index in range(2):
+                    private_rows = _generated_rows(mission, f"{seed or secrets.token_hex(32)}:{index}")
+                    expected_columns, expected_rows = _execute(mission, private_rows, reference)
+                    hidden_columns, hidden_rows = _execute(mission, private_rows, query)
+                    if (expected_columns != mission["expected_columns"] or
+                            hidden_columns != expected_columns or hidden_rows != expected_rows):
+                        hidden_passed = False
+                        break
             else:
                 private_rows, private_expected = generate_cases(slug, seed or secrets.token_hex(32))
                 hidden_columns, hidden_rows = _execute(mission, private_rows, query)
@@ -191,22 +216,69 @@ def _evaluate_sql(slug: str, sql: str, *, seed: str | None, mission: dict) -> di
             hidden_passed = False
     passed = public_passed and hidden_passed
     score = (40 if public_passed else 0) + (30 if hidden_passed else 0) + (20 if contract else 0) + 10
+    feedback = "Published and protected cases passed." if passed else "Some checks failed. Recheck the output columns, filtering, grouping and ordering for unseen data."
+    if mission.get("generator_version") and not passed:
+        failed = []
+        if not contract:
+            failed.append("Output column names or order differ from the contract.")
+        if not public_passed:
+            failed.append("The public example does not match.")
+        if not hidden_passed:
+            failed.append("Seeded protected cases do not match.")
+        guidance_key = "output_contract" if not contract else "public_example" if not public_passed else "protected_cases"
+        guidance = mission.get("feedback_guidance", {}).get(guidance_key)
+        if not guidance:
+            hints = mission.get("hint_levels", [])
+            guidance = hints[1] if len(hints) > 1 else "Review the business rule and boundary cases."
+        feedback = " ".join(failed + [guidance])[:1000]
     return {"mode": "submit", "score": score, "passed": passed,
-            "feedback": "Published and protected cases passed." if passed else "Some checks failed. Recheck the output columns, filtering, grouping and ordering for unseen data.",
+            "feedback": feedback,
             "criteria": {"public_example": public_passed, "protected_cases": hidden_passed, "output_contract": contract, "safe_execution": True},
             "columns": public_columns, "rows": public_rows[:50]}
 
 
-_REGISTRY = {
-    (EVALUATOR_VERSION, EVALUATOR_VERSION): EvaluatorContract(
+def _public_rows(mission: dict) -> list[list] | dict[str, list[list]]:
+    if mission.get("tables"):
+        return {table["table"]: table["rows"] for table in mission["tables"]}
+    return mission["rows"]
+
+
+def _generated_rows(mission: dict, seed: str) -> list[list] | dict[str, list[list]]:
+    version = mission["generator_version"]
+    if version == "easy-v1":
+        from app.arena.easy_missions import generate_easy_rows
+        return generate_easy_rows(mission["slug"], seed)
+    if version == "medium-v1":
+        from app.arena.medium_missions import generate_medium_rows
+        return generate_medium_rows(mission["slug"], seed)
+    raise ExecutionUnavailable("The mission fixture generator is unavailable.")
+
+
+_REGISTRY: dict[tuple[str, str], EvaluatorContract] = {}
+
+
+def register_evaluator(contract: EvaluatorContract) -> None:
+    """Register an exact immutable evaluator contract; never replace a live version."""
+    if (not contract.evaluator_type or not contract.version or
+            not issubclass(contract.input_schema, BaseModel) or
+            not issubclass(contract.outcome_schema, BaseModel) or
+            not issubclass(contract.practice_schema, BaseModel) or
+            not callable(contract.run)):
+        raise ValueError("Invalid evaluator contract")
+    key = (contract.evaluator_type, contract.version)
+    if key in _REGISTRY:
+        raise ValueError("Evaluator version is already registered")
+    _REGISTRY[key] = contract
+
+
+register_evaluator(EvaluatorContract(
         evaluator_type=EVALUATOR_VERSION,
         version=EVALUATOR_VERSION,
         input_schema=SqlSubmissionInput,
         outcome_schema=SqlSubmissionOutcome,
         practice_schema=SqlPracticeOutcome,
         run=_evaluate_sql,
-    ),
-}
+))
 
 
 def _resolve_contract(mission: dict, evaluator_version: str) -> EvaluatorContract:
@@ -238,7 +310,9 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         raise EvaluationError("Mission is unavailable.")
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
+    started = time.monotonic()
     result = contract.run(slug, sql, seed=seed, mission=mission)
+    result = {**result, "runtime_ms": round((time.monotonic() - started) * 1000), "xp_awarded": 0}
     try:
         return contract.outcome_schema.model_validate(result).model_dump()
     except ValidationError:

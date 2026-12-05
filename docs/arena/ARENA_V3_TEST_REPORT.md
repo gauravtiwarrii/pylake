@@ -1,5 +1,37 @@
 # Arena V3 test report
 
+## Phase 2 content and Phase 3 groundwork continuation — 2026-12-05
+
+- Full backend regression: **420 passed, 1 skipped** (421 collected). This
+  includes the 30 Easy and 32 Medium mission matrices, evaluator registration
+  and replay, authenticated API lifecycle, Arena queue/integrity tests,
+  isolated runtime/broker unit checks, and SQLite migration 0025
+  upgrade/downgrade/re-upgrade. The first combined Arena run exposed an
+  append-only submission update when adding ledger XP; the write ordering was
+  corrected, five focused regressions passed, the combined Arena suite passed,
+  and this full backend run passed.
+- Mission verification: 30/30 Easy and 32/32 runnable Medium references passed
+  the actual evaluator with fixed seeds. Public-answer literals passed the
+  public examples but failed protected cases, and representative incorrect
+  submissions failed. Repeated seeds reproduced private fixtures; distinct
+  seeds varied them. Eight Medium and all 30 Hard missions were not evaluated
+  or published.
+- Frontend: **65 Vitest tests passed** in 22 files; TypeScript passed; ESLint
+  passed with one existing `pipeline-graph.tsx` hook dependency warning; Next
+  production build passed and included `/arena` and `/arena/authoring`.
+- `git diff --check` and targeted Ruff `E4,E7,E9,F` passed after removal of
+  one unused Medium module import found by the first Ruff run.
+- Disposable PostgreSQL verification through latest migration 0025 was
+  attempted with `scripts/verify_arena_postgres.py`; it failed at Docker
+  network creation because the Docker Linux daemon pipe does not exist.
+  `docker info` reported
+  `npipe:////./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`.
+  This is **not** PostgreSQL migration or isolation acceptance evidence.
+- No authorized Clerk browser test credentials are present in the environment.
+  Authenticated browser acceptance, accessibility/mobile and load checks, live
+  container adversarial tests, and independent security review remain open.
+
+
 Report date: 2026-12-05. This report separates executed checks from inherited
 baselines and pending release tests.
 

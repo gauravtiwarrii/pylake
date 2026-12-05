@@ -5,13 +5,19 @@ implemented behavior. Current behavior is identified separately.
 
 ## Current evaluator
 
-The legacy catalog uses `sql-result-v2`. It now resolves through an exact
-`(type, version)` registry with bounded SQL input and validated SQL practice and
-submission results. Only the two frozen V1 missions may omit the type field;
-unknown pairs fail closed. It validates read-only SQL, restricts
-reads to the mission's supplied table, executes in a disposable child process,
-compares exact output columns/rows for public and generated protected cases,
-and records the evaluator version with evidence. The new authoring API can
+The catalog uses `sql-result-v2`. It resolves through an exact
+`(type, version)` registry with strict, bounded SQL input and validated SQL
+practice and submission results. Registration rejects duplicate keys. Only the
+two frozen V1 missions may omit the type field; unknown pairs and fixture
+generator versions fail closed. It validates read-only SQL, restricts reads to
+the mission's supplied table or table set, executes in a disposable child
+process, compares exact output columns/rows for public and seeded protected
+cases, and records the evaluator version with evidence. The 62 new runnable
+missions use versioned, deterministic generators and a private reference SQL
+query to derive protected expected results. The two V1 paths retain their
+original generators. Submission feedback identifies failed criterion groups and
+uses safe mission-specific guidance; runtime is measured, and XP delta is
+derived from the award ledger after grading. The authoring API can
 publish reviewed SQL versions with explicit private protected fixtures and a
 private reference SQL solution. The child process is a development containment
 layer, not a production OS sandbox. Production execution and reference review
@@ -63,7 +69,7 @@ fixture.
 
 | Family | Input and comparison | State |
 |---|---|---|
-| SQL result | Restricted SQL over a supplied synthetic relation; validate output schema and compare public plus protected cases. | Current `sql-result-v2`; legacy missions use generated cases and newly authored versions may use explicit protected fixtures. Preserve historical behavior. |
+| SQL result | Restricted SQL over supplied synthetic relations; validate output schema and compare public plus protected cases. | Current `sql-result-v2`; 62 development missions use seed-versioned generators, legacy missions retain their historical generators, and author-published versions may use explicit protected fixtures. |
 | Data quality | Bounded synthetic records plus typed quality rules; compare rule outcomes and aggregate counts. | Planned; no V3 implementation yet. |
 | Pipeline contract | Declarative DAG/configuration and deterministic synthetic stage outputs; validate topology, dependencies, and expected artifacts without arbitrary user code. | Planned; no V3 implementation yet. |
 | Lineage/artifact | Versioned synthetic metadata and declared lineage/artifact assertions. | Planned; no V3 implementation yet. |
@@ -102,3 +108,7 @@ Do not enable evaluation in production until a reviewed broker/worker provides
 OS-enforced isolation, network denial, non-root execution, resource limits,
 ephemeral storage, bounded queues, lease/retry behavior, cleanup, and operational
 monitoring. The API must not receive an unrestricted container-engine socket.
+Migration 0025 and the Docker adapter provide a durable lease model and a
+candidate isolated runtime, but Docker is unavailable in this environment and
+container adversarial tests plus independent review have not occurred. The
+existing production gate therefore remains closed.

@@ -10,8 +10,10 @@ import styles from "./arena.module.css";
 
 type ArenaAttempt = { pending_job_id?: string | null; id: string; mission_slug: string; mission_version: number; revision: number; sql: string; status: string; score: number | null; hint_level: number; feedback?: Evaluation; mission?: Mission };
 type Evaluation = { mode?: string; score: number | null; passed: boolean | null; feedback: string; criteria: Record<string, boolean>; columns: string[]; rows: unknown[][] };
-type Mission = { slug: string; version: number; title: string; category: string; difficulty: string; difficulty_rank: number; estimated_minutes: number; xp_reward: number; summary: string; business_context: string; problem_statement: string; requirements: string[]; acceptance_criteria: string[]; resource_constraints: string; table: string; columns: { name: string; type: string; description: string }[]; rows: unknown[][]; completed: boolean; latest_attempt: ArenaAttempt | null; };
-type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number }[]; recommendation: Mission | null };
+type MissionTable = { table: string; columns: { name: string; type: string; description: string }[]; rows: unknown[][] };
+type Mission = { slug: string; version: number; title: string; category: string; difficulty: string; difficulty_rank: number; estimated_minutes: number; xp_reward: number; summary: string; business_context: string; problem_statement: string; requirements: string[]; acceptance_criteria: string[]; resource_constraints: string; table?: string; columns?: MissionTable["columns"]; rows?: unknown[][]; tables?: MissionTable[]; starter_code?: string; completed: boolean; latest_attempt: ArenaAttempt | null; };
+type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number; completed_missions: number; available_missions: number }[]; achievements: { id: string; title: string; evidence_count: number }[]; recommendation: Mission | null };
+type PortfolioEntry = { mission_slug: string; mission_title: string; category: string; mission_version: number; evaluator_version: string; score: number; assisted: boolean; fingerprint: string; verified_at: string };
 type CatalogPage = { missions: { slug: string }[]; total: number; next_offset: number | null };
 
 const starters: Record<string, string> = {
@@ -25,6 +27,7 @@ export default function EngineeringArenaPage() {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [comingSoon, setComingSoon] = useState<{ slug: string; title: string; category: string; difficulty: string }[]>([]);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [portfolio, setPortfolio] = useState<PortfolioEntry[]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [attempt, setAttempt] = useState<ArenaAttempt | null>(null);
   const [sql, setSql] = useState("");
@@ -81,9 +84,10 @@ export default function EngineeringArenaPage() {
   const selected = attempt?.mission ?? missions.find((mission) => mission.slug === selectedSlug) ?? missions[0] ?? null;
 
   const refresh = useCallback(async (initialize = false) => {
-    const [missionResponse, dashboardResponse] = await Promise.all([
+    const [missionResponse, dashboardResponse, portfolioResponse] = await Promise.all([
       api<{ missions: Mission[]; coming_soon: typeof comingSoon }>("/api/v1/arena/missions"),
       api<Dashboard>("/api/v1/arena/dashboard"),
+      api<{ entries: PortfolioEntry[] }>("/api/v1/arena/portfolio?limit=5"),
     ]);
     if (missionResponse.data) {
       setMissions(missionResponse.data.missions);
@@ -96,12 +100,13 @@ export default function EngineeringArenaPage() {
           try { lastId = sessionStorage.getItem("arena-last-attempt") ?? lastId; } catch { /* Fall back to account history. */ }
           const restored = lastId ? await api<ArenaAttempt>(`/api/v1/arena/attempts/${lastId}`) : null;
           if (restored?.data) setSelectedSlug(restored.data.mission_slug);
-          adoptAttempt(restored?.data ?? first.latest_attempt, starters[first.slug] ?? "");
+          adoptAttempt(restored?.data ?? first.latest_attempt, first.starter_code ?? starters[first.slug] ?? "");
           setResult(restored?.data?.feedback ?? first.latest_attempt?.feedback ?? null);
         }
       }
     }
     if (dashboardResponse.data) setDashboard(dashboardResponse.data);
+    if (Array.isArray(portfolioResponse.data?.entries)) setPortfolio(portfolioResponse.data.entries);
     if (missionResponse.error || dashboardResponse.error) setNotice(missionResponse.error ?? dashboardResponse.error ?? "");
     setLoaded(true);
   }, [adoptAttempt]);
@@ -133,7 +138,7 @@ export default function EngineeringArenaPage() {
     const restored = mission.latest_attempt ? await api<ArenaAttempt>(`/api/v1/arena/attempts/${mission.latest_attempt.id}`) : null;
     if (restored?.error) { setNotice(restored.error); setBusy(false); return; }
     setSelectedSlug(mission.slug);
-    adoptAttempt(restored?.data ?? null, starters[mission.slug] ?? "");
+    adoptAttempt(restored?.data ?? null, mission.starter_code ?? starters[mission.slug] ?? "");
     setResult(restored?.data?.feedback ?? mission.latest_attempt?.feedback ?? null);
     setHint(null);
     setNotice("");
@@ -268,9 +273,9 @@ export default function EngineeringArenaPage() {
         <div className={styles.challengeHeader}><div><p className={styles.track}>{selected.category.toUpperCase()} <span>·</span> {selected.difficulty.toUpperCase()}</p><h2>{selected.title}</h2><p>{selected.summary}</p></div><div className={styles.reward}><Trophy size={14} /> {selected.completed ? "VERIFIED" : `${selected.xp_reward} XP`}</div></div>
         <div className={styles.challengeBody}>
           <section className={styles.brief}><div className={styles.sectionLabel}><BookOpen size={15} /> BUSINESS BRIEF</div><p>{selected.business_context}</p><h3>Engineering task</h3><p>{selected.problem_statement}</p><h3>Acceptance criteria</h3><ul>{selected.acceptance_criteria.map((item) => <li key={item}>{item}</li>)}</ul><div className={styles.resource}><ShieldCheck size={14} /><span>{selected.resource_constraints}</span></div>
-            <details className={styles.schema}><summary><Database size={14} /> Dataset · <code>{selected.table}</code><ChevronDown size={13} /></summary><div className={styles.schemaTable}><div className={styles.schemaHead}><span>FIELD</span><span>TYPE</span><span>DESCRIPTION</span></div>{selected.columns.map((column) => <div className={styles.schemaRow} key={column.name}><code>{column.name}</code><span>{column.type}</span><span>{column.description}</span></div>)}</div><p className={styles.sampleCount}>{selected.rows.length} synthetic example rows provided · protected cases are also evaluated</p></details>
+            <details className={styles.schema}><summary><Database size={14} /> Dataset · <code>{selected.tables ? `${selected.tables.length} tables` : selected.table}</code><ChevronDown size={13} /></summary>{(selected.tables ?? [{ table: selected.table ?? "", columns: selected.columns ?? [], rows: selected.rows ?? [] }]).map((source) => <div key={source.table}><h3>{source.table}</h3><div className={styles.schemaTable}><div className={styles.schemaHead}><span>FIELD</span><span>TYPE</span><span>DESCRIPTION</span></div>{source.columns.map((column) => <div className={styles.schemaRow} key={column.name}><code>{column.name}</code><span>{column.type}</span><span>{column.description}</span></div>)}</div><p className={styles.sampleCount}>{source.rows.length} synthetic example rows provided</p></div>)}<p className={styles.sampleCount}>Protected cases are also evaluated.</p></details>
           </section>
-          <section className={styles.editorPanel} aria-label="SQL challenge editor"><div className={styles.editorTitle}><div><span className={styles.sqlTag}><Code2 size={13} /> SQL</span><span className={styles.fileName}>solution.sql</span></div><span role="status" aria-live="polite" className={styles.autosave}>{attempt?.status === "IN_PROGRESS" ? saveState : attempt ? "Read only" : "Start an attempt"}</span></div><ArenaEditor value={sql} readOnly={busy || attempt?.status !== "IN_PROGRESS"} table={selected.table} columns={selected.columns} onChange={editSql} onRun={() => void run()} /><div id="editor-help" className={styles.editorFoot}><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run public examples</span><span>DuckDB · read only</span></div>
+          <section className={styles.editorPanel} aria-label="SQL challenge editor"><div className={styles.editorTitle}><div><span className={styles.sqlTag}><Code2 size={13} /> SQL</span><span className={styles.fileName}>solution.sql</span></div><span role="status" aria-live="polite" className={styles.autosave}>{attempt?.status === "IN_PROGRESS" ? saveState : attempt ? "Read only" : "Start an attempt"}</span></div><ArenaEditor value={sql} readOnly={busy || attempt?.status !== "IN_PROGRESS"} table={selected.table ?? selected.tables?.[0]?.table ?? ""} columns={selected.columns ?? selected.tables?.[0]?.columns ?? []} onChange={editSql} onRun={() => void run()} /><div id="editor-help" className={styles.editorFoot}><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run public examples</span><span>DuckDB · read only</span></div>
             <div className={styles.actionRow}><button className={styles.runButton} onClick={() => void run("run")} disabled={busy || !attempt || !sql.trim()}><Play size={15} /> Run Code</button><button className={styles.hintButton} onClick={() => void run("tests")} disabled={busy || !attempt || !sql.trim()}>Run Tests</button><button className={styles.runButton} onClick={() => void run("submit")} disabled={busy || attempt?.status !== "IN_PROGRESS" || !sql.trim()}>Submit Solution</button></div>
             <div className={styles.actionRow}><button className={styles.hintButton} onClick={() => void requestHint()} disabled={busy || !attempt || attempt.hint_level >= 5}><Lightbulb size={15} /> Hint {attempt?.hint_level ? `${attempt.hint_level}/5` : ""}</button>{attempt?.status === "IN_PROGRESS"&&<button className={styles.startButton} onClick={() => void surrender()} disabled={busy}>Surrender</button>}<button className={styles.startButton} onClick={() => void start()} disabled={busy || Boolean(attempt?.status === "IN_PROGRESS")}><CircleHelp size={14} /> {attempt?.status === "IN_PROGRESS" ? "Attempt active" : "New attempt"}</button></div>
             {busy && <p role="status">{jobId ? `Evaluation ${jobStatus.toLowerCase() || "pending"}…` : "Working…"}</p>}
@@ -290,6 +295,7 @@ export default function EngineeringArenaPage() {
     </section>
 
     <section className={styles.lowerGrid}><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Clock3 size={15}/></span><div><strong>Recent attempts</strong><small>Activity from your account</small></div></div>{dashboard?.recent_attempts.length ? dashboard.recent_attempts.slice(0,5).map((item,index)=><div className={styles.recentRow} key={`${item.mission_slug}-${index}`}><span className={styles.recentIcon}>{item.status==="COMPLETED"?<Check size={14}/>:<Braces size={14}/>}</span><span><strong>{item.mission_title}</strong><small>{new Date(item.started_at).toLocaleDateString()} · {item.status.replaceAll("_"," ")}</small></span><b>{item.score === null ? "—" : `${item.score}%`}</b></div>):<div className={styles.lowerEmpty}>Your submissions will appear here as you work through missions.</div>}</div><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Sparkles size={15}/></span><div><strong>Recommended next</strong><small>Based on mission completion</small></div></div>{dashboard?.recommendation?<button className={styles.recommend} onClick={()=>selectMission(dashboard.recommendation!)}><span><small>{dashboard.recommendation.category}</small><strong>{dashboard.recommendation.title}</strong><p>{dashboard.recommendation.summary}</p></span><ArrowUpRight size={17}/></button>:<div className={styles.lowerEmpty}>Complete a mission to get a next step.</div>}<Link className={styles.academyLink} href="/academy"><BookOpen size={14}/> Explore PyLake Academy <ArrowUpRight size={13}/></Link></div></section>
-    <footer className={styles.footer}><span>PYLAKE ENGINEERING ARENA · MISSION DEFINITIONS V1</span><span>Verified results reflect deterministic challenge checks.</span></footer>
+    <section className={styles.lowerGrid} aria-label="Verified progression"><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Trophy size={15}/></span><div><strong>Verified skills and achievements</strong><small>Derived from completed mission evidence</small></div></div>{dashboard.skill_ratings?.length ? dashboard.skill_ratings.map((item) => <div className={styles.recentRow} key={item.skill}><span><strong>{item.skill}</strong><small>{item.completed_missions} of {item.available_missions} missions completed</small></span><b>{item.rating}%</b></div>) : <div className={styles.lowerEmpty}>Complete a mission to establish skill evidence.</div>}{dashboard.achievements?.map((item) => <div className={styles.recentRow} key={item.id}><span><strong>{item.title}</strong><small>{item.evidence_count} verified {item.evidence_count === 1 ? "result" : "results"}</small></span><Check size={14}/></div>)}</div><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><FileCheck2 size={15}/></span><div><strong>Engineering portfolio</strong><small>Versioned evaluation records from your account</small></div></div>{portfolio.length ? portfolio.map((entry) => <div className={styles.recentRow} key={entry.fingerprint}><span><strong>{entry.mission_title}</strong><small>{entry.category} · v{entry.mission_version} · {entry.assisted ? "assisted" : "independent"}</small></span><b>{entry.score}%</b></div>) : <div className={styles.lowerEmpty}>Verified submissions will appear here.</div>}</div></section>
+    <footer className={styles.footer}><span>PYLAKE ENGINEERING ARENA · VERSIONED MISSIONS</span><span>Verified results reflect deterministic challenge checks.</span></footer>
   </main>;
 }

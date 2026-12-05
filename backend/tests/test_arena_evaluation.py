@@ -63,6 +63,8 @@ def test_reference_solutions_pass_public_and_protected_fixtures(slug, sql):
 
     assert result["passed"] is True, result
     assert result["score"] == 100
+    assert result["runtime_ms"] >= 0
+    assert result["xp_awarded"] == 0
     assert result["criteria"] == {
         "public_example": True,
         "protected_cases": True,
@@ -84,7 +86,10 @@ def test_wrong_business_filter_fails_protected_cases():
 def test_evaluator_registry_fails_closed_and_preserves_legacy_replay(monkeypatch):
     mission = deepcopy(MISSIONS[1])
     original = evaluate(mission["slug"], DUPLICATES_SQL, seed="fixed-seed", mission=mission)
-    assert original == evaluate(mission["slug"], DUPLICATES_SQL, seed="fixed-seed", mission=mission)
+    replay = evaluate(mission["slug"], DUPLICATES_SQL, seed="fixed-seed", mission=mission)
+    assert {key: value for key, value in original.items() if key != "runtime_ms"} == {
+        key: value for key, value in replay.items() if key != "runtime_ms"
+    }
     with pytest.raises(ExecutionUnavailable, match="version is unavailable"):
         evaluate(mission["slug"], DUPLICATES_SQL, mission=mission, evaluator_version="sql-result-v3")
     mission["evaluator_type"] = "unregistered"
@@ -145,7 +150,10 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
 
     catalog = client.get("/api/v1/arena/missions", headers=learner_headers)
     assert catalog.status_code == 200
-    assert len(catalog.json()["missions"]) == 2
+    assert len(catalog.json()["missions"]) >= 2
+    assert {"customer-retention-sql", "payment-duplicate-audit"}.issubset(
+        {item["slug"] for item in catalog.json()["missions"]}
+    )
     assert catalog.json()["coming_soon"]
 
     import uuid
@@ -181,8 +189,17 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     submitted = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
     assert submitted.status_code == 200
     assert submitted.json()["result"]["passed"] is True
+    assert submitted.json()["result"]["xp_awarded"] == 120
     assert "evaluation_seed" not in submitted.json()
     assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
+    progress = client.get("/api/v1/arena/dashboard", headers=learner_headers).json()
+    assert any(item["id"] == "first-solve" for item in progress["achievements"])
+    assert progress["skill_ratings"] == [{"skill": "SQL engineering", "rating": 100,
+                                          "completed_missions": 1, "available_missions": 1}]
+    portfolio = client.get("/api/v1/arena/portfolio", headers=learner_headers).json()
+    assert portfolio["total"] == 1
+    assert portfolio["entries"][0]["mission_slug"] == "customer-retention-sql"
+    assert portfolio["entries"][0]["score"] == 100
 
     edited = client.patch(f"/api/v1/arena/attempts/{attempt_id}", headers=learner_headers, json={"sql": "SELECT 1", "revision": 1})
     assert edited.status_code == 409
@@ -190,6 +207,7 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
 
     repeated = client.post(f"/api/v1/arena/attempts/{attempt_id}/submit", headers=learner_headers)
     assert repeated.status_code == 200
+    assert repeated.json()["result"]["xp_awarded"] == 0
     assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
     reveal = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 5})
     assert reveal.status_code == 200
@@ -198,3 +216,4 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     assert sign_in(client, "arena-other@example.com").status_code == 200
     other_headers = current_headers(client)
     assert client.get(f"/api/v1/arena/attempts/{attempt_id}", headers=other_headers).status_code == 404
+    assert client.get("/api/v1/arena/portfolio", headers=other_headers).json()["total"] == 0

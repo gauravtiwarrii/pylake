@@ -26,14 +26,17 @@ def normalize(value):
 def main():
     payload = json.loads(sys.stdin.read(1_000_000))
     mission, rows, sql = payload["mission"], payload["rows"], payload["sql"]
+    tables = mission.get("tables") or [{"table": mission["table"], "columns": mission["columns"]}]
     with duckdb.connect(":memory:", config={"threads": "1", "memory_limit": "128MB",
         "enable_external_access": "false", "autoinstall_known_extensions": "false",
         "autoload_known_extensions": "false", "max_temp_directory_size": "0B"}) as connection:
-        columns = ", ".join(f'"{col["name"]}" {"DECIMAL(12,2)" if col["type"] == "DECIMAL" else col["type"]}' for col in mission["columns"])
-        connection.execute(f'CREATE TABLE "{mission["table"]}" ({columns})')
-        if rows:
-            placeholders = ",".join("?" for _ in mission["columns"])
-            connection.executemany(f'INSERT INTO "{mission["table"]}" VALUES ({placeholders})', rows)
+        for source in tables:
+            columns = ", ".join(f'"{col["name"]}" {"DECIMAL(12,2)" if col["type"] == "DECIMAL" else col["type"]}' for col in source["columns"])
+            connection.execute(f'CREATE TABLE "{source["table"]}" ({columns})')
+            source_rows = rows[source["table"]] if isinstance(rows, dict) else rows
+            if source_rows:
+                placeholders = ",".join("?" for _ in source["columns"])
+                connection.executemany(f'INSERT INTO "{source["table"]}" VALUES ({placeholders})', source_rows)
         connection.execute("SET lock_configuration=true")
         timer = threading.Timer(3.0, connection.interrupt)
         timer.start()

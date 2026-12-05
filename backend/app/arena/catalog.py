@@ -2,6 +2,9 @@
 
 from copy import deepcopy
 
+from app.arena.easy_missions import EASY_MISSIONS
+from app.arena.medium_missions import MEDIUM_MISSIONS
+
 
 MISSIONS = [
     {
@@ -109,6 +112,9 @@ MISSIONS = [
     },
 ]
 
+MISSIONS.extend(EASY_MISSIONS)
+MISSIONS.extend(MEDIUM_MISSIONS)
+
 COMING_SOON = [
     {"slug": "incremental-etl-recovery", "title": "Recover an incremental load", "category": "Pipeline engineering", "difficulty": "Data Engineer"},
     {"slug": "medallion-quality-gates", "title": "Add quality gates to a medallion flow", "category": "Lakehouse engineering", "difficulty": "Senior Engineer"},
@@ -121,7 +127,7 @@ def public_mission(mission: dict) -> dict:
     allowed = {"slug", "version", "title", "category", "difficulty", "difficulty_rank",
                "estimated_minutes", "xp_reward", "summary", "business_context",
                "problem_statement", "requirements", "acceptance_criteria",
-               "resource_constraints", "table", "columns", "rows", "evaluator_type"}
+               "resource_constraints", "table", "columns", "rows", "tables", "starter_code", "xp_policy", "evaluator_type"}
     return {key: deepcopy(value) for key, value in mission.items() if key in allowed}
 
 

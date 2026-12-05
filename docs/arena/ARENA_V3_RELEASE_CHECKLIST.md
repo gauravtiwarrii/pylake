@@ -8,11 +8,14 @@ until all required evidence is recorded.
 - [x] Keep migration 0021's V1 seed and evidence guards unchanged.
 - [x] Preserve existing attempts, XP, mission snapshots, submissions, and audit
   records as the compatibility baseline.
-- [x] Add only additive migrations for V3 authoring and version selection (0023–0024).
+- [x] Add only additive migrations for V3 authoring, version selection, and
+  lab leases/events (0023–0025); migration 0025 passed SQLite upgrade,
+  downgrade, and re-upgrade tests.
 - [x] Run migration upgrade, trigger, concurrency, guarded downgrade, and
   re-upgrade checks against disposable PostgreSQL through 0023.
-- [ ] Rerun disposable PostgreSQL acceptance for migration 0024 and selection
-  event triggers; Docker Linux daemon is unavailable in this workspace.
+- [ ] Rerun disposable PostgreSQL acceptance through migration 0025, including
+  selection events and lab leases. `docker info` cannot connect to
+  `npipe:////./pipe/dockerDesktopLinuxEngine` because the pipe does not exist.
 - [x] Verify app startup does not substitute `create_all` for migrations.
 
 ## Authorization and publishing
@@ -31,13 +34,17 @@ until all required evidence is recorded.
 ## Mission and evaluation quality
 
 - [ ] 100 additional missions are implemented: 30 Easy, 40 Medium, 30 Hard.
+- [x] The 30 Easy and 32 SQL-evaluable Medium missions pass the development
+  grading matrix and are published in the development catalog. Eight Medium
+  and 30 Hard missions remain unpublished.
 - [ ] Every mission has a typed evaluator and immutable evaluator version.
 - [ ] Every mission passes reference, invalid, adversarial, randomized,
   reproducibility, and version tests.
-- [ ] Catalog and manifest statuses match actual implementation and test
-  evidence; unfinished missions remain unavailable.
-- [ ] XP, completion, rankings, and portfolio claims derive from verified
-  evidence, never client input or placeholder metrics.
+- [x] Catalog and manifest statuses match the 62 verified development missions;
+  unfinished missions remain unavailable.
+- [x] Current XP, completion, level, skill coverage, achievements, and portfolio
+  claims derive from persisted evaluation/ledger evidence. Competition ranking
+  remains unavailable; no placeholder leaderboard is shown.
 
 ## Runtime security and operations
 
@@ -45,7 +52,8 @@ until all required evidence is recorded.
   passed independent security review.
 - [ ] Runtime has non-root identity, network denial, read-only root filesystem,
   bounded temporary storage, CPU/memory/pid limits, and restricted
-  capabilities/syscalls.
+  capabilities/syscalls. The candidate digest-pinned Docker runner configures
+  these controls and passed unit tests; live container enforcement is untested.
 - [ ] Queue, global concurrency, per-user/per-tenant quotas, lease recovery,
   expiry, cleanup, and abuse alerts are tested.
 - [ ] Hidden fixtures, expected outputs, secrets, and other-user data are absent
