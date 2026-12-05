@@ -55,10 +55,31 @@ class DeadlockPlan(BaseModel):
     require_all_tasks: bool
 
 
+class SchemaRecoveryPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    field_mapping: Literal["versioned", "legacy_only"]
+    unknown_schema_action: Literal["quarantine", "accept"]
+    missing_amount_action: Literal["quarantine", "zero_fill"]
+    currency_policy: Literal["usd_only", "accept_any"]
+    preserve_raw_lineage: bool
+    audit_quarantine: bool
+
+
+class TenantIsolationPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    tenant_source: Literal["signed_claim", "query_parameter"]
+    scope_mode: Literal["request_tenant", "all_rows"]
+    unscoped_action: Literal["deny", "allow"]
+    mask_sensitive: bool
+    audit_denials: bool
+
+
 _PLAN_TYPES: dict[str, type[BaseModel]] = {
     "arena-h076": ExactlyOncePlan,
     "arena-h077": WindowPlan,
     "arena-h078": WatermarkPlan,
+    "arena-h080": SchemaRecoveryPlan,
+    "arena-h087": TenantIsolationPlan,
     "arena-h091": DeadlockPlan,
 }
 
@@ -189,6 +210,40 @@ def _deadlock(plan: DeadlockPlan, cases: list[list]) -> tuple[list[str], list[li
     return ["task_id", "execution_order", "status"], output
 
 
+def _schema_recovery(plan: SchemaRecoveryPlan, cases: list[list]) -> tuple[list[str], list[list]]:
+    output: list[list] = []
+    for source_id, version, legacy_cents, new_cents, currency in cases:
+        amount = (legacy_cents if plan.field_mapping == "legacy_only" or version == 1
+                  else new_cents)
+        reason = ("unknown_schema" if version not in (1, 2) and
+                  plan.unknown_schema_action == "quarantine" else
+                  "missing_amount" if amount is None and
+                  plan.missing_amount_action == "quarantine" else
+                  "unsupported_currency" if currency != "USD" and
+                  plan.currency_policy == "usd_only" else None)
+        if amount is None and plan.missing_amount_action == "zero_fill":
+            amount = 0
+        output.append([source_id, "quarantined" if reason else "recovered",
+                       None if reason else amount,
+                       reason if plan.audit_quarantine else None,
+                       source_id if plan.preserve_raw_lineage else None])
+    return ["source_id", "status", "amount_cents", "quarantine_reason", "raw_source_id"], sorted(output)
+
+
+def _tenant_isolation(plan: TenantIsolationPlan, cases: list[list]) -> tuple[list[str], list[list]]:
+    output: list[list] = []
+    for record_id, row_tenant, email, amount, query_tenant, signed_tenant in cases:
+        tenant = signed_tenant if plan.tenant_source == "signed_claim" else query_tenant
+        allowed = (plan.unscoped_action == "allow" if tenant is None else
+                   plan.scope_mode == "all_rows" or tenant == row_tenant)
+        exposed = (email.split("@", 1)[0][:1] + "***@" + email.split("@", 1)[1]
+                   if allowed and plan.mask_sensitive else email if allowed else None)
+        output.append([record_id, "allowed" if allowed else "denied", exposed,
+                       amount if allowed else None,
+                       "ACCESS_DENIED" if not allowed and plan.audit_denials else None])
+    return ["record_id", "access", "email", "amount", "audit_code"], sorted(output)
+
+
 def simulate(slug: str, plan: BaseModel, cases: list[list]) -> tuple[list[str], list[list]]:
     if len(cases) > 40:
         raise ValueError("The lab fixture exceeds its bounded case limit.")
@@ -198,6 +253,10 @@ def simulate(slug: str, plan: BaseModel, cases: list[list]) -> tuple[list[str], 
         return _windows(plan, cases)
     if slug == "arena-h078" and isinstance(plan, WatermarkPlan):
         return _watermark(plan, cases)
+    if slug == "arena-h080" and isinstance(plan, SchemaRecoveryPlan):
+        return _schema_recovery(plan, cases)
+    if slug == "arena-h087" and isinstance(plan, TenantIsolationPlan):
+        return _tenant_isolation(plan, cases)
     if slug == "arena-h091" and isinstance(plan, DeadlockPlan):
         return _deadlock(plan, cases)
     raise ValueError("The Hard pipeline evaluator is unavailable for this mission.")
@@ -227,6 +286,23 @@ def generate_fixture(slug: str, seed: str) -> list[list]:
             row[2] += rng.randrange(1, 25)
         rows.extend([[f"seed-{suffix}", 1, 40, 20, True],
                      [f"seed-{suffix}", 2, 45, 21, False]])
+    elif slug == "arena-h080":
+        for row in rows:
+            row[0] += "-" + suffix
+            for index in (2, 3):
+                if row[index] is not None:
+                    row[index] += rng.randrange(1, 90)
+        rows.extend([[f"seed-v2-{suffix}", 2, None, rng.randrange(100, 900), "USD"],
+                     [f"seed-v3-{suffix}", 3, None, rng.randrange(100, 900), "USD"]])
+    elif slug == "arena-h087":
+        for row in rows:
+            row[0] += "-" + suffix
+            row[2] = row[2].replace("@", f"-{suffix}@")
+            row[3] += rng.randrange(1, 90)
+        rows.extend([[f"seed-cross-{suffix}", "tenant-b", f"cross-{suffix}@example.test",
+                      75, "tenant-b", "tenant-a"],
+                     [f"seed-null-{suffix}", "tenant-a", f"null-{suffix}@example.test",
+                      45, "tenant-a", None]])
     else:
         aliases = {}
         for row in rows:
@@ -312,6 +388,7 @@ def _mission(slug: str, title: str, context: str, task: str, table: dict,
         "slug": slug, "version": 1, "title": title, "category": "Production engineering",
         "difficulty": "Senior Engineer", "difficulty_rank": 4,
         "estimated_minutes": 75, "xp_reward": 320,
+        "xp_policy": "320 XP once per verified passing mission version; public runs, failed submissions, and duplicate submissions grant no XP.",
         "summary": task, "business_context": context, "problem_statement": task,
         "requirements": [task, f"Return {', '.join(columns)} in that order.",
                          "Use the JSON plan fields in the starter configuration."],
@@ -401,6 +478,58 @@ HARD_PIPELINE_MISSIONS = [
          "Keep late events in their original event-time bucket.",
          "Count a correction when a late event changes an already advanced bucket.",
          "Retransmitted event IDs must not inflate totals or correction evidence."],
+    ),
+    _mission(
+        "arena-h080", "Schema Breaking Change Incident",
+        "A payment partner renamed its cents field in version 2 while a new version 3 arrived before contract review. Finance needs valid USD records recovered with their raw lineage, and incompatible records quarantined with a reason.",
+        "Map the amount field by supported schema version. Recover valid version 1 and 2 USD records, quarantine unknown versions, missing amounts, and non-USD records, preserve raw source IDs, and audit each quarantine. Return one decision per source record.",
+        _table("partner_payment_events", [
+            ("source_id", "VARCHAR", "Immutable raw delivery ID."),
+            ("schema_version", "INTEGER", "Partner contract version."),
+            ("gross_amount_cents", "INTEGER", "Version 1 cents field."),
+            ("gross_cents", "INTEGER", "Version 2 cents field."),
+            ("currency", "VARCHAR", "Source currency."),
+        ], [["raw-1", 1, 1250, None, "USD"],
+            ["raw-2", 2, None, 1420, "USD"],
+            ["raw-3", 3, None, 900, "USD"],
+            ["raw-4", 2, None, None, "USD"],
+            ["raw-5", 1, 700, None, "EUR"]]),
+        {"field_mapping": "versioned", "unknown_schema_action": "quarantine",
+         "missing_amount_action": "quarantine", "currency_policy": "usd_only",
+         "preserve_raw_lineage": True, "audit_quarantine": True},
+        {"field_mapping": "legacy_only", "unknown_schema_action": "accept",
+         "missing_amount_action": "zero_fill", "currency_policy": "accept_any",
+         "preserve_raw_lineage": False, "audit_quarantine": False},
+        ["Separate contract versions before selecting the amount field.",
+         "The version 2 rename is compatible when mapped explicitly.",
+         "Unknown contracts and missing cents cannot be silently accepted.",
+         "Finance reconciliation is USD-only and needs the raw source ID.",
+         "Every quarantined record needs an auditable reason."],
+    ),
+    _mission(
+        "arena-h087", "Multi-Tenant Analytics Isolation",
+        "An analytics service receives signed tenant claims and client query parameters. A client can spoof the query tenant to ask for another tenant's invoices; permitted views still must mask contact emails and denied reads must be auditable.",
+        "Use the signed claim as the tenant source, scope every record to that tenant, deny requests without a claim, mask permitted email addresses, and audit denied reads. Return one access decision for each synthetic invoice request.",
+        _table("invoice_access_requests", [
+            ("record_id", "VARCHAR", "Synthetic invoice record ID."),
+            ("row_tenant", "VARCHAR", "Owner tenant on the invoice."),
+            ("contact_email", "VARCHAR", "Sensitive invoice contact."),
+            ("amount", "INTEGER", "Synthetic amount in cents."),
+            ("query_tenant", "VARCHAR", "Untrusted client-supplied tenant parameter."),
+            ("signed_tenant", "VARCHAR", "Verified tenant identity claim, or null."),
+        ], [["inv-1", "tenant-a", "asha@example.test", 150, "tenant-a", "tenant-a"],
+            ["inv-2", "tenant-b", "ben@example.test", 250, "tenant-b", "tenant-a"],
+            ["inv-3", "tenant-a", "mira@example.test", 350, "tenant-a", None],
+            ["inv-4", "tenant-b", "lee@example.test", 450, "tenant-a", "tenant-b"]]),
+        {"tenant_source": "signed_claim", "scope_mode": "request_tenant",
+         "unscoped_action": "deny", "mask_sensitive": True, "audit_denials": True},
+        {"tenant_source": "query_parameter", "scope_mode": "all_rows",
+         "unscoped_action": "allow", "mask_sensitive": False, "audit_denials": False},
+        ["Treat the query parameter as untrusted input.",
+         "The signed claim is the tenant authority for access decisions.",
+         "Deny cross-tenant and claimless requests before exposing invoice data.",
+         "Permitted views still mask contact email addresses.",
+         "A denied access needs an audit code without leaking row details."],
     ),
     _mission(
         "arena-h091", "Pipeline Dependency Deadlock",

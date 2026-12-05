@@ -904,10 +904,10 @@
       "title": "Schema Breaking Change Incident",
       "difficulty": "hard",
       "description": "Identify incompatible source changes, quarantine affected data and implement a compatible recovery.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h081",
@@ -981,10 +981,10 @@
       "title": "Multi-Tenant Analytics Isolation",
       "difficulty": "hard",
       "description": "Configure and verify tenant-specific data access boundaries in isolated fixtures.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h088",
@@ -1132,8 +1132,8 @@
   ],
   "counts": {
     "planned": 100,
-    "implemented": 85,
-    "verified": 74,
-    "published": 74
+    "implemented": 87,
+    "verified": 76,
+    "published": 76
   }
 }

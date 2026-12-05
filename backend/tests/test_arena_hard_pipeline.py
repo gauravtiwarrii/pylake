@@ -38,6 +38,7 @@ def test_reference_public_protected_replay_and_seed_variation(slug):
     assert mission["evaluator_type"] == EVALUATOR_TYPE
     assert json.loads(mission["starter_code"]) != mission["reference_config"]
     assert len(mission["hint_levels"]) == 5
+    assert mission["xp_reward"] == 320 and "duplicate submissions" in mission["xp_policy"]
     assert mission["expected_rows"]
     assert generate_fixture(slug, "alpha") == generate_fixture(slug, "alpha")
     assert generate_fixture(slug, "alpha") != generate_fixture(slug, "beta")
@@ -75,6 +76,17 @@ def test_starter_invalid_and_hardcoded_answers_fail(slug):
     ("arena-h078", "late_action", "drop"),
     ("arena-h078", "deduplicate_event_ids", False),
     ("arena-h078", "emit_corrections", False),
+    ("arena-h080", "field_mapping", "legacy_only"),
+    ("arena-h080", "unknown_schema_action", "accept"),
+    ("arena-h080", "missing_amount_action", "zero_fill"),
+    ("arena-h080", "currency_policy", "accept_any"),
+    ("arena-h080", "preserve_raw_lineage", False),
+    ("arena-h080", "audit_quarantine", False),
+    ("arena-h087", "tenant_source", "query_parameter"),
+    ("arena-h087", "scope_mode", "all_rows"),
+    ("arena-h087", "unscoped_action", "allow"),
+    ("arena-h087", "mask_sensitive", False),
+    ("arena-h087", "audit_denials", False),
     ("arena-h091", "repair_feedback_edges", False),
     ("arena-h091", "scheduler", "source_order"),
     ("arena-h091", "require_all_tasks", False),
@@ -144,6 +156,21 @@ def test_deadlock_repairs_feedback_without_dropping_required_edges():
     positions = {row[0]: row[1] for row in rows}
     assert positions["extract"] < positions["transform"] < positions["gold"]
     assert positions["load"] < positions["audit"] < positions["gold"]
+
+
+def test_schema_change_recovers_renamed_field_and_quarantines_unknown_contract():
+    rows = {row[0]: row for row in MISSIONS["arena-h080"]["expected_rows"]}
+    assert rows["raw-2"] == ["raw-2", "recovered", 1420, None, "raw-2"]
+    assert rows["raw-3"][1:4] == ["quarantined", None, "unknown_schema"]
+    assert rows["raw-4"][1:4] == ["quarantined", None, "missing_amount"]
+    assert rows["raw-5"][1:4] == ["quarantined", None, "unsupported_currency"]
+
+
+def test_tenant_isolation_denies_spoofed_and_claimless_access():
+    rows = {row[0]: row for row in MISSIONS["arena-h087"]["expected_rows"]}
+    assert rows["inv-1"] == ["inv-1", "allowed", "a***@example.test", 150, None]
+    assert rows["inv-2"] == ["inv-2", "denied", None, None, "ACCESS_DENIED"]
+    assert rows["inv-3"] == ["inv-3", "denied", None, None, "ACCESS_DENIED"]
 
 
 @pytest.mark.parametrize("slug", sorted(MISSIONS))
