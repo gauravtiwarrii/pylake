@@ -1,5 +1,44 @@
 # Engineering Arena implementation status
 
+## Arena V3 continuation — 2026-12-06
+
+The development catalog contains **76/100 new missions**: all 30 Easy and 40
+Medium, plus six Hard bounded JSON simulations (h076, h077, h078, h080, h087,
+h091). The
+two original missions remain runnable. m060 uses the registered
+`parquet-artifact-v1` contract, a real Parquet worker, a pinned development
+image and checked-in seccomp profile. Its 16 real-container tests passed;
+the combined isolation suite passed 31 tests. Public runs award no XP, and
+historical `sql-result-v2` grading remains version-pinned. Eleven additional
+Hard SQL missions are implemented and pass standalone matrices, but remain
+unpublished pending a reviewed SQL execution boundary. Seventeen of the 30 Hard
+definitions are implemented; six are development-published. A locally built,
+digest-pinned SQL candidate worker passed 33 public/seeded reference cases and
+22 hardcoded-answer adversarial cases across all 11 unpublished definitions.
+Their evaluator remains unregistered; production security review is pending.
+
+Docker Desktop's Linux engine was safely started without deleting resources.
+Disposable PostgreSQL upgraded through **0027**, ran 32 Arena tests, completed
+empty-schema downgrade/re-upgrade, rejected historical selection downgrade,
+and verified 0027 Passport/appeal immutability, revocation, and downgrade
+guards against actual PostgreSQL rows.
+Passport sharing is explicit, revocable, expiring and backed by persisted
+evaluation evidence. Appeals preserve immutable grades and require an
+independent reviewer. The API and frontend routes are integrated.
+
+The durable evaluation queue now renews fenced worker leases during long
+evaluations; targeted queue tests pass. Production execution, author approval
+and Hard SQL publication remain closed pending independent worker review.
+Authenticated Clerk browser acceptance is unavailable because no authorized
+test credentials or session are configured. Frontend tests (79), typecheck,
+lint, and production build pass. Full backend regression on the six-Hard-mission
+commit collected **684 tests**, with zero failures/errors and six skips.
+
+Next eligible work: implement a reviewed isolated SQL evaluator for the 11
+unpublished Hard candidates and
+remaining Hard evaluator families on the dedicated worker; verify isolation,
+mission matrices and browser acceptance before release.
+
 ## Verified competition and career continuation — 2026-12-06
 
 The development catalog remains at **69/70 Easy and Medium additions** (30

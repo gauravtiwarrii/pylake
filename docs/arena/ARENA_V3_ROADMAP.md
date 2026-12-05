@@ -40,6 +40,11 @@ are not implemented or accepted.
 
 ## Phase 2 - Versioned evaluator registry and 70 Easy/Medium missions
 
+Current evidence (2026-12-06): all **70/70 Easy/Medium** missions are published
+to development. m060 passed a real-container isolation and grading matrix and
+uses exact `parquet-artifact-v1` dispatch. The earlier unchecked items below
+record the prior baseline and should be read with this update.
+
 - [x] Route the existing SQL evaluator through an exact type/version registry
   with bounded input and checked practice/submission outcomes. Frozen V1
   definitions retain their explicit compatibility exception; unknown versions
@@ -56,11 +61,10 @@ are not implemented or accepted.
 - [x] Implement 30 Easy and 32 SQL-evaluable Medium missions in the development
   catalog with public examples, reference SQL, protected seeded inputs,
   progressive hints, XP policies, and grading matrices.
-- [ ] Implement and verify the 30 Easy and 40 Medium missions from the
-  [catalog](ARENA_V3_MISSION_CATALOG.md). Thirty Easy and 39 Medium missions
-  are published to development. m060 has an unpublished Parquet artifact
-  evaluator candidate pending real-container verification and its full mission
-  matrix.
+- [x] Implement and verify the 30 Easy and 40 Medium missions from the
+  [catalog](ARENA_V3_MISSION_CATALOG.md). All 70 are published to development;
+  m060 passed a real-container matrix and its registered evaluator passed an
+  isolated reference submission.
 - [ ] For every mission, add public examples, reference implementation, invalid
   inputs, adversarial cases, randomized fixtures, deterministic reproduction,
   and version compatibility coverage.
@@ -68,10 +72,18 @@ are not implemented or accepted.
 
 ## Phase 3 - Isolated labs and 30 Hard missions
 
+Current evidence (2026-12-06): six bounded declarative Hard simulations are
+registered and development-published. Eleven Hard SQL missions have verified
+standalone content and 55 candidate real-container checks, but remain
+unpublished pending reviewed evaluator registration. Thirteen Hard missions are not yet
+implemented. Worker lease heartbeat is implemented and targeted tests pass.
+Production execution remains disabled pending independent security review.
+
 - [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
   cleanup, and a deny-by-default boundary from ordinary workspaces. Additive
   migration 0025, durable lease/events, and a digest-pinned Docker adapter
-  exist; container isolation and independent review remain unverified.
+  exist; m060 container isolation was tested live, while independent production
+  review remains pending.
 - [ ] Do not execute arbitrary Python, shell, or user pipelines on the API host.
 - [ ] Implement verified incident/recovery and end-to-end hard missions only
   after their disposable lab boundary is reviewed.
@@ -100,10 +112,12 @@ are not implemented or accepted.
 
 ## Phase 5 - Release verification
 
-- [ ] Run backend and frontend regression suites, focused tests, type checks,
-  lint, and production builds.
-- [ ] Run disposable PostgreSQL migration, trigger, concurrency, downgrade
-  guard, and re-upgrade checks.
+- [x] Run backend and frontend regression suites, focused tests, type checks,
+  lint, and production builds on the development commit. Backend: 684 collected,
+  zero failures/errors, six skips. Frontend: 79 tests, typecheck, lint (one
+  warning), and production build passed.
+- [x] Run disposable PostgreSQL migration, trigger, concurrency, downgrade
+  guard, and re-upgrade checks through migration 0027 on a disposable database.
 - [ ] Complete authenticated browser journeys, accessibility/mobile checks, and
   performance/load measurements against stated budgets.
 - [ ] Complete the security review and operational runbook for isolated

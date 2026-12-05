@@ -9,13 +9,14 @@ until all required evidence is recorded.
 - [x] Preserve existing attempts, XP, mission snapshots, submissions, and audit
   records as the compatibility baseline.
 - [x] Add only additive migrations for V3 authoring, version selection,
-  lab leases/events, and competitions (0023–0026); migration 0026 passed
-  SQLite upgrade, downgrade, and re-upgrade tests.
+  lab leases/events, competitions, Passport sharing, and appeals (0023–0027).
+  The 0027 SQLite upgrade, downgrade, and re-upgrade tests passed.
 - [x] Run migration upgrade, trigger, concurrency, guarded downgrade, and
   re-upgrade checks against disposable PostgreSQL through 0023.
-- [ ] Rerun disposable PostgreSQL acceptance through migration 0026, including
-  selection events, lab leases, and competition triggers. `docker info` cannot connect to
-  `npipe:////./pipe/dockerDesktopLinuxEngine` because the pipe does not exist.
+- [x] Run disposable PostgreSQL acceptance through migration 0027: upgrade,
+  32 Arena integrity, jobs, and competition tests, empty-schema downgrade and
+  re-upgrade, immutable evidence trigger, historical selection downgrade guard,
+  and Passport/appeal immutability and downgrade guards passed.
 - [x] Verify app startup does not substitute `create_all` for migrations.
 
 ## Authorization and publishing
@@ -34,14 +35,18 @@ until all required evidence is recorded.
 ## Mission and evaluation quality
 
 - [ ] 100 additional missions are implemented: 30 Easy, 40 Medium, 30 Hard.
-- [x] The 30 Easy, 32 SQL Medium, six configuration Medium, and one measured
-  performance Medium missions pass the development grading matrix. One Medium
-  and 30 Hard missions remain unpublished.
-- [ ] Every mission has a typed evaluator and immutable evaluator version.
-- [ ] Every mission passes reference, invalid, adversarial, randomized,
-  reproducibility, and version tests.
-- [x] Catalog and manifest statuses match the 69 verified development missions;
-  unfinished missions remain unavailable.
+- [x] All 30 Easy and 40 Medium missions pass the development grading matrix.
+  Six Hard bounded simulations also pass; 11 verified Hard SQL candidates
+  remain unpublished after 55 real-container candidate checks, and 13 Hard
+  missions have not been implemented.
+- [x] Every published development mission has a registered, typed, versioned
+  evaluator contract; unsupported types fail closed. Historical sql-result-v2
+  snapshots retain their grading path.
+- [ ] All 100 missions pass reference, invalid, adversarial, randomized,
+  reproducibility, and version tests. The 76 published development missions
+  have targeted evidence; the remaining 24 are not published.
+- [x] Catalog and manifest statuses match 76 verified development missions;
+  unfinished and gated missions remain unavailable.
 - [x] Current XP, completion, level, skill coverage, achievements, portfolio,
   career practice counts, and competition rankings derive from persisted
   evaluation/ledger evidence. No placeholder leaderboard is shown.
@@ -50,10 +55,11 @@ until all required evidence is recorded.
 
 - [ ] Production execution is unavailable until an isolated broker/worker has
   passed independent security review.
-- [ ] Runtime has non-root identity, network denial, read-only root filesystem,
-  bounded temporary storage, CPU/memory/pid limits, and restricted
-  capabilities/syscalls. The candidate digest-pinned Docker runner configures
-  these controls and passed unit tests; live container enforcement is untested.
+- [ ] Production runtime has independently reviewed non-root identity, network
+  denial, read-only root filesystem, bounded temporary storage, CPU/memory/pid
+  limits, and restricted capabilities/syscalls. The pinned development m060
+  worker passed a 16-case live Linux container matrix with these controls;
+  that evidence does not approve production execution.
 - [ ] Queue, global concurrency, per-user/per-tenant quotas, lease recovery,
   expiry, cleanup, and abuse alerts are tested.
 - [ ] Hidden fixtures, expected outputs, secrets, and other-user data are absent

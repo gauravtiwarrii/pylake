@@ -1,5 +1,52 @@
 # Arena V3 test report
 
+## Phase 2 completion and Phase 3 development — 2026-12-06
+
+- Development catalog: **76/100** new missions (30 Easy, 40 Medium, six Hard
+  declarative simulations). Eleven additional Hard SQL definitions remain
+  unpublished despite passing standalone seeded, incorrect, hardcoded and
+  replay matrices; SQL execution is not approved for production Hard grading.
+- The 11 unpublished Hard SQL definitions also passed an opt-in real-container
+  candidate check: **33** public/seeded reference cases and **22** public
+  hardcoded-answer adversarial cases. The SQL image was locally built from a
+  digest-pinned Python base and inspected as
+  `pylake-arena-sql-dev@sha256:f3212f8e71549bdaf10987dcf50e20cb8e3fcf9a9077c43a600cdb02ad9848ae`.
+  The reproducible verifier is `backend/scripts/verify_hard_sql_container.py`.
+  This is worker content evidence, not registered evaluator or production
+  security approval; the 11 missions remain unpublished.
+- m060: 16 opt-in tests passed in a real Linux container using the pinned
+  development Parquet image and checked-in Moby seccomp profile. The combined
+  isolated-runtime suite passed 31 tests. Checks included non-root identity,
+  network denial, read-only root, cgroup CPU/memory/PID limits, no inherited
+  credentials, malformed and oversized inputs, cancellation, timeout and
+  cleanup. The registered development evaluator and mission snapshot tests
+  passed. The registered adapter also passed a live reference submission at
+  score 100 with all protected criteria true. Strict JSON and relative-profile
+  regression checks passed (14 focused tests); production execution remains
+  disabled.
+- Migration 0027: disposable PostgreSQL upgrade, 32 Arena tests, empty-schema
+  downgrade/re-upgrade, immutable evidence trigger and historical selection
+  downgrade guard passed. Passport and appeal triggers rejected mutation and
+  deletion of historical evidence, permitted one-way share revocation, and
+  blocked downgrade with 0027 records present. The verifier exited zero.
+- Passport/appeals: seven focused service and SQLite migration tests passed;
+  authenticated HTTP integration passed after strict UUID JSON parsing was
+  corrected. Full frontend regression passed 79 tests in 27 files; typecheck,
+  lint (zero errors, one existing hook warning) and production build passed.
+  Full backend regression on the six-Hard-mission commit collected **684 tests**
+  with zero failures/errors and six skips. Two earlier full passes collected
+  651 and 657 tests, respectively, with the same zero-failure/six-skip result.
+- The configured backend Ruff gate (`F821,F822,F823`) passed. A wider optional
+  Ruff scan found 99 pre-existing findings outside the changed Arena files;
+  changed Arena files passed targeted `E4,E7,E9,F` checks.
+- Six Hard JSON simulations passed the reference, incorrect, hardcoded,
+  randomized fixture, replay, typed registry, and authenticated HTTP
+  practice/submit checks. The expanded mission matrix passed 66 tests. They
+  execute bounded plans only and are published to development. Production
+  remains gated.
+- No authorized Clerk test session or credentials are configured; real Clerk
+  browser acceptance has not run.
+
 ## Competition, career, and Parquet candidate continuation — 2026-12-06
 
 - Development mission count: **69/70** new Easy/Medium missions (30 Easy,
