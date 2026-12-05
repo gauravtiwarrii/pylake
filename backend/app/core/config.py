@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     clerk_publishable_key: str = ""
     clerk_jwks_url: str = ""
     clerk_authorized_party: str = ""
+    arena_author_ids: str = ""
 
     ai_provider: str = "disabled"
     ai_base_url: str = ""

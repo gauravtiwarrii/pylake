@@ -2,24 +2,33 @@
 
 ## Current release gate
 
-Do not deploy Arena V2 as a production assessment platform. Only the foundation
-slice is implemented; advanced milestones and authenticated browser acceptance
-remain outstanding. No automatic deployment is performed.
+Arena V3 is in development and is not approved as a production assessment
+platform. The backend authoring API supports reviewed SQL mission publication
+only where its reference evaluator is available. The runtime still fails closed
+outside local/development/test, and authenticated browser acceptance remains
+outstanding. No production migration is performed by this guide; a push to the
+configured production branch may trigger a platform-managed deployment.
 
 ## Development / staging preparation
 
 1. Back up the application database. Keep its access private: seeds and grading
    history are sensitive. Confirm the target URL before any migration.
 2. Install backend requirements plus `arena-runtime.lock` for deterministic SQL.
-3. Run Alembic through `20261204_0022`. `create_all` cannot upgrade existing tables.
+3. Application startup does not create or upgrade the database schema. Apply
+   Alembic through `20261205_0023` using the approved migration process.
    0020 adds the legacy latest seed; 0021 adds draft revisions, version snapshots,
    submissions and audit events plus immutability triggers. Existing attempts and
    XP are retained; historical evidence is not fabricated or backfilled.
    0022 adds durable evaluation jobs; populated job history prevents downgrade.
+   0023 adds author drafts and append-only authoring events; drafts, events, or
+   additional published versions prevent destructive downgrade.
 4. Deploy the frontend and backend save protocol together. Old revisionless saves
    receive 422. Keep read access available during a rollback.
 5. Configure real Clerk authentication and explicit CORS origins. Do not disable
    the auth gate for browser testing. Run tests against disposable databases.
+   Set `ARENA_AUTHOR_IDS` to a comma-separated allowlist of Clerk subject IDs
+   only for trusted global Arena authors. It defaults to empty; workspace roles
+   do not grant author access.
 6. Start `python -m app.arena.worker` alongside the API for local execution (or use
    the Compose `arena-worker` service). API and worker must share the database.
    Admission allows two pending jobs per user and 200 globally, with at most two
@@ -29,6 +38,15 @@ remain outstanding. No automatic deployment is performed.
 The development SQL child is allowed only for APP_ENV local/development/test.
 Other environments return 503 until a reviewed isolated runtime exists. Do not
 set APP_ENV=local to evade that production gate.
+
+Author draft creation is non-executing, but independent review validates the
+private reference SQL through the same development evaluator. Consequently,
+review approval and publishing return 503 in production until a reviewed
+isolated author-validation runtime is provided; do not bypass this gate.
+
+The current authoring API supports bounded SQL mission definitions only. The
+authoring routes are documented in the generated OpenAPI UI at `/docs`; there is
+no authoring frontend or production rollback workflow yet.
 
 ## Migration validation
 

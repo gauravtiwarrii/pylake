@@ -1,0 +1,101 @@
+# Arena V3 evaluation specification
+
+Status: target contract; most items below are design requirements, not
+implemented behavior. Current behavior is identified separately.
+
+## Current evaluator
+
+The legacy catalog uses `sql-result-v2`. It validates read-only SQL, restricts
+reads to the mission's supplied table, executes in a disposable child process,
+compares exact output columns/rows for public and generated protected cases,
+and records the evaluator version with evidence. The new authoring API can
+publish reviewed SQL versions with explicit private protected fixtures and a
+private reference SQL solution. The child process is a development containment
+layer, not a production OS sandbox. Production execution and reference review
+remain disabled. See [evaluator.py](../../backend/app/arena/evaluator.py),
+[authoring.py](../../backend/app/arena/authoring.py), and
+[sql_worker.py](../../backend/app/arena/sql_worker.py).
+
+## Versioned evaluator contract
+
+Each immutable mission version must declare its evaluator type and exact
+evaluator version. A registry resolves only known `(type, version)` pairs.
+Unknown, missing, or incompatible versions fail closed; they must never fall
+back to the latest evaluator. Historical evidence retains its original mission
+snapshot and evaluator version.
+
+An evaluator implementation must:
+
+1. Validate a typed, size-bounded input contract before execution.
+2. Operate only on mission-owned synthetic fixtures or explicitly provisioned
+   disposable lab resources.
+3. Return a deterministic outcome for the same version, input, and fixture
+   seed.
+4. Keep reference outputs, private fixtures, and internal diagnostics out of
+   learner-visible responses.
+5. Enforce wall-clock, memory, output, concurrency, and resource limits at the
+   correct isolation boundary.
+6. Emit structured criteria and a safe learner-facing explanation without
+   returning secrets, hidden data, stack traces, or raw engine errors.
+
+## Outcome shape
+
+The public response contract should retain the existing practice/submit
+distinction and use a stable schema:
+
+| Field | Meaning |
+|---|---|
+| `mode` | `run`, `tests`, or `submit`; only `submit` can create completion evidence or award XP. |
+| `score` | `null` for practice; a bounded rubric score for a graded submission. |
+| `passed` | `null` for a non-grading run; boolean for tests/submission. |
+| `criteria` | Named, non-sensitive checks and their outcomes. |
+| `feedback` | Safe learner-facing summary, never private fixture details. |
+| `runtime_ms` | Measured evaluator duration, not a fabricated estimate. |
+| `xp_awarded` | Actual ledger delta; zero for practice and idempotent repeats. |
+
+No evaluator may award completion from a client-supplied score, pass flag, or
+fixture.
+
+## Supported and planned evaluator families
+
+| Family | Input and comparison | State |
+|---|---|---|
+| SQL result | Restricted SQL over a supplied synthetic relation; validate output schema and compare public plus protected cases. | Current `sql-result-v2`; legacy missions use generated cases and newly authored versions may use explicit protected fixtures. Preserve historical behavior. |
+| Data quality | Bounded synthetic records plus typed quality rules; compare rule outcomes and aggregate counts. | Planned; no V3 implementation yet. |
+| Pipeline contract | Declarative DAG/configuration and deterministic synthetic stage outputs; validate topology, dependencies, and expected artifacts without arbitrary user code. | Planned; no V3 implementation yet. |
+| Lineage/artifact | Versioned synthetic metadata and declared lineage/artifact assertions. | Planned; no V3 implementation yet. |
+| Incident/recovery | Explicit incident state machine in a disposable lab; grade required detection, repair, and recovery evidence. | Planned; cannot run until lab isolation is reviewed. |
+
+These are contract categories, not permission to execute general Python, shell,
+or arbitrary pipelines. A mission family should not be advertised as runnable
+until its evaluator, fixtures, and acceptance tests exist.
+
+## Required verification for every mission version
+
+- Reference solution passes all public and protected cases.
+- At least one representative invalid input fails safely with no evidence or XP.
+- Adversarial inputs cannot bypass the declared task or read another fixture.
+- Randomized cases exercise relevant edge conditions and remain reproducible from
+  a protected seed plus generator version.
+- Repeated evaluation of identical versioned inputs produces identical grading
+  outcomes.
+- Output, runtime, memory, and queue boundaries are enforced and tested.
+- Stale or unavailable evaluator versions fail closed.
+- Attempt, submission, and XP behavior is idempotent under retries and
+  concurrent submissions.
+- Public API responses contain no private expected values or fixture contents.
+
+## Version and replay rules
+
+Mission definition, evaluator type/version, generator version, and grading
+rubric are immutable after publication. A changed definition creates a new
+version. Attempts reference the version used when created; old evidence is never
+rewritten to the newest evaluator. If a historical evaluator cannot be safely
+run, replay is unavailable rather than silently substituted.
+
+## Production gate
+
+Do not enable evaluation in production until a reviewed broker/worker provides
+OS-enforced isolation, network denial, non-root execution, resource limits,
+ephemeral storage, bounded queues, lease/retry behavior, cleanup, and operational
+monitoring. The API must not receive an unrestricted container-engine socket.

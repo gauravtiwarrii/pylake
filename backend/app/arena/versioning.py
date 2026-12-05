@@ -18,7 +18,15 @@ def fingerprint(value) -> str:
 
 def mission_version(db, slug, version=None):
     current = get_mission(slug)
-    version = version if version is not None else current["version"] if current else None
+    if version is None:
+        latest = db.query(ArenaMissionVersion).filter_by(slug=slug).order_by(
+            ArenaMissionVersion.version.desc()
+        ).first()
+        if latest and (not current or latest.version >= current["version"]):
+            return latest
+        if not current:
+            raise HTTPException(404, "Mission is unavailable.")
+        version = current["version"]
     stored = db.query(ArenaMissionVersion).filter_by(slug=slug, version=version).first()
     if stored:
         return stored

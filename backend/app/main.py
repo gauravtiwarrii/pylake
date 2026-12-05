@@ -24,9 +24,9 @@ from app.ask.router import router as ask_router
 from app.api.v1.impact import router as impact_router
 from app.api.v1.healing import router as healing_router
 from app.arena.router import router as arena_router
+from app.arena.authoring import router as arena_authoring_router
 from app.arena.jobs import router as arena_jobs_router
 from app.core.config import get_settings
-from app.core.db import Base, engine
 from app.models import entities  # noqa: F401
 from app.core.observability import configure_logging, request_id_ctx
 
@@ -42,7 +42,6 @@ async def lifespan(_: FastAPI):
             raise RuntimeError("CORS_ORIGINS must not contain wildcards in production")
         if settings.database_url.startswith("sqlite"):
             raise RuntimeError("SQLite is not the supported production application database")
-    Base.metadata.create_all(bind=engine)
     yield
 
 
@@ -107,4 +106,5 @@ app.include_router(ask_router, prefix=settings.api_v1_prefix)
 app.include_router(impact_router, prefix=settings.api_v1_prefix)
 app.include_router(healing_router, prefix=settings.api_v1_prefix)
 app.include_router(arena_router, prefix=settings.api_v1_prefix)
+app.include_router(arena_authoring_router, prefix=settings.api_v1_prefix)
 app.include_router(arena_jobs_router, prefix=settings.api_v1_prefix)

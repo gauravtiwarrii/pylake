@@ -13,8 +13,13 @@ from sqlalchemy.orm import sessionmaker
 
 from app.arena.catalog import MISSIONS, public_mission
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
-from app.arena.models import ArenaSubmission, ArenaAuditEvent
-from app.core.config import get_settings
+from app.arena.models import (
+    ArenaAuditEvent,
+    ArenaMissionAuthoringEvent,
+    ArenaMissionVersion,
+    ArenaSubmission,
+)
+from app.core.config import Settings, get_settings
 from app.core.db import Base, get_db
 from app.main import app
 from clerk_sessions import bearer
@@ -215,3 +220,148 @@ def test_migration_evidence_triggers_and_non_destructive_rollback(tmp_path, monk
     with pytest.raises(RuntimeError, match="cannot be downgraded"):
         command.downgrade(config, "20261204_0020")
     engine.dispose()
+
+
+def _authoring_definition():
+    return {
+        "slug": "duplicate-reference-count",
+        "evaluator_type": "sql-result-v2",
+        "title": "Count duplicated references",
+        "category": "Data quality",
+        "difficulty": "Easy",
+        "difficulty_rank": 1,
+        "estimated_minutes": 15,
+        "xp_reward": 80,
+        "summary": "Find references repeated in the supplied payment rows.",
+        "business_context": "The finance team needs duplicate references before reconciliation.",
+        "problem_statement": "Return every payment reference appearing more than once and its row count.",
+        "requirements": ["Group by payment_ref.", "Keep only references with more than one row."],
+        "acceptance_criteria": ["Return payment_ref and row_count.", "Sort by payment_ref ascending."],
+        "resource_constraints": "Read-only SQL over the supplied synthetic table.",
+        "table": "authoring_payments",
+        "columns": [
+            {"name": "payment_id", "type": "VARCHAR", "description": "Synthetic row identifier."},
+            {"name": "payment_ref", "type": "VARCHAR", "description": "Payment reference."},
+        ],
+        "rows": [["p1", "ref-a"], ["p2", "ref-a"], ["p3", "ref-b"]],
+        "expected_columns": ["payment_ref", "row_count"],
+        "expected_rows": [["ref-a", 2]],
+        "required_columns": ["payment_ref"],
+        "hint_levels": [
+            "Group rows by the reference.",
+            "Count the rows in each group.",
+            "Filter groups after aggregation.",
+            "Use HAVING COUNT(*) > 1.",
+            "Order the output by payment_ref.",
+        ],
+        "reference_sql": (
+            "SELECT payment_ref, COUNT(*) AS row_count FROM authoring_payments "
+            "GROUP BY payment_ref HAVING COUNT(*) > 1 ORDER BY payment_ref"
+        ),
+        "protected_cases": [
+            {
+                "rows": [["x1", "ref-x"], ["x2", "ref-x"], ["y1", "ref-y"]],
+                "expected_columns": ["payment_ref", "row_count"],
+                "expected_rows": [["ref-x", 2]],
+            },
+            {
+                "rows": [["z1", "ref-z"], ["a1", "ref-a"], ["z2", "ref-z"], ["a2", "ref-a"]],
+                "expected_columns": ["payment_ref", "row_count"],
+                "expected_rows": [["ref-a", 2], ["ref-z", 2]],
+            },
+        ],
+    }
+
+
+def test_authoring_fails_closed_without_configured_global_author(client, monkeypatch):
+    import app.arena.authoring as authoring
+
+    monkeypatch.setattr(authoring, "get_settings", lambda: Settings(arena_author_ids=""))
+    response = client.post(
+        "/api/v1/arena/authoring/drafts",
+        json={"definition": _authoring_definition()},
+    )
+    assert response.status_code == 403
+
+
+def test_authoring_requires_independent_review_and_publishes_private_fixtures(client, monkeypatch):
+    import app.arena.authoring as authoring
+
+    settings = Settings(arena_author_ids="user_integrity@example.com,user_reviewer@example.com")
+    monkeypatch.setattr(authoring, "get_settings", lambda: settings)
+    invalid = _authoring_definition()
+    invalid["table"] = 'payments"; DROP TABLE users; --'
+    invalid_response = client.post(
+        "/api/v1/arena/authoring/drafts",
+        json={"definition": invalid},
+    )
+    assert invalid_response.status_code == 422
+    response = client.post(
+        "/api/v1/arena/authoring/drafts",
+        json={"definition": _authoring_definition()},
+    )
+    assert response.status_code == 201, response.text
+    draft = response.json()
+    draft_url = f"/api/v1/arena/authoring/drafts/{draft['id']}"
+    requested = client.post(draft_url + "/request-review", json={"revision": 1})
+    assert requested.status_code == 200, requested.text
+    assert requested.json()["status"] == "IN_REVIEW"
+    self_review = client.post(draft_url + "/review", json={"revision": 1, "approved": True})
+    assert self_review.status_code == 403
+
+    client.headers.update(bearer("reviewer@example.com", subject="user_reviewer@example.com"))
+    approved = client.post(draft_url + "/review", json={"revision": 1, "approved": True})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "APPROVED"
+
+    client.headers.update(bearer("integrity@example.com", subject="user_integrity@example.com"))
+    monkeypatch.setattr(
+        authoring,
+        "get_settings",
+        lambda: Settings(
+            app_env="production",
+            arena_author_ids="user_integrity@example.com,user_reviewer@example.com",
+        ),
+    )
+    assert client.post(draft_url + "/publish", json={"revision": 1}).status_code == 503
+    monkeypatch.setattr(authoring, "get_settings", lambda: settings)
+    with ThreadPoolExecutor(2) as pool:
+        publish_responses = list(
+            pool.map(
+                lambda _: client.post(draft_url + "/publish", json={"revision": 1}),
+                range(2),
+            )
+        )
+    assert sorted(response.status_code for response in publish_responses) == [200, 409]
+    published = next(response for response in publish_responses if response.status_code == 200)
+    assert published.json()["version"] == 1
+    mission_response = client.get("/api/v1/arena/missions")
+    mission_response.raise_for_status()
+    mission = next(item for item in mission_response.json()["missions"]
+                   if item["slug"] == "duplicate-reference-count")
+    assert mission["evaluator_type"] == "sql-result-v2"
+    assert "reference_sql" not in mission
+    assert "protected_cases" not in mission
+
+    attempt = client.post("/api/v1/arena/attempts", json={
+        "mission_slug": "duplicate-reference-count",
+        "idempotency_key": str(uuid4()),
+    })
+    assert attempt.status_code == 201, attempt.text
+    attempt_url = "/api/v1/arena/attempts/" + attempt.json()["id"]
+    saved = client.patch(attempt_url, json={"sql": _authoring_definition()["reference_sql"], "revision": 0})
+    assert saved.status_code == 200, saved.text
+    submitted = client.post(attempt_url + "/submit", json={"revision": 1})
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["result"]["passed"] is True
+    with client.arena_factory() as db:
+        events = db.query(ArenaMissionAuthoringEvent).all()
+        assert {event.kind for event in events} == {
+            "DRAFT_CREATED", "REVIEW_REQUESTED", "DRAFT_APPROVED", "MISSION_PUBLISHED",
+        }
+        version = db.query(ArenaMissionVersion).filter_by(
+            slug="duplicate-reference-count", version=1
+        ).one()
+        version.fingerprint = "changed"
+        with pytest.raises(ValueError, match="append-only"):
+            db.commit()

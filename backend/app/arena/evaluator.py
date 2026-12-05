@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from random import Random
 import secrets
 import subprocess
 import sys
@@ -71,7 +72,10 @@ def _query(mission, sql):
         raise EvaluationError(f"Use the supplied {mission['table']} table to complete this mission.")
     # DuckDB resolves aliases/types; requiring literal column tokens here would
     # incorrectly reject equivalent SELECT * and derived-table solutions.
-    return sqlglot.parse_one(sql, dialect="duckdb").sql(dialect="duckdb")
+    try:
+        return sqlglot.parse_one(sql, dialect="duckdb").sql(dialect="duckdb")
+    except sqlglot.errors.ParseError as error:
+        raise EvaluationError("SQL could not be parsed.") from error
 
 
 def practice(mission, sql, *, tests=False):
@@ -99,10 +103,22 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
     public_passed = contract and public_rows == mission["expected_rows"]
     hidden_passed = False
     if contract:
-        private_rows, private_expected = generate_cases(slug, seed or secrets.token_hex(32))
         try:
-            hidden_columns, hidden_rows = _execute(mission, private_rows, query)
-            hidden_passed = hidden_columns == mission["expected_columns"] and hidden_rows == private_expected
+            private_cases = mission.get("protected_cases")
+            if private_cases:
+                hidden_passed = True
+                evaluation_seed = seed or secrets.token_hex(32)
+                for index, case in enumerate(private_cases):
+                    private_rows = [list(row) for row in case["rows"]]
+                    Random(f"{evaluation_seed}:{index}").shuffle(private_rows)
+                    hidden_columns, hidden_rows = _execute(mission, private_rows, query)
+                    if hidden_columns != mission["expected_columns"] or hidden_rows != case["expected_rows"]:
+                        hidden_passed = False
+                        break
+            else:
+                private_rows, private_expected = generate_cases(slug, seed or secrets.token_hex(32))
+                hidden_columns, hidden_rows = _execute(mission, private_rows, query)
+                hidden_passed = hidden_columns == mission["expected_columns"] and hidden_rows == private_expected
         except ExecutionUnavailable:
             raise
         except EvaluationError:

@@ -1,0 +1,88 @@
+# Arena V3 roadmap
+
+Status date: 2026-12-05. This is a working execution checklist; unchecked items
+are not implemented or accepted.
+
+## Phase 0 - Baseline and preservation
+
+- [x] Audit the existing Arena API, evaluator, worker, persistence, UI, and
+  deployment boundary.
+- [x] Record the existing test baseline and known production gate.
+- [x] Create the 100-entry mission verification matrix and machine-readable
+  manifest.
+- [x] Run the disposable PostgreSQL migration/concurrency verifier against
+  migration 0023: full upgrade, evidence trigger, Arena integrity/jobs tests,
+  guarded downgrade, and re-upgrade passed.
+- [x] Keep the migration 0021 frozen seed and existing user evidence unchanged.
+- [x] Remove application-startup `create_all` schema substitution and add a
+  regression that prevents it from returning.
+
+## Phase 1 - Persistent, authorized mission publishing
+
+- [x] Add persistent mission drafts, immutable published versions, review state,
+  author identity, and append-only authoring events through additive migration
+  0023.
+- [x] Authorize global Arena authors using a server-configured Clerk subject
+  allowlist (`ARENA_AUTHOR_IDS`, default empty). Reject access if configuration
+  is absent; do not grant rights from workspace membership.
+- [x] Add authenticated draft, validation, independent-review, and publish
+  APIs; published versions remain immutable. Rollback UI/API is still pending.
+- [ ] Add authoring UI with explicit draft/published state and validation errors.
+- [x] Test fail-closed authorization, independent review, publication, private
+  fixture serialization, and historical attempt grading.
+- [x] Add an explicit concurrent-publish regression: exactly one request
+  publishes a reviewed draft and the competing request conflicts.
+- [ ] Add rollback-selection regression tests.
+- [ ] Enable production author approval only after reference evaluation runs in
+  the reviewed isolated worker.
+
+## Phase 2 - Versioned evaluator registry and 70 Easy/Medium missions
+
+- [ ] Define typed evaluator contracts, version dispatch, input/output schemas,
+  deterministic grading semantics, and safe failure behavior.
+- [ ] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
+  as a new evaluator version.
+- [ ] Implement and verify the 30 Easy and 40 Medium missions from the
+  [catalog](ARENA_V3_MISSION_CATALOG.md).
+- [ ] For every mission, add public examples, reference implementation, invalid
+  inputs, adversarial cases, randomized fixtures, deterministic reproduction,
+  and version compatibility coverage.
+- [ ] Publish only validated versions; keep unfinished missions unavailable.
+
+## Phase 3 - Isolated labs and 30 Hard missions
+
+- [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
+  cleanup, and a deny-by-default boundary from ordinary workspaces.
+- [ ] Do not execute arbitrary Python, shell, or user pipelines on the API host.
+- [ ] Implement verified incident/recovery and end-to-end hard missions only
+  after their disposable lab boundary is reviewed.
+- [ ] Test cross-user isolation, network restrictions, resource exhaustion,
+  cleanup after failure, and replayable grading evidence.
+
+## Phase 4 - Discovery, workbench, learning, and portfolio
+
+- [ ] Add paginated, searchable catalog APIs with filters and cache-safe public
+  metadata.
+- [ ] Extend the existing workbench rather than replacing Monaco or its
+  serialized autosave and queue protocols.
+- [ ] Add real, evidence-backed skill progress and achievement data; display an
+  explicit unavailable state when evidence is absent.
+- [ ] Add an Arena mentor whose context excludes hidden fixtures, expected
+  outputs, credentials, and other users' data.
+- [ ] Implement portfolio, career, and competition features only with verified
+  event records; do not introduce mock leaderboards or metrics.
+
+## Phase 5 - Release verification
+
+- [ ] Run backend and frontend regression suites, focused tests, type checks,
+  lint, and production builds.
+- [ ] Run disposable PostgreSQL migration, trigger, concurrency, downgrade
+  guard, and re-upgrade checks.
+- [ ] Complete authenticated browser journeys, accessibility/mobile checks, and
+  performance/load measurements against stated budgets.
+- [ ] Complete the security review and operational runbook for isolated
+  execution, abuse controls, privacy, and retention.
+- [ ] Update API and deployment documentation and complete the
+  [release checklist](ARENA_V3_RELEASE_CHECKLIST.md).
+- [ ] Do not deploy until every release gate is evidenced and explicitly
+  authorized.

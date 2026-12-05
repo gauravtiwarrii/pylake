@@ -121,7 +121,7 @@ def public_mission(mission: dict) -> dict:
     allowed = {"slug", "version", "title", "category", "difficulty", "difficulty_rank",
                "estimated_minutes", "xp_reward", "summary", "business_context",
                "problem_statement", "requirements", "acceptance_criteria",
-               "resource_constraints", "table", "columns", "rows"}
+               "resource_constraints", "table", "columns", "rows", "evaluator_type"}
     return {key: deepcopy(value) for key, value in mission.items() if key in allowed}
 
 

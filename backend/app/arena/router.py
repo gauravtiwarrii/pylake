@@ -8,9 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.arena.catalog import COMING_SOON, MISSIONS, get_mission, public_mission
+from app.arena.catalog import COMING_SOON, MISSIONS, public_mission
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
-from app.arena.models import ArenaAttempt, ArenaXPTransaction, ArenaSubmission, ArenaDraftRevision, ArenaAuditEvent, ArenaEvaluationJob
+from app.arena.models import (
+    ArenaAttempt, ArenaEvaluationJob, ArenaMissionVersion, ArenaSubmission,
+    ArenaDraftRevision, ArenaAuditEvent, ArenaXPTransaction,
+)
 from app.arena.versioning import fingerprint, mission_version
 from app.core.db import get_db
 from app.core.rate_limit import check_database_rate_limit
@@ -80,6 +83,17 @@ def _submission_payload(item):
             "result": item.result, "created_at": item.created_at}
 
 
+def _available_missions(db):
+    definitions = {item["slug"]: item for item in MISSIONS}
+    for version in db.query(ArenaMissionVersion).order_by(
+        ArenaMissionVersion.slug, ArenaMissionVersion.version.desc()
+    ).all():
+        current = definitions.get(version.slug)
+        if current is None or version.version > current["version"]:
+            definitions[version.slug] = version.definition
+    return list(definitions.values())
+
+
 def _lock_attempt(db, user, attempt_id):
     # Conditional UPDATE also serializes on SQLite, unlike SELECT FOR UPDATE.
     # The transaction stays open only for the bounded grading operation. A
@@ -101,8 +115,8 @@ def missions(db: Session = Depends(get_db), user: User = Depends(get_current_use
     for attempt in db.query(ArenaAttempt).filter_by(user_id=user.id).order_by(ArenaAttempt.started_at.desc()).all():
         latest.setdefault(attempt.mission_slug, attempt)
     published = []
-    for mission in MISSIONS:
-        definition = mission_version(db, mission["slug"])
+    for mission in _available_missions(db):
+        definition = mission_version(db, mission["slug"], mission["version"])
         public = public_mission(definition.definition)
         public["completed"] = any(reward.mission_slug == mission["slug"] and reward.mission_version == definition.version for reward in rewards)
         recent = latest.get(mission["slug"])
@@ -123,6 +137,8 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         .limit(12)
         .all()
     )
+    available = _available_missions(db)
+    titles = {item["slug"]: item["title"] for item in available}
     xp = sum(item.amount for item in earned)
     days = {
         (item.created_at.date() if item.created_at.tzinfo else item.created_at.date())
@@ -158,7 +174,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "streak_days": streak,
         "active_missions": active_count,
         "recent_attempts": [
-            {"mission_slug": item.mission_slug, "mission_title": get_mission(item.mission_slug)["title"] if get_mission(item.mission_slug) else item.mission_slug,
+            {"mission_slug": item.mission_slug, "mission_title": titles.get(item.mission_slug, item.mission_slug),
              "status": item.status, "score": item.score, "started_at": item.started_at}
             for item in attempts
         ],
@@ -169,13 +185,13 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "assisted_completions": db.query(ArenaSubmission).join(ArenaAttempt).filter(
             ArenaAttempt.user_id == user.id, ArenaSubmission.assisted.is_(True),
             ArenaSubmission.result["passed"].as_boolean().is_(True)).count(),
-        "recommendation": next((public_mission(item) for item in MISSIONS if item["slug"] not in {e.mission_slug for e in earned}), None),
+        "recommendation": next((public_mission(item) for item in available if item["slug"] not in {e.mission_slug for e in earned}), None),
     }
 
 
 @router.post("/attempts", status_code=status.HTTP_201_CREATED)
 def start_attempt(payload: StartAttempt, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    mission = get_mission(payload.mission_slug)
+    mission = next((item for item in _available_missions(db) if item["slug"] == payload.mission_slug), None)
     if not mission:
         if any(item["slug"] == payload.mission_slug for item in COMING_SOON):
             raise HTTPException(status.HTTP_409_CONFLICT, "This mission is coming soon and is not available yet.")
@@ -186,7 +202,7 @@ def start_attempt(payload: StartAttempt, db: Session = Depends(get_db), user: Us
             raise HTTPException(status.HTTP_409_CONFLICT, "This idempotency key belongs to another mission.")
         return _attempt_payload(existing)
     check_database_rate_limit(db, str(user.id), "arena_start", attempts=60)
-    definition = mission_version(db, mission["slug"])
+    definition = mission_version(db, mission["slug"], mission["version"])
     attempt = ArenaAttempt(
         user_id=user.id,
         mission_slug=mission["slug"],

@@ -1,7 +1,18 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, event
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -56,6 +67,38 @@ class ArenaMissionVersion(Base):
     fingerprint: Mapped[str] = mapped_column(String(64))
     evaluator_version: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ArenaMissionDraft(Base):
+    __tablename__ = "arena_mission_drafts"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('DRAFT','IN_REVIEW','APPROVED','PUBLISHED')",
+            name="ck_arena_mission_draft_status",
+        ),
+        CheckConstraint("revision >= 1", name="ck_arena_mission_draft_revision"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    slug: Mapped[str] = mapped_column(String(100), index=True)
+    definition: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="DRAFT", server_default="DRAFT", nullable=False)
+    author_clerk_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    reviewer_clerk_id: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ArenaMissionAuthoringEvent(Base):
+    __tablename__ = "arena_mission_authoring_events"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    draft_id: Mapped[UUID] = mapped_column(ForeignKey("arena_mission_drafts.id"), index=True)
+    actor_clerk_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class ArenaDraftRevision(Base):
@@ -125,6 +168,6 @@ def _immutable(mapper, connection, target):
     raise ValueError("Arena evidence is append-only.")
 
 
-for _entity in (ArenaMissionVersion, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
+for _entity in (ArenaMissionVersion, ArenaMissionAuthoringEvent, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
     event.listen(_entity, "before_update", _immutable)
     event.listen(_entity, "before_delete", _immutable)
