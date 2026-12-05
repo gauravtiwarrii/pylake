@@ -1,5 +1,7 @@
 """Unpublished Hard SQL candidate grading and fixture matrix."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.arena import evaluator
@@ -114,6 +116,13 @@ def test_hard_near_correct_boundary_violation_fails(mission):
 def test_unknown_hard_generator_fails_closed():
     with pytest.raises(ValueError, match="Unknown Hard SQL mission"):
         generate_hard_rows("arena-h999", "seed")
+
+
+def test_hard_candidate_production_execution_stays_disabled(monkeypatch):
+    monkeypatch.setattr(evaluator, "get_settings", lambda: SimpleNamespace(app_env="production"))
+    mission = HARD_SQL_MISSIONS[0]
+    with pytest.raises(evaluator.ExecutionUnavailable, match="disabled"):
+        evaluator.evaluate(mission["slug"], mission["reference_sql"], mission=mission)
 
 
 def test_seeded_edge_cases_cover_business_boundaries():
