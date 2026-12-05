@@ -14,9 +14,9 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 from uuid import uuid4
 
 
@@ -206,7 +206,7 @@ def run_sql(
                 cleanup = subprocess.run(
                     [policy.docker_executable, "rm", "--force", name],
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE, timeout=2, check=False, env=docker_env,
+                    stderr=subprocess.PIPE, timeout=10, check=False, env=docker_env,
                     creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
                 )
                 if cleanup.returncode and b"No such container" not in cleanup.stderr:

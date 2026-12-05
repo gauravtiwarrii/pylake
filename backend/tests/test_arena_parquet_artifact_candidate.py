@@ -1,5 +1,6 @@
-"""m060 candidate semantics; a real Docker adversarial test is still required."""
+"""m060 candidate semantics and opt-in real-container adversarial checks."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -9,7 +10,14 @@ from pathlib import Path
 import pytest
 
 from app.arena import parquet_artifact, parquet_worker
-from app.arena.isolated_runtime import SandboxPolicy, SandboxUnavailable
+from app.arena.isolated_runtime import (
+    SandboxCancelled,
+    SandboxDeadline,
+    SandboxPolicy,
+    SandboxUnavailable,
+    _command,
+    run_sql,
+)
 from app.core.config import Settings
 
 
@@ -95,7 +103,7 @@ def test_worker_suppresses_private_parser_errors_and_rejects_oversize():
     payload = json.dumps({"plan": parquet_artifact.REFERENCE_PLAN,
                           "rows": [["private-row", "East", "invalid date", 100]]})
     process = subprocess.run([sys.executable, "-I", str(worker)], input=payload,
-                             text=True, capture_output=True, check=False, timeout=5,
+                             text=True, capture_output=True, check=False, timeout=15,
                              env={key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ})
     assert process.returncode != 0
     assert "private-row" not in process.stdout + process.stderr
@@ -105,11 +113,125 @@ def test_worker_suppresses_private_parser_errors_and_rejects_oversize():
                                  "rows": parquet_artifact.PUBLIC_ROWS * 301})
 
 
-def test_actual_pinned_container_requires_external_configuration(tmp_path):
+def test_actual_pinned_container_requires_external_configuration(real_container_policy):
+    result = parquet_artifact.grade_candidate(
+        _plan(), seed="container-adversarial", policy=real_container_policy
+    )
+    assert result["passed"] and result["score"] == 100
+
+
+@pytest.fixture
+def real_container_policy():
     image = os.getenv("ARENA_PARQUET_SANDBOX_IMAGE")
     profile = os.getenv("ARENA_PARQUET_SECCOMP_PROFILE")
     if not image or not profile:
         pytest.skip("Reviewed Parquet image digest and seccomp profile are not configured")
-    policy = SandboxPolicy(image=image, seccomp_profile=Path(profile))
-    result = parquet_artifact.grade_candidate(_plan(), seed="container-adversarial", policy=policy)
-    assert result["passed"] and result["score"] == 100
+    profile_path = Path(profile)
+    expected_hash = "785b2429264afba4d594320337cb17f144f3c7d51585f9805eef72e28f4f9334"
+    assert hashlib.sha256(profile_path.read_bytes()).hexdigest() == expected_hash
+    return SandboxPolicy(image=image, seccomp_profile=profile_path, timeout_seconds=20)
+
+
+def test_actual_container_wrong_plans_and_replay(real_container_policy):
+    policy = real_container_policy
+    baseline = parquet_artifact.grade_candidate(_plan(), seed="replay-m060", policy=policy)
+    assert baseline == parquet_artifact.grade_candidate(
+        _plan(), seed="replay-m060", policy=policy
+    )
+    assert baseline["passed"] and baseline["xp_awarded"] == 0
+    for changes in (
+        {"compression": "snappy"},
+        {"write_statistics": False},
+        {"deduplicate": True},
+        {"drop_null_amount": True},
+        {"column_order": ["region", "order_id", "order_date", "net_amount"]},
+        {"types": {**parquet_artifact.EXPECTED_TYPES, "order_date": "string"}},
+    ):
+        result = parquet_artifact.grade_candidate(_plan(**changes), seed="replay-m060", policy=policy)
+        assert not result["passed"] and result["score"] < 100
+        assert "replay-m060" not in json.dumps(result)
+
+
+def test_actual_container_rejects_private_payload_and_oversize(real_container_policy):
+    policy = real_container_policy
+    with pytest.raises(SandboxUnavailable, match="could not complete") as error:
+        run_sql(policy, {
+            "plan": parquet_artifact.REFERENCE_PLAN,
+            "rows": [["private-row", "East", "invalid date", 100]],
+        })
+    assert "private-row" not in str(error.value)
+    with pytest.raises(ValueError, match="input exceeds"):
+        run_sql(policy, {"rows": "x" * (policy.max_input_bytes + 1)})
+    with pytest.raises(ValueError, match="versioned contract"):
+        parquet_artifact.grade_candidate(
+            _plan(rows=parquet_artifact.PUBLIC_ROWS), seed="replay-m060", policy=policy
+        )
+
+
+def test_actual_container_isolation_and_limits(real_container_policy):
+    policy = real_container_policy
+    command = _command(policy, "pylake-arena-m060-probe")
+    command.insert(-1, "--entrypoint=python")
+    command.extend(["-c", """
+import json, os, pathlib, socket
+root_writable = True
+try:
+    pathlib.Path('/arena-probe').write_text('x')
+except OSError:
+    root_writable = False
+tmp = pathlib.Path('/tmp/arena-probe')
+tmp.write_text('x')
+network_reachable = True
+try:
+    socket.create_connection(('1.1.1.1', 80), timeout=1)
+except OSError:
+    network_reachable = False
+status = pathlib.Path('/proc/self/status').read_text()
+print(json.dumps({
+    'uid': os.getuid(), 'root_writable': root_writable,
+    'tmp_writable': tmp.read_text() == 'x', 'network_reachable': network_reachable,
+    'memory': pathlib.Path('/sys/fs/cgroup/memory.max').read_text().strip(),
+    'pids': pathlib.Path('/sys/fs/cgroup/pids.max').read_text().strip(),
+    'cpu': pathlib.Path('/sys/fs/cgroup/cpu.max').read_text().strip(),
+    'seccomp': next(line for line in status.splitlines() if line.startswith('Seccomp:')),
+    'caps': next(line for line in status.splitlines() if line.startswith('CapEff:')),
+    'credential_visible': 'ARENA_TEST_CREDENTIAL' in os.environ,
+}))
+"""])
+    environment = {**os.environ, "ARENA_TEST_CREDENTIAL": "must-not-enter-container"}
+    probe = subprocess.run(
+        command, check=False, text=True, capture_output=True, timeout=15, env=environment
+    )
+    assert probe.returncode == 0, probe.stderr
+    observed = json.loads(probe.stdout)
+    assert observed == {
+        "uid": 65532, "root_writable": False, "tmp_writable": True,
+        "network_reachable": False, "memory": "268435456", "pids": "64",
+        "cpu": "50000 100000", "seccomp": "Seccomp:\t2",
+        "caps": "CapEff:\t0000000000000000", "credential_visible": False,
+    }
+
+
+def test_actual_container_cancellation_timeout_and_cleanup(real_container_policy):
+    policy = real_container_policy
+    payload = {"plan": parquet_artifact.REFERENCE_PLAN, "rows": parquet_artifact.generated_rows("cancel", 0)}
+    def capture_events(sink):
+        return lambda event, name: sink.append((event, name))
+
+    for exception, changed_policy, cancelled in (
+        (SandboxCancelled, policy, lambda: True),
+        (SandboxDeadline, SandboxPolicy(
+            image=policy.image, seccomp_profile=policy.seccomp_profile, timeout_seconds=0.001
+        ), lambda: False),
+    ):
+        events = []
+        with pytest.raises(exception):
+            run_sql(changed_policy, payload, cancelled=cancelled,
+                    audit=capture_events(events))
+        starts = [name for event, name in events if event == "sandbox_start"]
+        assert len(starts) == 1
+        assert any(event == "sandbox_failed" for event, _ in events)
+        inspected = subprocess.run(
+            ["docker", "inspect", starts[0]], check=False, capture_output=True
+        )
+        assert inspected.returncode != 0
