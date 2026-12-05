@@ -100,6 +100,27 @@ def test_hard_untransformed_source_and_unsafe_sql_fail(mission):
                            seed="hard-matrix-seed", mission=mission)
 
 
+@pytest.mark.parametrize("mission", HARD_SQL_MISSIONS, ids=lambda mission: mission["slug"])
+def test_hard_near_correct_boundary_violation_fails(mission):
+    source, mistake = {
+        "arena-h072": ("FROM ranked WHERE rn=1", "FROM ranked"),
+        "arena-h073": ("AND operation<>'delete'", ""),
+        "arena-h074": ("WHERE state='settled'", "WHERE state IN ('settled','failed')"),
+        "arena-h085": ("f.event_at<h.valid_to", "f.event_at<=h.valid_to"),
+        "arena-h086": ("AND t.available_at<=s.as_of_at", ""),
+        "arena-h090": ("WHERE schema_fingerprint<>expected_schema", "WHERE 1=0"),
+        "arena-h097": ("AND f.available_at<=l.as_of_at", ""),
+        "arena-h094": ("r.status='success' AND o.state='committed'", "o.state='committed'"),
+        "arena-h084": ("WHERE state='cleared' GROUP BY legacy_customer_id",
+                       "GROUP BY legacy_customer_id"),
+    }[mission["slug"]]
+    assert source in mission["reference_sql"]
+    incorrect = mission["reference_sql"].replace(source, mistake, 1)
+    result = evaluator.evaluate(mission["slug"], incorrect,
+                                seed="hard-matrix-seed", mission=mission)
+    assert result["passed"] is False
+
+
 def test_unknown_hard_generator_fails_closed():
     with pytest.raises(ValueError, match="Unknown Hard SQL mission"):
         generate_hard_rows("arena-h999", "seed")
@@ -128,3 +149,23 @@ def test_seeded_edge_cases_cover_business_boundaries():
     rows = generate_hard_rows("arena-h086", "edge")
     assert any(row[3] > "2026-10-02 12:00:00" for row in rows["account_transactions"])
     assert any(row[4] < 0 for row in rows["account_transactions"])
+
+    rows = generate_hard_rows("arena-h090", "edge")
+    assert len(rows["source_snapshots"]) == len(rows["source_contracts"])
+    assert any(row[3] == "schema-new" for row in rows["source_snapshots"])
+
+    rows = generate_hard_rows("arena-h097", "edge")
+    labels = rows["training_labels"]
+    assert any(sum(1 for other in labels if other[1] == row[1]) > 1 for row in labels)
+    assert any(row[3] > "2026-10-02 12:00:00" for row in rows["feature_updates"])
+
+    rows = generate_hard_rows("arena-h094", "edge")
+    assert any(row[2] == "failed" for row in rows["job_runs"])
+    assert any(row[2] == "staged" for row in rows["run_outputs"])
+    assert len(rows["run_inputs"]) > len(by_slug["arena-h094"]["tables"][1]["rows"])
+
+    rows = generate_hard_rows("arena-h084", "edge")
+    customers = rows["legacy_customers"]
+    assert any(sum(1 for other in customers if other[1] == row[1]) > 1 for row in customers)
+    assert any(row[3] == "pending" for row in rows["legacy_payments"])
+    assert len(rows["customer_crosswalk"]) < len(customers)

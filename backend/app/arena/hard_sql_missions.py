@@ -211,6 +211,148 @@ HARD_SQL_MISSIONS = [
          "A left join preserves samples with no eligible transactions; count the transaction ID."),
         minutes=75,
     ),
+    _mission(
+        "arena-h090", "End-to-End Data Observability",
+        "The on-call team receives daily source snapshots and an agreed contract for every dataset. A single run can violate volume, schema, freshness, or distribution expectations independently.",
+        "Return one row per violated rule with dataset ID, snapshot date, and anomaly type (volume, schema, freshness, or distribution). Volume must stay within inclusive min/max; schema fingerprints must match; last arrival must be no earlier than the fixed 2026-10-03 12:00 clock minus allowed minutes; P95 must not exceed its limit. Sort by dataset ID and anomaly type.",
+        [
+            _table("source_snapshots", "dataset_id:VARCHAR,snapshot_date:DATE,row_count:INTEGER,schema_fingerprint:VARCHAR,last_arrival_at:TIMESTAMP,value_p95:DECIMAL", [
+                ["orders", "2026-10-03", 130, "order-v1", "2026-10-03 11:50:00", 80],
+                ["payments", "2026-10-03", 80, "payment-v2", "2026-10-03 10:00:00", 120],
+                ["inventory", "2026-10-03", 20, "inventory-v1", "2026-10-03 11:55:00", 40],
+                ["customers", "2026-10-03", 100, "customer-v1", "2026-10-03 11:59:00", 30],
+            ]),
+            _table("source_contracts", "dataset_id:VARCHAR,min_rows:INTEGER,max_rows:INTEGER,schema_fingerprint:VARCHAR,max_lag_minutes:INTEGER,max_p95:DECIMAL", [
+                ["orders", 90, 110, "order-v1", 30, 100],
+                ["payments", 70, 100, "payment-v1", 30, 100],
+                ["inventory", 30, 60, "inventory-v1", 30, 100],
+                ["customers", 90, 110, "customer-v1", 30, 100],
+            ]),
+        ],
+        """WITH joined AS (
+          SELECT s.*,c.min_rows,c.max_rows,c.schema_fingerprint AS expected_schema,
+            c.max_lag_minutes,c.max_p95 FROM source_snapshots s JOIN source_contracts c USING(dataset_id)
+        ), anomalies AS (
+          SELECT dataset_id,snapshot_date,'volume' AS anomaly_type FROM joined
+            WHERE row_count<min_rows OR row_count>max_rows
+          UNION ALL SELECT dataset_id,snapshot_date,'schema' FROM joined
+            WHERE schema_fingerprint<>expected_schema
+          UNION ALL SELECT dataset_id,snapshot_date,'freshness' FROM joined
+            WHERE last_arrival_at<TIMESTAMP '2026-10-03 12:00:00'-max_lag_minutes*INTERVAL 1 MINUTE
+          UNION ALL SELECT dataset_id,snapshot_date,'distribution' FROM joined
+            WHERE value_p95>max_p95
+        ) SELECT dataset_id,snapshot_date,anomaly_type FROM anomalies ORDER BY dataset_id,anomaly_type""",
+        ("Join snapshots to their own dataset contracts before evaluating rules.",
+         "Generate independent anomaly rows so one dataset can report multiple breaches.",
+         "Use inclusive volume bounds and the fixed evaluation clock for freshness."),
+        minutes=70,
+    ),
+    _mission(
+        "arena-h097", "AI Training Dataset Engineering",
+        "An underwriting model requires a reproducible training extract. Sample revisions, late-arriving features, and customer overlap between train and test can invalidate model evaluation.",
+        "Keep each sample's latest label revision by label_updated_at then revision ID. For every retained sample, choose the latest feature that occurred strictly before prediction time and was available by prediction time; break feature-time ties by availability then feature ID. Use zero for no feature. Assign all samples of a customer to the same reproducible split using hash(customer_id) modulo 5: bucket zero is test, others train. Return sample ID, customer ID, metric, label, split ordered by sample ID.",
+        [
+            _table("training_labels", "revision_id:VARCHAR,sample_id:VARCHAR,customer_id:VARCHAR,as_of_at:TIMESTAMP,label:INTEGER,label_updated_at:TIMESTAMP", [
+                ["r1", "s1", "c1", "2026-10-02 12:00:00", 0, "2026-10-02 13:00:00"],
+                ["r2", "s1", "c1", "2026-10-02 12:00:00", 1, "2026-10-02 14:00:00"],
+                ["r3", "s2", "c1", "2026-10-03 12:00:00", 0, "2026-10-03 13:00:00"],
+                ["r4", "s3", "c2", "2026-10-02 12:00:00", 1, "2026-10-02 13:00:00"],
+                ["r5", "s4", "c3", "2026-10-02 12:00:00", 0, "2026-10-02 13:00:00"],
+            ]),
+            _table("feature_updates", "feature_id:VARCHAR,customer_id:VARCHAR,occurred_at:TIMESTAMP,available_at:TIMESTAMP,metric:DECIMAL", [
+                ["f1", "c1", "2026-10-01 10:00:00", "2026-10-01 10:01:00", 10],
+                ["f2", "c1", "2026-10-02 11:00:00", "2026-10-02 13:00:00", 20],
+                ["f3", "c1", "2026-10-03 11:00:00", "2026-10-03 11:01:00", 30],
+                ["f4", "c2", "2026-10-02 11:00:00", "2026-10-02 11:01:00", 15],
+                ["f5", "c2", "2026-10-02 12:00:00", "2026-10-02 12:00:00", 99],
+            ]),
+        ],
+        """WITH labels AS (
+          SELECT *,row_number() OVER (PARTITION BY sample_id
+            ORDER BY label_updated_at DESC,revision_id DESC) AS label_rank FROM training_labels
+        ), candidates AS (
+          SELECT l.sample_id,l.customer_id,l.label,f.metric,
+            row_number() OVER (PARTITION BY l.sample_id
+              ORDER BY f.occurred_at DESC NULLS LAST,f.available_at DESC NULLS LAST,f.feature_id DESC NULLS LAST) AS feature_rank
+          FROM labels l LEFT JOIN feature_updates f ON l.customer_id=f.customer_id
+            AND f.occurred_at<l.as_of_at AND f.available_at<=l.as_of_at
+          WHERE l.label_rank=1
+        ) SELECT sample_id,customer_id,coalesce(metric,0) AS metric,label,
+          CASE WHEN hash(customer_id)%5=0 THEN 'test' ELSE 'train' END AS split
+          FROM candidates WHERE feature_rank=1 ORDER BY sample_id""",
+        ("Deduplicate label revisions before joining features.",
+         "A feature must exist and be available before its sample's prediction time.",
+         "Rank eligible features per sample; derive the split from customer ID so related samples cannot cross sets."),
+        minutes=80,
+    ),
+    _mission(
+        "arena-h094", "Metadata and Lineage Reconstruction",
+        "A warehouse metadata service lost its dependency table. Successful job executions still retain immutable input and committed-output evidence.",
+        "Reconstruct direct upstream-to-downstream dataset edges from successful runs with committed outputs. Count distinct supporting run IDs per edge, excluding self edges. Failed runs and staged outputs are not evidence. Return upstream dataset ID, downstream dataset ID, and evidence run count ordered by both dataset IDs.",
+        [
+            _table("job_runs", "run_id:VARCHAR,job_id:VARCHAR,status:VARCHAR", [
+                ["r1", "clean_orders", "success"], ["r2", "clean_orders", "success"],
+                ["r3", "build_sales", "success"], ["r4", "build_sales", "failed"],
+                ["r5", "refresh_customer", "success"],
+            ]),
+            _table("run_inputs", "run_id:VARCHAR,dataset_id:VARCHAR", [
+                ["r1", "bronze_orders"], ["r2", "bronze_orders"],
+                ["r3", "silver_orders"], ["r3", "silver_customers"],
+                ["r4", "corrupt_orders"], ["r5", "bronze_customers"],
+            ]),
+            _table("run_outputs", "run_id:VARCHAR,dataset_id:VARCHAR,state:VARCHAR", [
+                ["r1", "silver_orders", "committed"], ["r2", "silver_orders", "committed"],
+                ["r3", "gold_sales", "committed"], ["r3", "gold_preview", "staged"],
+                ["r4", "gold_sales", "committed"], ["r5", "silver_customers", "committed"],
+            ]),
+        ],
+        """SELECT i.dataset_id AS upstream_dataset_id,o.dataset_id AS downstream_dataset_id,
+            count(DISTINCT r.run_id) AS evidence_runs
+          FROM job_runs r JOIN run_inputs i USING(run_id) JOIN run_outputs o USING(run_id)
+          WHERE r.status='success' AND o.state='committed' AND i.dataset_id<>o.dataset_id
+          GROUP BY i.dataset_id,o.dataset_id
+          ORDER BY upstream_dataset_id,downstream_dataset_id""",
+        ("Use actual successful run IDs as the join key between reads and writes.",
+         "Only committed outputs provide lineage evidence; staged or failed work does not.",
+         "Deduplicate repeated run evidence before counting each direct edge."),
+        minutes=70,
+    ),
+    _mission(
+        "arena-h084", "Enterprise Data Migration",
+        "An acquired retailer exports duplicate customer revisions and payment rows. The new customer model needs a stable target ID, normalized contact fields, and a reconciled cleared-payment total; records without a crosswalk must be quarantined.",
+        "Keep the latest customer revision by updated_at then revision ID. Normalize customer name and email with trim, and lower-case email. Sum only cleared payments by legacy customer before joining. Return legacy customer ID, target customer ID (null if missing), normalized name, normalized email, cleared payment total, and migration status (migrated or quarantine) ordered by legacy ID.",
+        [
+            _table("legacy_customers", "revision_id:VARCHAR,legacy_customer_id:VARCHAR,raw_name:VARCHAR,raw_email:VARCHAR,updated_at:TIMESTAMP", [
+                ["r1", "lc1", " Ada West ", " ADA@EXAMPLE.TEST ", "2026-01-01 09:00:00"],
+                ["r2", "lc1", "Ada W.", " ada@example.test ", "2026-01-02 09:00:00"],
+                ["r3", "lc2", " Ben North ", " BEN@EXAMPLE.TEST ", "2026-01-01 09:00:00"],
+                ["r4", "lc3", " Cy East ", " cy@example.test ", "2026-01-01 09:00:00"],
+            ]),
+            _table("customer_crosswalk", "legacy_customer_id:VARCHAR,target_customer_id:VARCHAR", [
+                ["lc1", "tc1"], ["lc3", "tc3"],
+            ]),
+            _table("legacy_payments", "payment_id:VARCHAR,legacy_customer_id:VARCHAR,amount:DECIMAL,state:VARCHAR", [
+                ["p1", "lc1", 20, "cleared"], ["p2", "lc1", 30, "cleared"],
+                ["p3", "lc1", 100, "pending"], ["p4", "lc2", 15, "cleared"],
+            ]),
+        ],
+        """WITH ranked AS (
+          SELECT *,row_number() OVER (PARTITION BY legacy_customer_id
+            ORDER BY updated_at DESC,revision_id DESC) AS rn FROM legacy_customers
+        ), paid AS (
+          SELECT legacy_customer_id,sum(amount) AS cleared_amount FROM legacy_payments
+          WHERE state='cleared' GROUP BY legacy_customer_id
+        ) SELECT c.legacy_customer_id,x.target_customer_id,trim(c.raw_name) AS normalized_name,
+          lower(trim(c.raw_email)) AS normalized_email,coalesce(p.cleared_amount,0) AS cleared_payment_total,
+          CASE WHEN x.target_customer_id IS NULL THEN 'quarantine' ELSE 'migrated' END AS migration_status
+          FROM ranked c LEFT JOIN customer_crosswalk x USING(legacy_customer_id)
+            LEFT JOIN paid p USING(legacy_customer_id)
+          WHERE c.rn=1 ORDER BY c.legacy_customer_id""",
+        ("Deduplicate source revisions before reconciling payment totals.",
+         "Aggregate only cleared payments at the legacy customer grain.",
+         "Keep unmatched crosswalk rows in the output and label them quarantine."),
+        minutes=75,
+    ),
 ]
 
 
@@ -275,5 +417,43 @@ def generate_hard_rows(slug: str, seed: str) -> dict[str, list[list]]:
         sources[1]["rows"].extend([
             [f"t1-{suffix}", account, "2026-10-01 12:00:00", "2026-10-01 12:01:00", 13],
             [f"t2-{suffix}", account, "2026-10-02 11:59:59", "2026-10-02 13:00:00", 29],
+        ])
+    elif slug == "arena-h090":
+        dataset = f"seed-{suffix}"
+        sources[0]["rows"].append([
+            dataset, "2026-10-03", 15 + rng.randrange(10), "schema-new",
+            "2026-10-03 11:00:00", 150,
+        ])
+        sources[1]["rows"].append([dataset, 40, 100, "schema-old", 30, 100])
+    elif slug == "arena-h097":
+        customer = f"seed-{suffix}"
+        sources[0]["rows"].extend([
+            [f"r1-{suffix}", f"sample-{suffix}", customer, "2026-10-02 12:00:00", 0, "2026-10-02 13:00:00"],
+            [f"r2-{suffix}", f"sample-{suffix}", customer, "2026-10-02 12:00:00", 1, "2026-10-02 14:00:00"],
+        ])
+        sources[1]["rows"].extend([
+            [f"f1-{suffix}", customer, "2026-10-02 11:00:00", "2026-10-02 11:01:00", 15],
+            [f"f2-{suffix}", customer, "2026-10-02 11:30:00", "2026-10-02 13:00:00", 30],
+        ])
+    elif slug == "arena-h094":
+        run = f"run-{suffix}"
+        source = f"upstream-{suffix}"
+        target = f"downstream-{suffix}"
+        sources[0]["rows"].append([run, f"job-{suffix}", "success"])
+        sources[1]["rows"].append([run, source])
+        sources[2]["rows"].extend([
+            [run, target, "committed"], [run, f"staged-{suffix}", "staged"],
+        ])
+    elif slug == "arena-h084":
+        legacy = f"legacy-{suffix}"
+        target = f"target-{suffix}"
+        sources[0]["rows"].extend([
+            [f"r1-{suffix}", legacy, " Old Name ", " OLD@EXAMPLE.TEST ", "2026-01-01 09:00:00"],
+            [f"r2-{suffix}", legacy, " New Name ", " NEW@EXAMPLE.TEST ", "2026-01-02 09:00:00"],
+        ])
+        sources[1]["rows"].append([legacy, target])
+        sources[2]["rows"].extend([
+            [f"p1-{suffix}", legacy, 17, "cleared"],
+            [f"p2-{suffix}", legacy, 30, "pending"],
         ])
     return {source["table"]: source["rows"] for source in sources}
