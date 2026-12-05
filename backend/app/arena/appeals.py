@@ -6,13 +6,13 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.arena.appeal_models import ArenaAppealDecision, ArenaAssessmentAppeal
-from app.arena.models import ArenaAttempt, ArenaSubmission
+from app.arena.models import ArenaAttempt, ArenaMissionVersion, ArenaSubmission
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.rate_limit import check_database_rate_limit
@@ -27,6 +27,16 @@ class AppealCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     submission_id: UUID
     reason: str = Field(min_length=20, max_length=2000)
+
+    @field_validator("submission_id", mode="before")
+    @classmethod
+    def json_uuid(cls, value):
+        if isinstance(value, str):
+            try:
+                return UUID(value)
+            except ValueError:
+                raise ValueError("Submission ID must be a UUID.") from None
+        return value
 
     @model_validator(mode="after")
     def valid_reason(self):
@@ -106,6 +116,34 @@ def my_appeals(response: Response, db: DB, user: Learner,
     ).all()} if appeals else {}
     return {"appeals": [_payload(item, decisions.get(item.id)) for item in appeals],
             "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/eligible")
+def eligible_submissions(response: Response, db: DB, user: Learner,
+                         limit: Annotated[int, Query(ge=1, le=50)] = 20,
+                         offset: Annotated[int, Query(ge=0)] = 0):
+    """List this learner's graded records without SQL or private fixtures."""
+    response.headers["Cache-Control"] = "private, no-store"
+    query = (db.query(ArenaSubmission, ArenaMissionVersion)
+             .join(ArenaAttempt, ArenaSubmission.attempt_id == ArenaAttempt.id)
+             .join(ArenaMissionVersion, ArenaSubmission.mission_version_id == ArenaMissionVersion.id)
+             .filter(ArenaAttempt.user_id == user.id))
+    total = query.count()
+    rows = query.order_by(ArenaSubmission.created_at.desc(), ArenaSubmission.id.desc()).offset(offset).limit(limit).all()
+    appeals = {item.submission_id: item.id for item in db.query(ArenaAssessmentAppeal).filter(
+        ArenaAssessmentAppeal.user_id == user.id,
+        ArenaAssessmentAppeal.submission_id.in_([submission.id for submission, _ in rows]),
+    ).all()} if rows else {}
+    return {"submissions": [{
+        "id": submission.id,
+        "mission_slug": version.slug,
+        "mission_title": version.definition.get("title", version.slug),
+        "mission_version": version.version,
+        "score": submission.result.get("score"),
+        "passed": submission.result.get("passed"),
+        "evaluated_at": submission.created_at,
+        "appeal_id": appeals.get(submission.id),
+    } for submission, version in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @router.get("/reviews")

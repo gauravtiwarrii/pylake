@@ -17,6 +17,7 @@ from app.arena.appeals import (
     AppealResolution,
     _reviewer,
     decide_appeal,
+    eligible_submissions,
     file_appeal,
     my_appeals,
     review_queue,
@@ -65,6 +66,12 @@ def test_appeal_owner_scope_duplicate_and_independent_resolution(client, monkeyp
         original_result = dict(original.result)
         body = AppealCreate(submission_id=submission_id,
                             reason="The protected cases appear to reject an equivalent grouping approach.")
+        eligible = eligible_submissions(response=Response(), db=db, user=owner)
+        assert eligible["total"] == 1
+        assert eligible["submissions"][0]["id"] == submission_id
+        assert eligible["submissions"][0]["appeal_id"] is None
+        assert eligible_submissions(response=Response(), db=db, user=outsider)["total"] == 0
+        assert "sql_text" not in str(eligible)
         with pytest.raises(HTTPException) as error:
             file_appeal(body, response=Response(), db=db, user=outsider)
         assert error.value.status_code == 404
@@ -73,6 +80,7 @@ def test_appeal_owner_scope_duplicate_and_independent_resolution(client, monkeyp
         assert response.headers["cache-control"] == "private, no-store"
         assert filed["status"] == "OPEN"
         assert filed["grading_evidence_unchanged"]
+        assert eligible_submissions(response=Response(), db=db, user=owner)["submissions"][0]["appeal_id"] == filed["id"]
         assert my_appeals(response=Response(), db=db, user=owner)["total"] == 1
         assert my_appeals(response=Response(), db=db, user=outsider)["total"] == 0
         with pytest.raises(HTTPException) as error:

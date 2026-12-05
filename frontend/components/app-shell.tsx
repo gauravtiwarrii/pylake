@@ -14,6 +14,7 @@ function LoadingWorkspace() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { userId, isLoaded } = useAuth();
+  if (pathname.startsWith("/arena/passport/public/")) return <>{children}</>;
   if (!pathname.startsWith("/workspaces") && !pathname.startsWith("/arena")) return <>{children}</>;
   if (!isLoaded) return <LoadingWorkspace />;
   if (!userId) return <RedirectToSignIn />;
