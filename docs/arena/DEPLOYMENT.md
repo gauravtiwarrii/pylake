@@ -11,14 +11,20 @@ remain outstanding. No automatic deployment is performed.
 1. Back up the application database. Keep its access private: seeds and grading
    history are sensitive. Confirm the target URL before any migration.
 2. Install backend requirements plus `arena-runtime.lock` for deterministic SQL.
-3. Run Alembic through `20261204_0021`. `create_all` cannot upgrade existing tables.
+3. Run Alembic through `20261204_0022`. `create_all` cannot upgrade existing tables.
    0020 adds the legacy latest seed; 0021 adds draft revisions, version snapshots,
    submissions and audit events plus immutability triggers. Existing attempts and
    XP are retained; historical evidence is not fabricated or backfilled.
+   0022 adds durable evaluation jobs; populated job history prevents downgrade.
 4. Deploy the frontend and backend save protocol together. Old revisionless saves
    receive 422. Keep read access available during a rollback.
 5. Configure real Clerk authentication and explicit CORS origins. Do not disable
    the auth gate for browser testing. Run tests against disposable databases.
+6. Start `python -m app.arena.worker` alongside the API for local execution (or use
+   the Compose `arena-worker` service). API and worker must share the database.
+   Admission allows two pending jobs per user and 200 globally, with at most two
+   live worker leases. Claims expire after 60 seconds; jobs stop retrying after
+   three claims or ten minutes of age when a worker next examines them.
 
 The development SQL child is allowed only for APP_ENV local/development/test.
 Other environments return 503 until a reviewed isolated runtime exists. Do not

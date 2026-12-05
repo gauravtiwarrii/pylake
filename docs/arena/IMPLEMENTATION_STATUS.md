@@ -1,5 +1,28 @@
 # Engineering Arena implementation status
 
+## Phase A continuation — 2026-12-05
+
+The workbench now uses durable evaluation jobs and the Monaco SQL editor. Queue
+admission, owner-scoped polling/cancellation, retry leases and stale-worker fencing
+are implemented. Compose starts a separate Arena worker. The queue has a hard
+200-active-job cap in addition to admission rate limits, and selecting a mission
+with pending evaluation keeps the editor locked. README and deployment instructions
+include migration 0022 and the worker command.
+
+Verification in this continuation:
+
+- Backend queue/integrity suite: 19 tests passed, including SQLite migration checks.
+  After adding the backlog-cap regression, all 8 queue tests passed.
+- Frontend full suite: 57 tests passed; after adding the pending-mission regression,
+  all 4 Arena page tests passed.
+- TypeScript passed; lint passed with the existing pipeline graph dependency warning.
+- Compose configuration validation and `git diff --check` passed.
+
+These results do not establish production readiness. PostgreSQL acceptance,
+production build and authenticated visual/browser acceptance were not rerun here.
+Persistent mission publishing and the remaining Phase A gates are still outstanding.
+Earlier sections below are historical snapshots and may describe superseded behavior.
+
 ## Release verification — 2026-12-04
 
 - Local backend regression: 197 passed, 1 skipped. Ruff undefined-name check passed.

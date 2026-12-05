@@ -1,0 +1,169 @@
+"""Persistent practice jobs with bounded admission and fenced worker claims."""
+from datetime import timedelta
+import logging
+import secrets
+from time import monotonic
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, text
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_current_user
+from app.arena.evaluator import evaluate, practice, EvaluationError, ExecutionUnavailable
+from app.arena.models import ArenaEvaluationJob as Job, ArenaMissionVersion, ArenaSubmission
+from app.arena.router import _lock_attempt, complete_submission
+from app.arena.versioning import mission_version
+from app.core.config import get_settings
+from app.core.db import get_db, SessionLocal
+from app.core.rate_limit import check_database_rate_limit
+from app.models.entities import User, utcnow
+
+router = APIRouter(prefix="/arena", tags=["engineering arena jobs"])
+logger = logging.getLogger("pylake.arena.jobs")
+ACTIVE = ("QUEUED", "RUNNING")
+
+
+class Enqueue(BaseModel):
+    mode: Literal["run", "tests", "submit"]
+    revision: int = Field(ge=0)
+    request_key: UUID
+
+
+def payload(job):
+    return {"id": job.id, "attempt_id": job.attempt_id, "revision": job.revision,
+            "mode": job.mode, "status": job.status, "result": job.result,
+            "error_code": job.error_code, "created_at": job.created_at,
+            "finished_at": job.finished_at}
+
+
+def ensure_idle(db, attempt_id):
+    if db.query(Job.id).filter(Job.attempt_id == attempt_id, Job.status.in_(ACTIVE)).first():
+        raise HTTPException(409, "An evaluation is pending. Wait for it or cancel it before changing this attempt.")
+
+
+@router.post("/attempts/{attempt_id}/jobs", status_code=202)
+def enqueue(attempt_id: UUID, body: Enqueue, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    attempt = _lock_attempt(db, user, attempt_id)
+    existing = db.query(Job).filter_by(user_id=user.id, request_key=body.request_key).first()
+    if existing:
+        if (existing.attempt_id, existing.mode, existing.revision) != (attempt.id, body.mode, body.revision):
+            raise HTTPException(409, "This request key belongs to a different evaluation.")
+        return payload(existing)
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+        raise HTTPException(503, "Arena evaluation requires a reviewed production sandbox.")
+    if attempt.revision != body.revision:
+        raise HTTPException(409, "Save and review the latest draft before evaluating.")
+    if body.mode == "submit" and attempt.status != "IN_PROGRESS":
+        raise HTTPException(409, "This attempt is finalized.")
+    ensure_idle(db, attempt.id)
+    if db.query(Job.id).filter(Job.user_id == user.id, Job.status.in_(ACTIVE)).count() >= 2:
+        raise HTTPException(429, "You already have two pending evaluations.")
+    check_database_rate_limit(db, str(user.id), "arena_execution", attempts=30, commit=False)
+    # A shared admission lock bounds the queue across users and API processes.
+    check_database_rate_limit(db, "arena-global", "arena_queue", attempts=200, window_seconds=600, commit=False)
+    if db.query(Job.id).filter(Job.status.in_(ACTIVE)).count() >= 200:
+        raise HTTPException(429, "The evaluation queue is full. Please try again later.")
+    definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
+    job = Job(user_id=user.id, attempt_id=attempt.id, mission_version_id=definition.id,
+              request_key=body.request_key, mode=body.mode, revision=body.revision,
+              sql_text=attempt.sql_text, evaluation_seed=secrets.token_hex(32))
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return payload(job)
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    job = db.query(Job).filter_by(id=job_id, user_id=user.id).first()
+    if not job:
+        raise HTTPException(404, "Evaluation not found.")
+    return payload(job)
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    job = db.query(Job).filter_by(id=job_id, user_id=user.id).first()
+    if not job:
+        raise HTTPException(404, "Evaluation not found.")
+    _lock_attempt(db, user, job.attempt_id)
+    db.query(Job).filter(Job.id == job_id, Job.status.in_(ACTIVE)).update(
+        {Job.status: "CANCELLED", Job.claim_token: None, Job.finished_at: utcnow()}, synchronize_session=False)
+    db.commit()
+    db.refresh(job)
+    return payload(job)
+
+
+def work_once(factory=SessionLocal):
+    """Claim one job; compute outside a transaction; fence stale worker results."""
+    now = utcnow()
+    token = secrets.token_hex(32)
+    with factory() as db:
+        # Serialize admission across worker processes, not just Python threads.
+        if db.bind.dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(hashtext('arena-worker-capacity'))"))
+        elif db.bind.dialect.name == "sqlite":
+            db.execute(text("BEGIN IMMEDIATE"))
+        if db.query(Job.id).filter(Job.status == "RUNNING", Job.lease_until >= now).count() >= 2:
+            return False
+        eligible = or_(Job.status == "QUEUED", (Job.status == "RUNNING") & (Job.lease_until < now))
+        job = db.query(Job).filter(eligible).order_by(Job.created_at, Job.id).with_for_update(skip_locked=True).first()
+        if not job:
+            return False
+        comparable_now = now.replace(tzinfo=None) if job.created_at.tzinfo is None else now
+        if job.tries >= 3 or job.created_at < comparable_now - timedelta(minutes=10):
+            db.query(Job).filter(Job.id == job.id, eligible).update(
+                {Job.status: "FAILED", Job.error_code: "WORKER_RETRY_EXHAUSTED", Job.finished_at: now},
+                synchronize_session=False)
+            db.commit()
+            return True
+        changed = db.query(Job).filter(Job.id == job.id, eligible).update(
+            {Job.status: "RUNNING", Job.claim_token: token, Job.tries: Job.tries + 1,
+             Job.lease_until: now + timedelta(seconds=60)}, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return True
+        db.commit()
+        db.refresh(job)
+        job_id, attempt_id, user_id = job.id, job.attempt_id, job.user_id
+        definition = db.get(ArenaMissionVersion, job.mission_version_id)
+        mission, evaluator_version = definition.definition, definition.evaluator_version
+        mode, sql, seed = job.mode, job.sql_text, job.evaluation_seed
+    started = monotonic()
+    error = None
+    try:
+        result = evaluate(mission["slug"], sql, seed=seed, mission=mission, evaluator_version=evaluator_version) if mode == "submit" else practice(mission, sql, tests=mode == "tests")
+    except ExecutionUnavailable:
+        result, error = None, "EXECUTION_UNAVAILABLE"
+    except EvaluationError as exc:
+        result = {"mode": mode, "score": 0 if mode == "submit" else None, "passed": False,
+                  "feedback": str(exc), "criteria": {"safe_execution": False}, "columns": [], "rows": []}
+    except Exception:
+        # No SQL, fixtures, user content, or internal error text in job output/logs.
+        result, error = None, "EVALUATION_FAILED"
+    with factory() as db:
+        user = db.get(User, user_id)
+        attempt = _lock_attempt(db, user, attempt_id)
+        changed = db.query(Job).filter_by(id=job_id, status="RUNNING", claim_token=token).update(
+            {Job.status: "FAILED" if error else "SUCCEEDED", Job.finished_at: utcnow(),
+             Job.error_code: error, Job.result: result}, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return True
+        job = db.get(Job, job_id)
+        if not error and mode == "submit":
+            existing = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id, revision=job.revision).first()
+            if existing:
+                job.result = existing.result
+            elif attempt.status != "IN_PROGRESS" or attempt.revision != job.revision:
+                job.status, job.error_code, job.result = "FAILED", "DRAFT_CHANGED", None
+            else:
+                definition = db.get(ArenaMissionVersion, job.mission_version_id)
+                complete_submission(db, user, attempt, definition, seed, result)
+        db.commit()
+    logger.info("evaluation_id=%s mode=%s duration_ms=%s outcome=%s", job_id, mode,
+                round((monotonic() - started) * 1000), error or "completed")
+    return True

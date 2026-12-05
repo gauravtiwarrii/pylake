@@ -4,6 +4,8 @@ import EngineeringArenaPage from "./page";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
+vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; onChange: (value: string) => void }) =>
+  <textarea aria-label="SQL solution" value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
 afterEach(cleanup);
 const mission = { slug: "payment-duplicate-audit", version: 1, title: "Audit payment references", category: "Data quality",
   difficulty: "Junior Engineer", xp_reward: 100, summary: "Find repeated references", business_context: "Finance needs an audit.",
@@ -20,6 +22,9 @@ beforeEach(() => {
     if (path.endsWith("/dashboard")) return { data: { rank: "Apprentice", engineer_level: 1, xp: 0,
       completed_missions: 0, active_missions: 0, recent_attempts: [], activity: [], recommendation: null } };
     if (path.endsWith("/attempts")) return { data: draft };
+    if (path.endsWith("/jobs")) return { data: { id: "job-1", status: "QUEUED" } };
+    if (path.endsWith("/jobs/job-1")) return { data: { status: "SUCCEEDED", result: { mode: "run", score: null, passed: null, columns: [], rows: [], criteria: {}, feedback: "Public example executed." } } };
+    if (path.endsWith("/attempts/attempt-1") && !options?.method) return { data: { ...draft, sql: "SELECT * FROM payments", revision: 1 } };
     if (options?.method === "PATCH") {
       const body = JSON.parse(String(options.body));
       return { data: { ...draft, sql: body.sql, revision: body.revision + 1 } };
@@ -39,8 +44,8 @@ it("starts with an empty editor and distinguishes public execution from submissi
   await screen.findByText("Public example executed.");
   const calls = vi.mocked(api).mock.calls;
   expect(calls.findIndex(([path, options]) => options?.method === "PATCH"))
-    .toBeLessThan(calls.findIndex(([path]) => path.endsWith("/run")));
-  expect(calls.some(([path]) => path.endsWith("/submit"))).toBe(false);
+    .toBeLessThan(calls.findIndex(([path]) => path.endsWith("/jobs")));
+  expect(JSON.parse(String(calls.find(([path]) => path.endsWith("/jobs"))?.[1]?.body)).mode).toBe("run");
   expect(screen.getByRole("button", { name: "Run Tests" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Submit Solution" })).toBeEnabled();
 });
@@ -65,5 +70,24 @@ it("does not submit when saving the draft fails", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Submit Solution" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Draft changed");
   expect(editor).toHaveValue("SELECT * FROM payments");
-  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/submit"))).toBe(false);
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/jobs"))).toBe(false);
+});
+
+it("keeps the editor locked when selecting a mission with a pending evaluation", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: [mission,
+      { ...mission, slug: "queued-mission", title: "Queued mission", latest_attempt: { ...draft, id: "attempt-2" } }], coming_soon: [] } };
+    if (path.endsWith("/attempts/attempt-2")) return { data: {
+      ...draft, id: "attempt-2", mission_slug: "queued-mission", sql: "SELECT 1", pending_job_id: "job-2",
+    } };
+    if (path.endsWith("/jobs/job-2")) return { data: { status: "RUNNING", result: null } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Queued mission/ }));
+  await screen.findByRole("button", { name: "Cancel evaluation" });
+  expect(screen.getByRole("textbox", { name: "SQL solution" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Run Code" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit Solution" })).toBeDisabled();
 });

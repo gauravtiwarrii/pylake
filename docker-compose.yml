@@ -108,6 +108,17 @@ services:
       backend:
         condition: service_healthy
 
+  arena-worker:
+    build:
+      context: ./backend
+    command: ["python", "-m", "app.arena.worker"]
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://pylake:pylake@postgres:5432/pylake
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   minio_data:

@@ -28,7 +28,7 @@ def main():
         else:
             raise AssertionError("PostgreSQL evidence mutation was allowed")
     print("PostgreSQL full migration and evidence trigger passed", flush=True)
-    subprocess.run([sys.executable, "-m", "pytest", "tests/test_arena_integrity.py", "-q", "--tb=short", "-p", "no:cacheprovider"], check=True)
+    subprocess.run([sys.executable, "-m", "pytest", "tests/test_arena_integrity.py", "tests/test_arena_jobs.py", "-q", "--tb=short", "-p", "no:cacheprovider"], check=True)
     alembic("downgrade", "20261204_0020")
     alembic("upgrade", "head")
     print("PostgreSQL rollback/re-upgrade passed", flush=True)

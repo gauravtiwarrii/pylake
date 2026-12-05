@@ -499,6 +499,19 @@ Open `/arena` to practice account-backed data engineering challenges. The initia
 
 Arena APIs (all require a Clerk Bearer token):
 
+The workbench queues Run Code, Run Tests, and Submit Solution evaluations. Apply
+migrations through `20261204_0022` and run the Arena worker alongside the API:
+
+```powershell
+cd backend
+python -m app.arena.worker
+```
+
+Docker Compose includes an `arena-worker` service. Without this worker, evaluations
+remain queued. Pending evaluations can be cancelled in the workbench and recovered
+after reload. Execution is enabled only for local/development/test environments;
+the production sandbox release gate still applies.
+
 - `GET /api/v1/arena/missions`
 - `GET /api/v1/arena/dashboard`
 - `POST /api/v1/arena/attempts`
@@ -507,5 +520,8 @@ Arena APIs (all require a Clerk Bearer token):
 - `POST /api/v1/arena/attempts/{attempt_id}/submit`
 - `POST /api/v1/arena/attempts/{attempt_id}/hints`
 - `POST /api/v1/arena/attempts/{attempt_id}/surrender`
+- `POST /api/v1/arena/attempts/{attempt_id}/jobs`
+- `GET /api/v1/arena/jobs/{job_id}`
+- `POST /api/v1/arena/jobs/{job_id}/cancel`
 
 <!-- deploy -->

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.arena.catalog import COMING_SOON, MISSIONS, get_mission, public_mission
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
-from app.arena.models import ArenaAttempt, ArenaXPTransaction, ArenaSubmission, ArenaDraftRevision, ArenaAuditEvent
+from app.arena.models import ArenaAttempt, ArenaXPTransaction, ArenaSubmission, ArenaDraftRevision, ArenaAuditEvent, ArenaEvaluationJob
 from app.arena.versioning import fingerprint, mission_version
 from app.core.db import get_db
 from app.core.rate_limit import check_database_rate_limit
@@ -62,6 +62,11 @@ def _owned_attempt(db: Session, user: User, attempt_id: UUID) -> ArenaAttempt:
     if not attempt:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Arena attempt not found.")
     return attempt
+
+
+def _ensure_idle(db, attempt_id):
+    if db.query(ArenaEvaluationJob.id).filter(ArenaEvaluationJob.attempt_id == attempt_id, ArenaEvaluationJob.status.in_(("QUEUED", "RUNNING"))).first():
+        raise HTTPException(409, "An evaluation is pending. Wait for it or cancel it before changing this attempt.")
 
 
 def _audit(db, attempt, kind, **details):
@@ -208,12 +213,16 @@ def get_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User = De
     attempt = _owned_attempt(db, user, attempt_id)
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
     db.commit()
-    return {**_attempt_payload(attempt), "mission": public_mission(definition.definition)}
+    pending = db.query(ArenaEvaluationJob).filter(ArenaEvaluationJob.attempt_id == attempt.id,
+        ArenaEvaluationJob.status.in_(("QUEUED", "RUNNING"))).first()
+    return {**_attempt_payload(attempt), "mission": public_mission(definition.definition),
+            "pending_job_id": pending.id if pending else None}
 
 
 @router.patch("/attempts/{attempt_id}")
 def save_attempt(attempt_id: UUID, payload: SaveAttempt, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    attempt = _owned_attempt(db, user, attempt_id)
+    attempt = _lock_attempt(db, user, attempt_id)
+    _ensure_idle(db, attempt.id)
     if attempt.status != "IN_PROGRESS":
         raise HTTPException(status.HTTP_409_CONFLICT, "A finalized attempt is read-only.")
     if payload.revision != attempt.revision:
@@ -241,6 +250,7 @@ def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
     _owned_attempt(db, user, attempt_id)
     check_database_rate_limit(db, str(user.id), "arena_execution", attempts=30)
     attempt = _lock_attempt(db, user, attempt_id)
+    _ensure_idle(db, attempt.id)
     if payload and payload.revision != attempt.revision:
         raise HTTPException(409, "The draft changed before submission. Save and review the latest revision.")
     existing = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id, revision=attempt.revision).first()
@@ -267,6 +277,10 @@ def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
             "columns": [],
             "rows": [],
         }
+    return complete_submission(db, user, attempt, definition, seed, result)
+
+
+def complete_submission(db, user, attempt, definition, seed, result):
     assisted = db.query(ArenaAttempt.id).filter(ArenaAttempt.user_id == user.id,
         ArenaAttempt.mission_slug == attempt.mission_slug,
         (ArenaAttempt.hint_level > 0) | (ArenaAttempt.status == "SURRENDERED")).first() is not None
@@ -305,6 +319,7 @@ def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
 @router.post("/attempts/{attempt_id}/hints")
 def get_hint(attempt_id: UUID, payload: HintRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     attempt = _lock_attempt(db, user, attempt_id)
+    _ensure_idle(db, attempt.id)
     mission = mission_version(db, attempt.mission_slug, attempt.mission_version).definition
     if payload.level == 5 and attempt.status not in {"COMPLETED", "SURRENDERED"}:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete or surrender the mission to reveal the full explanation.")
@@ -320,6 +335,7 @@ def get_hint(attempt_id: UUID, payload: HintRequest, db: Session = Depends(get_d
 @router.post("/attempts/{attempt_id}/surrender")
 def surrender(attempt_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     attempt = _lock_attempt(db, user, attempt_id)
+    _ensure_idle(db, attempt.id)
     if attempt.status != "COMPLETED":
         attempt.status = "SURRENDERED"
         _audit(db, attempt, "SURRENDERED")

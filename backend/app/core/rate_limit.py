@@ -14,6 +14,7 @@ def check_database_rate_limit(
     endpoint: str,
     attempts: int | None = None,
     window_seconds: int | None = None,
+    commit: bool = True,
 ) -> None:
     settings = get_settings()
     request_limit = attempts if attempts is not None else settings.auth_rate_limit_attempts
@@ -27,7 +28,11 @@ def check_database_rate_limit(
             text("SELECT pg_advisory_xact_lock(hashtext(:scope_key))"),
             {"scope_key": advisory_key},
         )
-    db.query(RateLimitEvent).filter(RateLimitEvent.occurred_at < cutoff).delete()
+    db.query(RateLimitEvent).filter(
+        RateLimitEvent.scope_key == scope_key,
+        RateLimitEvent.endpoint == endpoint,
+        RateLimitEvent.occurred_at < cutoff,
+    ).delete()
     count = db.query(RateLimitEvent).filter(
         RateLimitEvent.scope_key == scope_key,
         RateLimitEvent.endpoint == endpoint,
@@ -39,4 +44,7 @@ def check_database_rate_limit(
             detail="Too many attempts. Please try again later.",
         )
     db.add(RateLimitEvent(scope_key=scope_key, endpoint=endpoint))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()

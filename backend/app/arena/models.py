@@ -98,6 +98,29 @@ class ArenaAuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ArenaEvaluationJob(Base):
+    __tablename__ = "arena_evaluation_jobs"
+    __table_args__ = (UniqueConstraint("user_id", "request_key", name="uq_arena_job_request"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("arena_attempts.id"), index=True)
+    mission_version_id: Mapped[UUID] = mapped_column(ForeignKey("arena_mission_versions.id"))
+    request_key: Mapped[UUID] = mapped_column()
+    mode: Mapped[str] = mapped_column(String(10))
+    revision: Mapped[int] = mapped_column(Integer)
+    sql_text: Mapped[str] = mapped_column(Text)
+    evaluation_seed: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="QUEUED", index=True)
+    claim_token: Mapped[str | None] = mapped_column(String(64))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tries: Mapped[int] = mapped_column(Integer, default=0)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 def _immutable(mapper, connection, target):
     raise ValueError("Arena evidence is append-only.")
 
