@@ -32,10 +32,14 @@ from app.arena.parquet_evaluator import (
     grade as grade_parquet, practice as practice_parquet,
 )
 from app.arena.parquet_artifact import EVALUATOR_TYPE as PARQUET_EVALUATOR_VERSION
-from app.arena.isolated_runtime import SandboxUnavailable
+from app.arena.isolated_runtime import SandboxCancelled, SandboxDeadline, SandboxUnavailable
 from app.arena.hard_pipeline import (
     EVALUATOR_TYPE as HARD_PIPELINE_VERSION,
     grade as grade_hard_pipeline, practice as practice_hard_pipeline,
+)
+from app.arena.isolated_sql_evaluator import (
+    EVALUATOR_TYPE as ISOLATED_SQL_VERSION,
+    grade as grade_isolated_sql, practice as practice_isolated_sql,
 )
 from app.arena.protected_cases import generate_cases
 from app.arena.versioning import EVALUATOR_VERSION
@@ -208,7 +212,17 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
         try:
             result = practice_parquet(mission, sql, tests=tests)
             return contract.practice_schema.model_validate(result).model_dump()
-        except SandboxUnavailable as error:
+        except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
+            raise ExecutionUnavailable(str(error)) from error
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
+    if contract.evaluator_type == ISOLATED_SQL_VERSION:
+        try:
+            result = practice_isolated_sql(mission, sql, tests=tests)
+            return contract.practice_schema.model_validate(result).model_dump()
+        except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
             raise ExecutionUnavailable(str(error)) from error
         except ValidationError:
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
@@ -369,6 +383,14 @@ register_evaluator(EvaluatorContract(
         practice_schema=ConfigPracticeOutcome,
         run=grade_hard_pipeline,
 ))
+register_evaluator(EvaluatorContract(
+        evaluator_type=ISOLATED_SQL_VERSION,
+        version=ISOLATED_SQL_VERSION,
+        input_schema=SqlSubmissionInput,
+        outcome_schema=SqlSubmissionOutcome,
+        practice_schema=SqlPracticeOutcome,
+        run=grade_isolated_sql,
+))
 
 
 def _require_development_execution() -> None:
@@ -415,7 +437,7 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         result = contract.run(slug, sql, seed=seed, mission=mission)
     except EvaluationError:
         raise
-    except SandboxUnavailable as error:
+    except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
         raise ExecutionUnavailable(str(error)) from error
     except ValueError as error:
         raise EvaluationError(str(error)) from error

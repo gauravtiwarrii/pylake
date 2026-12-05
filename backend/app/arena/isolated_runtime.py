@@ -203,14 +203,28 @@ def run_sql(
         # cancellation, or a detached container after a daemon interruption.
         try:
             try:
-                cleanup = subprocess.run(
-                    [policy.docker_executable, "rm", "--force", name],
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE, timeout=10, check=False, env=docker_env,
-                    creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
-                )
-                if cleanup.returncode and b"No such container" not in cleanup.stderr:
-                    raise SandboxUnavailable("Arena sandbox cleanup could not be verified.")
+                try:
+                    cleanup = subprocess.run(
+                        [policy.docker_executable, "rm", "--force", name],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.PIPE, timeout=10, check=False, env=docker_env,
+                        creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
+                    )
+                except subprocess.TimeoutExpired:
+                    cleanup = None
+                if cleanup is None or (cleanup.returncode and b"No such container" not in cleanup.stderr):
+                    # Docker --rm may win the race with explicit removal, or
+                    # removal may time out after the daemon already deleted it.
+                    # Verify absence from *all* container states before success.
+                    check = subprocess.run(
+                        [policy.docker_executable, "ps", "-a", "--filter", f"name=^/{name}$",
+                         "--format", "{{.Names}}"],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL, timeout=10, check=False, env=docker_env,
+                        creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
+                    )
+                    if check.returncode or check.stdout.strip():
+                        raise SandboxUnavailable("Arena sandbox cleanup could not be verified.")
             except (OSError, subprocess.TimeoutExpired, SandboxUnavailable):
                 audit("sandbox_cleanup_failed", name)
                 raise SandboxUnavailable("Arena sandbox cleanup could not be verified.") from None

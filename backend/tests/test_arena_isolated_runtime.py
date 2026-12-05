@@ -166,6 +166,27 @@ def test_cleanup_failure_fails_closed_after_successful_query(policy):
     assert "sandbox_complete" not in [event for event, _ in events]
 
 
+def test_cleanup_race_accepts_only_verified_absence(policy):
+    process = _FakeProcess(b'{"columns":[],"rows":[]}')
+    removal_race = subprocess.CompletedProcess([], 1, b"", b"removal already in progress")
+    absent = subprocess.CompletedProcess([], 0, b"", b"")
+    with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
+         patch("app.arena.isolated_runtime.subprocess.run", side_effect=[removal_race, absent]) as calls:
+        assert run_sql(policy, {"sql": "SELECT 1"}) == {"columns": [], "rows": []}
+    assert calls.call_count == 2
+    assert calls.call_args_list[1].args[0][1:3] == ["ps", "-a"]
+
+
+def test_cleanup_race_rejects_remaining_container(policy):
+    process = _FakeProcess(b'{"columns":[],"rows":[]}')
+    removal_race = subprocess.CompletedProcess([], 1, b"", b"removal already in progress")
+    present = subprocess.CompletedProcess([], 0, b"pylake-arena-still-present\n", b"")
+    with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
+         patch("app.arena.isolated_runtime.subprocess.run", side_effect=[removal_race, present]):
+        with pytest.raises(SandboxUnavailable, match="cleanup could not be verified"):
+            run_sql(policy, {"sql": "SELECT 1"})
+
+
 def test_cancellation_and_deadline_kill_container_client(policy):
     cleanup_ok = subprocess.CompletedProcess([], 0, b"", b"")
     for callback, error in ((lambda: True, SandboxCancelled), (lambda: False, SandboxDeadline)):

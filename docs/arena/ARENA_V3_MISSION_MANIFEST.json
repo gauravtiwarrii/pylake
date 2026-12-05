@@ -816,10 +816,10 @@
       "title": "Slowly Changing Dimension Type 2",
       "difficulty": "hard",
       "description": "Preserve historical dimension changes with non-overlapping validity intervals.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h073",
@@ -827,10 +827,10 @@
       "title": "Change Data Capture Engine",
       "difficulty": "hard",
       "description": "Apply insert, update and delete events using deterministic event ordering.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h074",
@@ -838,10 +838,10 @@
       "title": "Payment System Reconciliation",
       "difficulty": "hard",
       "description": "Reconcile orders, payment settlements, fees, refunds and chargebacks.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h075",
@@ -948,10 +948,10 @@
       "title": "Enterprise Data Migration",
       "difficulty": "hard",
       "description": "Migrate a synthetic legacy dataset into a target model with reconciliation checks.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h085",
@@ -959,10 +959,10 @@
       "title": "Temporal Join Engineering",
       "difficulty": "hard",
       "description": "Join fact records to dimension values valid at each event timestamp.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h086",
@@ -970,10 +970,10 @@
       "title": "Point-in-Time ML Feature Store",
       "difficulty": "hard",
       "description": "Generate leakage-free training features using historical event availability.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h087",
@@ -992,10 +992,10 @@
       "title": "Privacy-Safe Data Lake",
       "difficulty": "hard",
       "description": "Apply masking and anonymization policies to synthetic sensitive records.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h089",
@@ -1003,10 +1003,10 @@
       "title": "Data Retention and Deletion Compliance",
       "difficulty": "hard",
       "description": "Apply simulated retention and deletion requests while preserving required audit evidence.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h090",
@@ -1014,10 +1014,10 @@
       "title": "End-to-End Data Observability",
       "difficulty": "hard",
       "description": "Detect volume, schema, freshness and distribution anomalies across multiple datasets.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h091",
@@ -1058,10 +1058,10 @@
       "title": "Metadata and Lineage Reconstruction",
       "difficulty": "hard",
       "description": "Recover missing dependency metadata from actual execution evidence.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h095",
@@ -1091,10 +1091,10 @@
       "title": "AI Training Dataset Engineering",
       "difficulty": "hard",
       "description": "Construct validated training datasets with deduplication, leakage prevention and reproducible splits.",
-      "evaluator_type": "sql-result-v2",
-      "implementation_status": "implemented_candidate",
-      "test_status": "passed_standalone_reference_invalid_hardcoded_seed_replay",
-      "publication_status": "not_published"
+      "evaluator_type": "isolated-sql-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_real_container",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h098",
@@ -1133,7 +1133,7 @@
   "counts": {
     "planned": 100,
     "implemented": 87,
-    "verified": 76,
-    "published": 76
+    "verified": 87,
+    "published": 87
   }
 }
