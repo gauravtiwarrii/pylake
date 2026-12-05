@@ -1,5 +1,6 @@
 """Boundary contract tests; real container adversarial tests remain a release gate."""
 import json
+import os
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -30,6 +31,7 @@ def test_policy_requires_pinned_image_and_seccomp_profile(tmp_path):
 def test_container_command_has_no_host_access(policy):
     command = _command(policy, "pylake-arena-test")
     assert "--network=none" in command
+    assert "--pull=never" in command
     assert "--read-only" in command
     assert "--user=65532:65532" in command
     assert "--cap-drop=ALL" in command
@@ -100,8 +102,44 @@ def test_result_and_audit_do_not_include_private_input(policy):
     assert [event for event, _ in events] == ["sandbox_start", "sandbox_complete"]
 
 
-def test_invalid_output_fails_closed_and_cleanup_runs(policy):
-    process = _FakeProcess(b'{"unexpected":"secret"}')
+def test_docker_client_uses_empty_config_and_no_worker_credentials(policy, monkeypatch):
+    monkeypatch.setenv("DOCKER_HOST", "tcp://private-daemon.example:2376")
+    monkeypatch.setenv("DOCKER_CONFIG", "C:/private-docker-config")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "private-secret")
+    process = _FakeProcess(b'{"columns":[],"rows":[]}')
+    seen = []
+
+    def start(_command, **kwargs):
+        seen.append(kwargs["env"].copy())
+        assert os.path.isdir(kwargs["env"]["DOCKER_CONFIG"])
+        assert os.listdir(kwargs["env"]["DOCKER_CONFIG"]) == []
+        return process
+
+    def remove(_command, **kwargs):
+        seen.append(kwargs["env"].copy())
+        return subprocess.CompletedProcess([], 0, b"", b"")
+
+    with patch("app.arena.isolated_runtime.subprocess.Popen", side_effect=start), \
+         patch("app.arena.isolated_runtime.subprocess.run", side_effect=remove):
+        assert run_sql(policy, {"sql": "SELECT 1"}) == {"columns": [], "rows": []}
+
+    assert len(seen) == 2 and seen[0] == seen[1]
+    assert "DOCKER_HOST" not in seen[0]
+    assert "AWS_SECRET_ACCESS_KEY" not in seen[0]
+    assert seen[0]["DOCKER_CONFIG"] != "C:/private-docker-config"
+    assert not os.path.exists(seen[0]["DOCKER_CONFIG"])
+
+
+@pytest.mark.parametrize("output", [
+    b'{"unexpected":"secret"}',
+    b'{"columns":"x","rows":[]}',
+    b'{"columns":["x"],"rows":[[]]}',
+    b'{"columns":["x"],"rows":[[{"private":"secret"}]]}',
+    b'{"columns":["x"],"rows":[[NaN]]}',
+    b'{"columns":["x"],"rows":[[1e999]]}',
+])
+def test_invalid_output_fails_closed_and_cleanup_runs(policy, output):
+    process = _FakeProcess(output)
     with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
          patch("app.arena.isolated_runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"", b"")) as cleanup:
         with pytest.raises(SandboxUnavailable, match="invalid result"):
@@ -125,6 +163,7 @@ def test_cleanup_failure_fails_closed_after_successful_query(policy):
         with pytest.raises(SandboxUnavailable, match="cleanup could not be verified"):
             run_sql(policy, {"sql": "SELECT 1"}, audit=lambda *event: events.append(event))
     assert "sandbox_cleanup_failed" in [event for event, _ in events]
+    assert "sandbox_complete" not in [event for event, _ in events]
 
 
 def test_cancellation_and_deadline_kill_container_client(policy):

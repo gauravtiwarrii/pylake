@@ -7,8 +7,11 @@ container image and seccomp profile, and explicitly remove the production gate.
 from __future__ import annotations
 
 import json
+import math
+import os
 import re
 import subprocess
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -27,6 +30,29 @@ class SandboxDeadline(RuntimeError):
 
 class SandboxCancelled(RuntimeError):
     """The caller withdrew the execution lease."""
+
+
+def _reject_json_constant(_value: str):
+    raise ValueError("Non-finite JSON values are not permitted.")
+
+
+def _valid_result(result: object) -> bool:
+    if not isinstance(result, dict) or set(result) != {"columns", "rows"}:
+        return False
+    columns, rows = result["columns"], result["rows"]
+    if not isinstance(columns, list) or not all(isinstance(name, str) for name in columns):
+        return False
+    if not isinstance(rows, list):
+        return False
+    for row in rows:
+        if not isinstance(row, list) or len(row) != len(columns):
+            return False
+        for value in row:
+            if value is None or isinstance(value, (str, bool, int)):
+                continue
+            if not isinstance(value, float) or not math.isfinite(value):
+                return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -53,6 +79,7 @@ def _command(policy: SandboxPolicy, name: str) -> list[str]:
     """No shell, bind mounts, inherited environment, host network, or credentials."""
     return [
         policy.docker_executable, "run", "--rm", "--name", name,
+        "--pull=never",
         "--interactive", "--network=none", "--read-only", "--user=65532:65532",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         f"--security-opt=seccomp={policy.seccomp_profile}",
@@ -81,13 +108,27 @@ def run_sql(
         raise ValueError("Arena sandbox input exceeds its limit.")
     name = f"pylake-arena-{uuid4().hex}"
     audit("sandbox_start", name)
+    # The Docker client must not inherit a worker's cloud credentials, Docker
+    # context, proxy settings, or authenticated registry configuration. The
+    # image is required to be preloaded by the deployment process.
+    docker_config = tempfile.TemporaryDirectory(prefix="pylake-arena-docker-")
+    docker_env = {
+        "PATH": os.environ.get("PATH", os.defpath),
+        "DOCKER_CONFIG": docker_config.name,
+    }
+    if os.name == "nt":
+        for key in ("SYSTEMROOT", "WINDIR"):
+            if key in os.environ:
+                docker_env[key] = os.environ[key]
     try:
         process = subprocess.Popen(
             _command(policy, name), stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env=docker_env,
             creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
         )
     except OSError as error:
+        docker_config.cleanup()
         audit("sandbox_unavailable", name)
         raise SandboxUnavailable("Arena sandbox could not start.") from error
 
@@ -147,13 +188,11 @@ def run_sql(
         if process.returncode or overflow.is_set() or write_failed.is_set():
             raise SandboxUnavailable("Arena sandbox could not complete the query.")
         try:
-            result = json.loads(output)
+            result = json.loads(output, parse_constant=_reject_json_constant)
         except (UnicodeDecodeError, ValueError) as error:
             raise SandboxUnavailable("Arena sandbox returned an invalid result.") from error
-        if not isinstance(result, dict) or set(result) != {"columns", "rows"}:
+        if not _valid_result(result):
             raise SandboxUnavailable("Arena sandbox returned an invalid result.")
-        audit("sandbox_complete", name)
-        return result
     except Exception:
         audit("sandbox_failed", name)
         raise
@@ -163,14 +202,19 @@ def run_sql(
         # --rm handles normal exits; force removal also handles client death,
         # cancellation, or a detached container after a daemon interruption.
         try:
-            cleanup = subprocess.run(
-                [policy.docker_executable, "rm", "--force", name],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE, timeout=2, check=False,
-                creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
-            )
-            if cleanup.returncode and b"No such container" not in cleanup.stderr:
-                raise SandboxUnavailable("Arena sandbox cleanup could not be verified.")
-        except (OSError, subprocess.TimeoutExpired, SandboxUnavailable):
-            audit("sandbox_cleanup_failed", name)
-            raise SandboxUnavailable("Arena sandbox cleanup could not be verified.") from None
+            try:
+                cleanup = subprocess.run(
+                    [policy.docker_executable, "rm", "--force", name],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE, timeout=2, check=False, env=docker_env,
+                    creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
+                )
+                if cleanup.returncode and b"No such container" not in cleanup.stderr:
+                    raise SandboxUnavailable("Arena sandbox cleanup could not be verified.")
+            except (OSError, subprocess.TimeoutExpired, SandboxUnavailable):
+                audit("sandbox_cleanup_failed", name)
+                raise SandboxUnavailable("Arena sandbox cleanup could not be verified.") from None
+        finally:
+            docker_config.cleanup()
+    audit("sandbox_complete", name)
+    return result

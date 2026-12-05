@@ -28,8 +28,15 @@ def _capacity_lock(db: Session):
     dialect = db.get_bind().dialect.name
     if dialect == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext('arena-lab-capacity'))"))
-    elif dialect == "sqlite" and not db.in_transaction():
-        db.execute(text("BEGIN IMMEDIATE"))
+    elif dialect == "sqlite":
+        # Session.in_transaction() also becomes true after a plain SELECT,
+        # before SQLite has acquired any write lock. Acquire the immediate
+        # lock once per transaction so concurrent reservations cannot both
+        # pass quotas; subsequent reservations in the same transaction reuse it.
+        transaction = db.get_transaction()
+        if transaction is None or db.info.get("_arena_lab_capacity_lock_tx") is not transaction:
+            db.execute(text("BEGIN IMMEDIATE"))
+            db.info["_arena_lab_capacity_lock_tx"] = db.get_transaction()
     elif dialect not in {"postgresql", "sqlite"}:
         raise RuntimeError("Arena lab broker requires a transactional database lock.")
 

@@ -2,9 +2,12 @@ from datetime import timedelta
 from uuid import UUID
 
 import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from app.arena.lab_broker import (
-    LabOwnershipError, LabQuotaExceeded, expire_labs, release_lab, reserve_lab,
+    LabOwnershipError, LabQuotaExceeded, _capacity_lock, expire_labs, release_lab, reserve_lab,
 )
 from app.arena.models import ArenaAttempt, ArenaLabEvent, ArenaLabLease
 from app.models.entities import utcnow
@@ -84,3 +87,20 @@ def test_lease_cleanup_failure_does_not_free_quota(client):
         db.rollback()
         with pytest.raises(LabQuotaExceeded):
             reserve_lab(db, user_id=b.user_id, attempt_id=b.id)
+
+
+def test_sqlite_capacity_lock_survives_prior_read_and_serializes_sessions(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'leases.db'}", connect_args={"timeout": 0.1})
+    try:
+        with Session(engine) as first, Session(engine) as second:
+            first.execute(text("SELECT 1"))
+            second.execute(text("SELECT 1"))
+            _capacity_lock(first)
+            _capacity_lock(first)
+            with pytest.raises(OperationalError, match="database is locked"):
+                _capacity_lock(second)
+            second.rollback()
+            first.commit()
+            _capacity_lock(second)
+    finally:
+        engine.dispose()
