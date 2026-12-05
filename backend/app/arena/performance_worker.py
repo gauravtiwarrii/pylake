@@ -16,6 +16,8 @@ import duckdb
 import sqlglot
 from sqlglot import exp
 
+_SUPPORTED_DUCKDB_VERSION = "2.0.1"
+
 
 def _query(text):
     if not isinstance(text, str) or not 0 < len(text) <= 20_000:
@@ -59,6 +61,8 @@ def _run(connection, query):
 
 
 def main():
+    if duckdb.__version__ != _SUPPORTED_DUCKDB_VERSION:
+        raise ValueError("Unsupported performance evaluator engine version")
     payload = json.loads(sys.stdin.read(100_000))
     if not isinstance(payload, dict) or set(payload) != {"sql", "reference_sql", "baseline_sql", "seed"}:
         raise ValueError("Invalid workload")

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from app.arena import performance_worker
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable
 from app.arena.query_performance import (
     EVALUATOR_TYPE,
@@ -105,3 +106,9 @@ def test_unsupported_mission_and_production_execution_fail_closed(monkeypatch):
     monkeypatch.setattr("app.arena.query_performance.get_settings", lambda: SimpleNamespace(app_env="production"))
     with pytest.raises(ExecutionUnavailable, match="production sandbox"):
         _grade(PERFORMANCE_MISSION["reference_sql"])
+
+
+def test_measurement_engine_version_fails_closed(monkeypatch):
+    monkeypatch.setattr(performance_worker.duckdb, "__version__", "unsupported")
+    with pytest.raises(ValueError, match="engine version"):
+        performance_worker.main()

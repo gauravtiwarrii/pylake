@@ -142,7 +142,7 @@ PERFORMANCE_MISSION = {
         "The same mission version, SQL, and seed reproduce the same correctness and scan counts.",
     ],
     "resource_constraints": (
-        "Development worker only; each query has a two-second DuckDB interrupt and the disposable process "
+        "Development worker only, verified with DuckDB 2.0.1; each query has a two-second DuckDB interrupt and the disposable process "
         "has a ten-second deadline, 128 MiB DuckDB memory limit, no external access, and no temp spill. "
         "Production execution is disabled pending the isolated worker review."
     ),
