@@ -1,5 +1,36 @@
 # Arena V3 test report
 
+## Competition, career, and Parquet candidate continuation — 2026-12-06
+
+- Development mission count: **69/70** new Easy/Medium missions (30 Easy,
+  39 Medium). The two V1 missions remain runnable. m060 has an unpublished
+  Parquet artifact worker candidate; 11 local tests passed and 1 real-container
+  test skipped. The mock-transport and local PyArrow tests do not establish
+  container isolation or mission publication readiness.
+- Competition infrastructure and migration 0026: five focused tests passed,
+  including SQLite upgrade/downgrade/re-upgrade and append-only evidence;
+  authenticated list/enrollment/empty ranking integration also passed.
+  Career progression: four focused owner-scope/evidence tests passed. The
+  combined focused API/evaluator/migration run passed 19 tests, and the
+  subsequent combined career/competition run passed 10 tests.
+- Frontend: **70 Vitest tests passed in 24 files**. TypeScript, ESLint, and
+  Next production build passed, including `/arena/career` and
+  `/arena/competitions`. ESLint reported the existing
+  `components/pipelines/pipeline-graph.tsx` dependency warning, no errors.
+- Disposable PostgreSQL through migration 0026 was attempted twice using
+  `backend/scripts/verify_arena_postgres.py`. It failed at Docker network
+  creation before database startup. `docker info --format '{{.OSType}}'`
+  reported missing `npipe:////./pipe/dockerDesktopLinuxEngine`. PostgreSQL
+  migration and live-container security tests remain **unverified**.
+- Full backend suite with migration 0026 and career/competition routes:
+  **529 passed, 2 skipped, 0 failed, 0 errors** (531 collected; JUnit
+  `backend/.pytest-v3-70-final-20261206.xml`, 345.249 seconds). Skips were the
+  reviewed Parquet image/seccomp real-container check and the opt-in live AI
+  provider smoke. Ruff `E4,E7,E9,F` and `git diff --check` passed.
+  Authenticated Clerk browser acceptance
+  remains pending because no authorized test session is available. Production
+  execution and author approval remain disabled.
+
 ## Typed configuration, mentoring, and measured SQL continuation — 2026-12-05
 
 - Six `pipeline-config-v1` Medium missions (m045, m058, m059, m061, m065,
@@ -58,7 +89,7 @@
   container adversarial tests, and independent security review remain open.
 
 
-Report date: 2026-12-05. This report separates executed checks from inherited
+Report date: 2026-12-06. This report separates executed checks from inherited
 baselines and pending release tests.
 
 ## Phase 1 authoring and version-selection continuation

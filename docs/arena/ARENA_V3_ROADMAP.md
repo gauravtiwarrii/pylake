@@ -1,6 +1,6 @@
 # Arena V3 roadmap
 
-Status date: 2026-12-05. This is a working execution checklist; unchecked items
+Status date: 2026-12-06. This is a working execution checklist; unchecked items
 are not implemented or accepted.
 
 ## Phase 0 - Baseline and preservation
@@ -57,9 +57,10 @@ are not implemented or accepted.
   catalog with public examples, reference SQL, protected seeded inputs,
   progressive hints, XP policies, and grading matrices.
 - [ ] Implement and verify the 30 Easy and 40 Medium missions from the
-  [catalog](ARENA_V3_MISSION_CATALOG.md). Eight Medium missions (m045,
-  m058–m061, m065–m066, m070) need artifact, stateful, scheduling, or measured
-  performance evaluators and remain unavailable.
+  [catalog](ARENA_V3_MISSION_CATALOG.md). Thirty Easy and 39 Medium missions
+  are published to development. m060 has an unpublished Parquet artifact
+  evaluator candidate pending real-container verification and its full mission
+  matrix.
 - [ ] For every mission, add public examples, reference implementation, invalid
   inputs, adversarial cases, randomized fixtures, deterministic reproduction,
   and version compatibility coverage.
@@ -81,18 +82,21 @@ are not implemented or accepted.
 
 - [x] Add a paginated, searchable public catalog API with category/difficulty
   filters and cache-safe metadata; connect mission-board search and pagination.
-- [ ] Extend the existing workbench rather than replacing Monaco or its
-  serialized autosave and queue protocols.
-- [ ] Add real, evidence-backed skill progress and achievement data; display an
-  explicit unavailable state when evidence is absent. Dashboard skill coverage
-  and achievements now derive from XP and passing submissions and the UI shows
-  the absence of evidence; broader progression remains.
-- [ ] Add an Arena mentor whose context excludes hidden fixtures, expected
-  outputs, credentials, and other users' data.
-- [ ] Implement portfolio, career, and competition features only with verified
-  event records; do not introduce mock leaderboards or metrics. An owner-scoped
-  portfolio endpoint and UI now list passing versioned submissions; career and
-  competition infrastructure remain pending.
+- [x] Extend the existing workbench with mission-specific JSON or SQL editing,
+  multi-table schemas, mentoring, and catalog search while retaining Monaco,
+  serialized autosave, and queue protocols.
+- [x] Add real, evidence-backed skill progress and achievement data; display an
+  explicit unavailable state when evidence is absent. Dashboard skill coverage,
+  achievements, and owner-scoped practice pathways derive from persisted
+  evaluation evidence.
+- [x] Add an owner-scoped Academy mentor whose context excludes hidden
+  fixtures, expected outputs, credentials, and other users' data. Production
+  serves published course guidance without sending learner work to AI.
+- [x] Implement portfolio, career, and competition features only with verified
+  records; do not introduce mock leaderboards or metrics. Career practice
+  pathways and pseudonymous competition rankings derive from passing,
+  versioned submissions. Competition creation is development-only pending
+  production isolation review.
 
 ## Phase 5 - Release verification
 

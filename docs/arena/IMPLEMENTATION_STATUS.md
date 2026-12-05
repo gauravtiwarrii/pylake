@@ -1,5 +1,51 @@
 # Engineering Arena implementation status
 
+## Verified competition and career continuation — 2026-12-06
+
+The development catalog remains at **69/70 Easy and Medium additions** (30
+Easy, 39 Medium). The remaining m060 Parquet mission has a candidate isolated
+artifact evaluator and worker recipe in `3adf58e`, but has no catalog, registry,
+API, or XP hook. Its local tests passed (11 passed, 1 real-container test
+skipped); the container, image, and adversarial boundary cannot be verified
+while the Docker Linux daemon is unavailable. All 30 Hard missions remain
+unpublished. The manifest continues to describe only runnable missions.
+
+Migration **0026** adds immutable competition definitions and owner-scoped,
+append-only enrollments. An allowlisted author can create a development
+competition against a pinned published mission version. Authenticated users
+can enroll and view pseudonymous rankings. Rankings count only passing,
+100-point, unassisted submissions from attempts started after enrollment,
+within the competition window, on the pinned evaluator version. The new
+`/arena/competitions` page displays actual counts and an honest empty state.
+Creation remains disabled in production. Five focused competition/migration
+tests and an authenticated API integration test passed.
+
+The owner-scoped `/arena/career` endpoint and page now show internal practice
+pathways with actual evidence counts, unmet criteria, skill coverage, and a
+next published mission. Passing versioned submissions are deduplicated by
+mission; assistance remains visible. The UI explicitly disclaims employment
+or certification claims. Four focused backend tests and two frontend tests
+passed. The Academy mentor and portfolio remain available.
+
+The final backend regression including career and competition passed **529
+tests, with 2 skips** (real Parquet container and opt-in live AI provider);
+the JUnit evidence is recorded in [the test report](ARENA_V3_TEST_REPORT.md).
+Frontend regression passed **70 tests** across 24 files; typecheck, lint, and
+production build passed with the two new pages. SQLite
+migration 0026 upgrade/downgrade/re-upgrade passed. Disposable PostgreSQL
+verification through 0026 was attempted with
+`backend/scripts/verify_arena_postgres.py` and failed before database startup:
+the Docker Linux daemon pipe `npipe:////./pipe/dockerDesktopLinuxEngine` does
+not exist. This is not PostgreSQL acceptance evidence. Clerk browser
+acceptance and real-container isolation tests remain open. Production Arena
+execution and author approval stay disabled.
+
+Next eligible work: verify the m060 image/profile and adversarial container
+behavior on a dedicated worker host, then integrate and test its mission
+matrix; independently review the worker isolation before Hard missions or
+production execution. Authenticated Clerk browser and PostgreSQL checks must
+run in authorized environments.
+
 ## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
 
 From baseline `9e24b06`, the development catalog now contains 30 Easy and 39

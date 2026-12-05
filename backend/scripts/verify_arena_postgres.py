@@ -5,7 +5,6 @@ Run from backend with the project's Python. Never connects to an existing DB.
 import os
 import secrets
 import subprocess
-import sys
 from uuid import uuid4
 
 

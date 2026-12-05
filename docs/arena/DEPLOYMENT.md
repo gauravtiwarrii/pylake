@@ -15,7 +15,7 @@ configured production branch may trigger a platform-managed deployment.
    history are sensitive. Confirm the target URL before any migration.
 2. Install backend requirements plus `arena-runtime.lock` for deterministic SQL.
 3. Application startup does not create or upgrade the database schema. Apply
-   Alembic through `20261205_0025` using the approved migration process.
+   Alembic through `20261205_0026` using the approved migration process.
    0020 adds the legacy latest seed; 0021 adds draft revisions, version snapshots,
    submissions and audit events plus immutability triggers. Existing attempts and
    XP are retained; historical evidence is not fabricated or backfilled.
@@ -28,6 +28,10 @@ configured production branch may trigger a platform-managed deployment.
    0025 adds owner-scoped lab leases and append-only lab events; it does not
    change existing attempt or grading records. Validate it on disposable
    PostgreSQL before any production migration approval.
+   0026 adds immutable competition definitions and owner-scoped enrollments;
+   populated competition history prevents downgrade. It has passed SQLite
+   migration tests, but disposable PostgreSQL remains unverified because the
+   Docker Linux daemon is unavailable.
 4. Deploy the frontend and backend save protocol together. Old revisionless saves
    receive 422. Keep read access available during a rollback.
 5. Configure real Clerk authentication and explicit CORS origins. Do not disable

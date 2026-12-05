@@ -7,8 +7,9 @@ users' attempt identifiers return 404. UUIDs are untrusted identifiers, not acce
 |---|---|
 | GET `/catalog` | Public, cache-safe metadata with `q`, exact `category`/`difficulty`, `limit` 1–50 (default 10), and `offset` >= 0; returns `total` and `next_offset` without account or private grading fields |
 | GET `/missions` | Stored published definitions, public data, account completion and latest attempts |
-| GET `/dashboard` | Account-backed XP, level, skill coverage, achievements, completion/activity, recent attempts and recommendation; competition data remains unavailable |
+| GET `/dashboard` | Account-backed XP, level, skill coverage, achievements, completion/activity, recent attempts and recommendation; no global leaderboard is synthesized |
 | GET `/portfolio` | Owner-scoped passing, versioned submission evidence; `limit` 1–50 (default 20), `offset` >= 0; returns score, evaluator version, assistance flag, fingerprint and verification time |
+| GET `/career` | Owner-scoped internal practice pathways, actual passing mission evidence, unmet criteria, skill coverage, and next unfinished published mission; no hiring claim |
 | POST `/attempts` | `{mission_slug, idempotency_key: UUID}`; creates or replays an attempt; same key for another mission returns 409 |
 | GET `/attempts/{id}` | Draft/status/revision and the exact historical public mission definition |
 | PATCH `/attempts/{id}` | `{sql, revision}`; compare-and-swap save; max 20,000 characters; `sql` contains JSON text for `pipeline-config-v1`; stale/finalized writes 409; missing revision 422 |
@@ -63,3 +64,22 @@ Publishing and review approval return 503 outside local/development/test until
 the isolated author-validation runtime is reviewed. Selecting a previously
 published version changes only new attempts. Existing attempts and submissions
 continue to use their stored version snapshots. Selection events are append-only.
+
+## Competitions
+
+All competition endpoints require Clerk authentication. Creation also requires
+an author subject in `ARENA_AUTHOR_IDS` and a local/development/test
+environment; production creation returns 503 until isolation review. Each
+competition pins one published mission version and has a fixed time window.
+Definitions and enrollments are append-only. Rankings use pseudonyms only and
+count a user's first 100-point, unassisted, passing submission after enrollment
+from an attempt started in the window on the pinned evaluator version.
+
+| Method and path | Request / behavior |
+|---|---|
+| GET `/competitions` | List definitions with `limit` 1–100 and `offset` >= 0 |
+| POST `/competitions` | Allowlisted development organizer creates `{slug,title,mission_slug,mission_version,opens_at,closes_at}`; window must be future and at most 30 days |
+| GET `/competitions/{slug}` | Competition metadata for an authenticated user |
+| POST `/competitions/{slug}/enrollment` | Enroll current account once; returns stable pseudonym; closed or unavailable mission version returns 409 |
+| GET `/competitions/{slug}/me` | Current account's pseudonym and enrollment time, or 404 |
+| GET `/competitions/{slug}/leaderboard` | Actual verified rankings with `limit` 1–100 and `offset` >= 0; returns enrolled and verified counts, with an empty array when no one qualifies |

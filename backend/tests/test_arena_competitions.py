@@ -8,8 +8,6 @@ import pytest
 from fastapi import HTTPException
 from test_arena_integrity import save, start
 
-pytest_plugins = ("test_arena_integrity",)
-
 from app.arena.competition_models import ArenaCompetition, ArenaCompetitionEntry
 from app.arena.competitions import (
     CompetitionCreate,
@@ -21,6 +19,8 @@ from app.arena.competitions import (
 )
 from app.arena.versioning import mission_version
 from app.models.entities import User, utcnow
+
+pytest_plugins = ("test_arena_integrity",)
 
 
 def _user(db):

@@ -1,6 +1,6 @@
 # Arena V3 release checklist
 
-Status date: 2026-12-05. No production deployment is approved by this checklist
+Status date: 2026-12-06. No production deployment is approved by this checklist
 until all required evidence is recorded.
 
 ## Preservation and migrations
@@ -8,13 +8,13 @@ until all required evidence is recorded.
 - [x] Keep migration 0021's V1 seed and evidence guards unchanged.
 - [x] Preserve existing attempts, XP, mission snapshots, submissions, and audit
   records as the compatibility baseline.
-- [x] Add only additive migrations for V3 authoring, version selection, and
-  lab leases/events (0023–0025); migration 0025 passed SQLite upgrade,
-  downgrade, and re-upgrade tests.
+- [x] Add only additive migrations for V3 authoring, version selection,
+  lab leases/events, and competitions (0023–0026); migration 0026 passed
+  SQLite upgrade, downgrade, and re-upgrade tests.
 - [x] Run migration upgrade, trigger, concurrency, guarded downgrade, and
   re-upgrade checks against disposable PostgreSQL through 0023.
-- [ ] Rerun disposable PostgreSQL acceptance through migration 0025, including
-  selection events and lab leases. `docker info` cannot connect to
+- [ ] Rerun disposable PostgreSQL acceptance through migration 0026, including
+  selection events, lab leases, and competition triggers. `docker info` cannot connect to
   `npipe:////./pipe/dockerDesktopLinuxEngine` because the pipe does not exist.
 - [x] Verify app startup does not substitute `create_all` for migrations.
 
@@ -42,9 +42,9 @@ until all required evidence is recorded.
   reproducibility, and version tests.
 - [x] Catalog and manifest statuses match the 69 verified development missions;
   unfinished missions remain unavailable.
-- [x] Current XP, completion, level, skill coverage, achievements, and portfolio
-  claims derive from persisted evaluation/ledger evidence. Competition ranking
-  remains unavailable; no placeholder leaderboard is shown.
+- [x] Current XP, completion, level, skill coverage, achievements, portfolio,
+  career practice counts, and competition rankings derive from persisted
+  evaluation/ledger evidence. No placeholder leaderboard is shown.
 
 ## Runtime security and operations
 
