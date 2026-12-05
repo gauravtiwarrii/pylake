@@ -109,6 +109,8 @@ Set `DATABASE_URL` to a PostgreSQL URL or leave it unset to use SQLite for local
 
 The root `vercel.json` deploys the FastAPI backend and Next.js frontend as Vercel services. Requests under `/api/*` are routed to the backend; all other paths go to the frontend. The frontend calls the backend through this same-origin public route, so no service bindings are needed. Leave `NEXT_PUBLIC_API_URL` unset on Vercel; local development continues to use `http://localhost:8000` by default.
 
+The `pylake.vercel.app` alias redirects to the canonical `pylake.hellogaurav.me` domain so Clerk authentication stays on its configured host.
+
 Configure production environment variables for the backend, including `APP_ENV=production`, `DATABASE_URL`, `AUTH_SECRET`, and `COOKIE_SECURE=true`. Use a managed PostgreSQL database and durable, remotely accessible object storage; Vercel function filesystems are ephemeral, so do not use local storage for deployed datasets. The pipeline worker is a continuously running process and must be deployed separately with access to the same database and object storage.
 
 ## Milestone 3 data ingestion
