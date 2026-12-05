@@ -2,10 +2,12 @@
 
 from dataclasses import replace
 import json
+from pathlib import Path
 
 import pytest
 
 from app.arena import evaluator
+from app.arena.catalog import MISSIONS, public_mission
 from app.arena.declarative_medium import DECLARATIVE_MISSIONS
 from app.arena.query_performance import PERFORMANCE_MISSION
 
@@ -117,3 +119,18 @@ def test_registered_performance_evaluator_measures_reference_and_rejects_baselin
     with pytest.raises(evaluator.ExecutionUnavailable):
         evaluator.evaluate(mission["slug"], mission["reference_sql"], mission=mission,
                            evaluator_version="query-performance-v2")
+
+
+def test_verified_manifest_matches_runnable_catalog_without_private_payloads():
+    path = Path(__file__).parents[2] / "docs" / "arena" / "ARENA_V3_MISSION_MANIFEST.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    verified = {item["slug"] for item in manifest["new_missions"]
+                if item["publication_status"] == "published_development"}
+    runnable = {item["slug"] for item in MISSIONS}
+    assert len(runnable) == len(MISSIONS)
+    assert verified == runnable - {"customer-retention-sql", "payment-duplicate-audit"}
+    assert len(verified) == manifest["counts"]["verified"] == manifest["counts"]["published"]
+    for mission in MISSIONS:
+        public = public_mission(mission)
+        assert not {"reference_sql", "reference_config", "protected_cases", "expected_rows",
+                    "generator_version", "baseline_sql", "feedback_guidance"} & public.keys()

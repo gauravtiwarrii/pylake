@@ -27,6 +27,8 @@ from app.arena.router import router as arena_router
 from app.arena.authoring import router as arena_authoring_router
 from app.arena.jobs import router as arena_jobs_router
 from app.arena.mentoring import router as arena_mentoring_router
+from app.arena.competitions import router as arena_competitions_router
+from app.arena.career import router as arena_career_router
 from app.core.config import get_settings
 from app.models import entities  # noqa: F401
 from app.core.observability import configure_logging, request_id_ctx
@@ -110,3 +112,5 @@ app.include_router(arena_router, prefix=settings.api_v1_prefix)
 app.include_router(arena_authoring_router, prefix=settings.api_v1_prefix)
 app.include_router(arena_jobs_router, prefix=settings.api_v1_prefix)
 app.include_router(arena_mentoring_router, prefix=settings.api_v1_prefix)
+app.include_router(arena_competitions_router, prefix=settings.api_v1_prefix)
+app.include_router(arena_career_router, prefix=settings.api_v1_prefix)

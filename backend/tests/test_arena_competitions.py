@@ -73,6 +73,23 @@ def test_rankings_require_enrollment_before_attempt_and_verified_submit(client):
         assert "sql" not in str(ranking).lower()
 
 
+def test_authenticated_competition_api_exposes_only_evidence(client):
+    with client.arena_factory() as db:
+        _competition(db)
+    listing = client.get("/api/v1/arena/competitions")
+    assert listing.status_code == 200
+    assert listing.json()["total"] == 1
+    assert listing.json()["competitions"][0]["slug"] == "payments-clinic"
+    assert client.get("/api/v1/arena/competitions/payments-clinic/me").status_code == 404
+    enrollment = client.post("/api/v1/arena/competitions/payments-clinic/enrollment")
+    assert enrollment.status_code == 201
+    assert enrollment.json()["alias"].startswith("engineer-")
+    leaderboard_response = client.get("/api/v1/arena/competitions/payments-clinic/leaderboard")
+    assert leaderboard_response.status_code == 200
+    assert leaderboard_response.json()["verified_count"] == 0
+    assert leaderboard_response.json()["rankings"] == []
+
+
 def test_assisted_or_unpassed_submissions_cannot_rank(client):
     with client.arena_factory() as db:
         _competition(db)
