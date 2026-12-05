@@ -189,10 +189,39 @@ class ArenaEvaluationJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ArenaLabLease(Base):
+    """A disposable namespace owned by one in-progress Arena attempt."""
+    __tablename__ = "arena_lab_leases"
+    __table_args__ = (
+        CheckConstraint("status IN ('ACTIVE','CLOSED')", name="ck_arena_lab_lease_status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("arena_attempts.id"), index=True, nullable=False)
+    mission_slug: Mapped[str] = mapped_column(String(100), nullable=False)
+    namespace: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    claim_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ArenaLabEvent(Base):
+    """Append-only lifecycle evidence, without credentials or fixture contents."""
+    __tablename__ = "arena_lab_events"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid_value)
+    lease_id: Mapped[UUID] = mapped_column(ForeignKey("arena_lab_leases.id"), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 def _immutable(mapper, connection, target):
     raise ValueError("Arena evidence is append-only.")
 
 
-for _entity in (ArenaMissionVersion, ArenaMissionSelectionEvent, ArenaMissionAuthoringEvent, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent):
+for _entity in (ArenaMissionVersion, ArenaMissionSelectionEvent, ArenaMissionAuthoringEvent, ArenaDraftRevision, ArenaSubmission, ArenaAuditEvent, ArenaLabEvent):
     event.listen(_entity, "before_update", _immutable)
     event.listen(_entity, "before_delete", _immutable)
