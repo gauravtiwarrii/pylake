@@ -8,7 +8,8 @@ from unittest.mock import patch
 import pytest
 
 from app.arena.isolated_runtime import (
-    SandboxCancelled, SandboxDeadline, SandboxPolicy, SandboxUnavailable, _command, run_sql,
+    SandboxCancelled, SandboxDeadline, SandboxInputRejected, SandboxPolicy,
+    SandboxUnavailable, _command, run_sql,
 )
 
 
@@ -100,6 +101,17 @@ def test_result_and_audit_do_not_include_private_input(policy):
     assert b"private secret" in process.stdin.input
     assert all("private secret" not in str(event) for event in events)
     assert [event for event, _ in events] == ["sandbox_start", "sandbox_complete"]
+
+
+def test_reviewed_worker_error_is_a_safe_input_rejection(policy):
+    error = (b'{"error":"Query could not execute within the SQL and output limits. '
+             b'Check syntax, column names and result size."}')
+    process = _FakeProcess(error, code=1)
+    with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
+         patch("app.arena.isolated_runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"", b"")):
+        with pytest.raises(SandboxInputRejected, match="Check syntax") as rejected:
+            run_sql(policy, {"sql": "private invalid SQL"})
+    assert "private" not in str(rejected.value)
 
 
 def test_docker_client_uses_empty_config_and_no_worker_credentials(policy, monkeypatch):

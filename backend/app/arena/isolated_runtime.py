@@ -32,6 +32,10 @@ class SandboxCancelled(RuntimeError):
     """The caller withdrew the execution lease."""
 
 
+class SandboxInputRejected(ValueError):
+    """A reviewed worker rejected malformed learner input without leaking it."""
+
+
 def _reject_json_constant(_value: str):
     raise ValueError("Non-finite JSON values are not permitted.")
 
@@ -185,6 +189,17 @@ def run_sql(
             raise SandboxUnavailable("Arena sandbox streams did not close.")
         if failure:
             raise failure
+        if process.returncode and not overflow.is_set() and not write_failed.is_set():
+            try:
+                rejected = json.loads(output, parse_constant=_reject_json_constant)
+            except (UnicodeDecodeError, ValueError):
+                rejected = None
+            safe_errors = {
+                "Query could not execute within the SQL and output limits. Check syntax, column names and result size.",
+                "Parquet artifact could not be evaluated.",
+            }
+            if isinstance(rejected, dict) and set(rejected) == {"error"} and rejected["error"] in safe_errors:
+                raise SandboxInputRejected(rejected["error"])
         if process.returncode or overflow.is_set() or write_failed.is_set():
             raise SandboxUnavailable("Arena sandbox could not complete the query.")
         try:

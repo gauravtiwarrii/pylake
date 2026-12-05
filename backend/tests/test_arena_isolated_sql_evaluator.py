@@ -128,3 +128,13 @@ def test_real_container_http_submit_grants_xp_once(client):
     assert first.json()["submission"]["evaluator_version"] == "isolated-sql-v1"
     replay = client.post(url + "/submit", json={"revision": 1})
     assert replay.status_code == 200 and replay.json()["result"]["xp_awarded"] == 0
+
+
+@pytest.mark.skipif(not (os.getenv("ARENA_SQL_SANDBOX_IMAGE") and
+                         os.getenv("ARENA_SQL_SECCOMP_PROFILE")),
+                    reason="Opt-in digest-pinned SQL container not configured")
+def test_real_container_rejects_invalid_column_as_input_error():
+    mission = get_mission("arena-h072")
+    with pytest.raises(evaluator.EvaluationError, match="Check syntax, column names"):
+        evaluator.evaluate(mission["slug"], "SELECT missing FROM customer_changes",
+                           mission=mission, evaluator_version="isolated-sql-v1")

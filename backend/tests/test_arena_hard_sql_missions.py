@@ -29,6 +29,7 @@ def test_hard_candidate_contract_and_seeded_cases(mission):
     assert len(mission["hint_levels"]) == 5
     assert mission["reference_sql"] not in mission["starter_code"]
     assert mission["xp_reward"] > 0
+    assert "duplicate submissions" in mission["xp_policy"]
     assert all(source["rows"] for source in mission["tables"])
     public_columns, public_rows = reference_result(mission["tables"], mission["reference_sql"])
     assert public_columns == mission["expected_columns"]
