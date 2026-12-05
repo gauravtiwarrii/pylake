@@ -35,10 +35,10 @@
       "title": "Dirty Customer Records",
       "difficulty": "easy",
       "description": "Identify incomplete customer records and classify missing fields.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e002",
@@ -46,10 +46,10 @@
       "title": "Revenue Dashboard Rescue",
       "difficulty": "easy",
       "description": "Calculate completed sales revenue by business date.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e003",
@@ -57,10 +57,10 @@
       "title": "Inventory Shortage Alert",
       "difficulty": "easy",
       "description": "Identify products whose available stock falls below reorder thresholds.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e004",
@@ -68,10 +68,10 @@
       "title": "Normalize Customer Emails",
       "difficulty": "easy",
       "description": "Standardize casing, whitespace and basic email formats.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e005",
@@ -79,10 +79,10 @@
       "title": "Invalid Transaction Detection",
       "difficulty": "easy",
       "description": "Identify negative, zero and out-of-range transaction amounts according to business rules.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e006",
@@ -90,10 +90,10 @@
       "title": "Date Format Cleanup",
       "difficulty": "easy",
       "description": "Convert inconsistent date strings into standardized dates and flag invalid dates.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e007",
@@ -101,10 +101,10 @@
       "title": "Product Category Standardization",
       "difficulty": "easy",
       "description": "Normalize inconsistent product category labels using mapping rules.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e008",
@@ -112,10 +112,10 @@
       "title": "Employee Salary Analysis",
       "difficulty": "easy",
       "description": "Calculate department-wise minimum, maximum and average salary from synthetic data.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e009",
@@ -123,10 +123,10 @@
       "title": "Failed Payment Monitoring",
       "difficulty": "easy",
       "description": "Calculate payment failure rates by provider.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e010",
@@ -134,10 +134,10 @@
       "title": "Missing Delivery Information",
       "difficulty": "easy",
       "description": "Detect shipped orders with missing delivery fields.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e011",
@@ -145,10 +145,10 @@
       "title": "Daily Website Traffic",
       "difficulty": "easy",
       "description": "Aggregate website events into daily traffic metrics.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e012",
@@ -156,10 +156,10 @@
       "title": "Top-Selling Products",
       "difficulty": "easy",
       "description": "Calculate product sales rankings with deterministic tie-breaking.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e013",
@@ -167,10 +167,10 @@
       "title": "Refund Analytics",
       "difficulty": "easy",
       "description": "Compute refund percentages by product category.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e014",
@@ -178,10 +178,10 @@
       "title": "Sensor Data Validation",
       "difficulty": "easy",
       "description": "Identify temperature and humidity readings outside specified boundaries.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e015",
@@ -189,10 +189,10 @@
       "title": "Data Freshness Monitoring",
       "difficulty": "easy",
       "description": "Identify stale source records using a fixed evaluation clock.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e016",
@@ -200,10 +200,10 @@
       "title": "Customer Phone Cleanup",
       "difficulty": "easy",
       "description": "Normalize synthetic phone number strings according to explicit formatting rules.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e017",
@@ -211,10 +211,10 @@
       "title": "Shipping Cost Analytics",
       "difficulty": "easy",
       "description": "Calculate average shipping costs by delivery zone.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e018",
@@ -222,10 +222,10 @@
       "title": "Currency Conversion Basics",
       "difficulty": "easy",
       "description": "Calculate standardized transaction values using supplied exchange rates.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e019",
@@ -233,10 +233,10 @@
       "title": "Data Completeness Report",
       "difficulty": "easy",
       "description": "Calculate missing-value counts and completeness percentages for specified fields.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e020",
@@ -244,10 +244,10 @@
       "title": "Customer Age Segmentation",
       "difficulty": "easy",
       "description": "Categorize synthetic customers into defined age groups.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e021",
@@ -255,10 +255,10 @@
       "title": "Order Status Validation",
       "difficulty": "easy",
       "description": "Detect records containing unsupported order statuses.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e022",
@@ -266,10 +266,10 @@
       "title": "Retail Discount Audit",
       "difficulty": "easy",
       "description": "Identify discounts that violate product pricing policies.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e023",
@@ -277,10 +277,10 @@
       "title": "File Ingestion Manifest Audit",
       "difficulty": "easy",
       "description": "Identify unsupported, empty or oversized incoming dataset files using manifest metadata.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e024",
@@ -288,10 +288,10 @@
       "title": "API Response Quality Check",
       "difficulty": "easy",
       "description": "Identify failed, malformed and incomplete records in synthetic API logs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e025",
@@ -299,10 +299,10 @@
       "title": "Log Severity Classification",
       "difficulty": "easy",
       "description": "Categorize application events by severity and summarize incident counts.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e026",
@@ -310,10 +310,10 @@
       "title": "Warehouse Utilization Report",
       "difficulty": "easy",
       "description": "Calculate warehouse storage utilization and remaining capacity.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e027",
@@ -321,10 +321,10 @@
       "title": "Subscription Expiry Detection",
       "difficulty": "easy",
       "description": "Identify subscriptions approaching expiration relative to a supplied reference date.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e028",
@@ -332,10 +332,10 @@
       "title": "Data Type Conversion",
       "difficulty": "easy",
       "description": "Safely convert raw string fields into appropriate numeric and Boolean values.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e029",
@@ -343,10 +343,10 @@
       "title": "Delivery SLA Monitoring",
       "difficulty": "easy",
       "description": "Calculate late deliveries against promised delivery timestamps.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-e030",
@@ -354,10 +354,10 @@
       "title": "Dataset Profiling Challenge",
       "difficulty": "easy",
       "description": "Generate a basic statistical and data quality profile for a supplied dataset.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m031",
@@ -365,10 +365,10 @@
       "title": "Customer 360 Integration",
       "difficulty": "medium",
       "description": "Join customers, transactions and support records without introducing aggregation fanout.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m032",
@@ -376,10 +376,10 @@
       "title": "Monthly Recurring Revenue",
       "difficulty": "medium",
       "description": "Calculate active subscriptions and recurring revenue by reporting month.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m033",
@@ -387,10 +387,10 @@
       "title": "Customer Cohort Analysis",
       "difficulty": "medium",
       "description": "Construct acquisition cohorts and calculate monthly retention percentages.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m034",
@@ -398,10 +398,10 @@
       "title": "Rolling Sales Average",
       "difficulty": "medium",
       "description": "Calculate seven-day moving averages with missing-date handling.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m035",
@@ -409,10 +409,10 @@
       "title": "Top N Products per Region",
       "difficulty": "medium",
       "description": "Apply window functions and deterministic ranking rules.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m036",
@@ -420,10 +420,10 @@
       "title": "Customer Churn Detection",
       "difficulty": "medium",
       "description": "Identify previously active customers who become inactive during a defined observation period.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m037",
@@ -431,10 +431,10 @@
       "title": "Event Sessionization",
       "difficulty": "medium",
       "description": "Convert raw website events into sessions using inactivity thresholds.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m038",
@@ -442,10 +442,10 @@
       "title": "Order Funnel Analytics",
       "difficulty": "medium",
       "description": "Reconstruct cart, checkout, payment and purchase conversion stages.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m039",
@@ -453,10 +453,10 @@
       "title": "Slowly Changing Dimension Type 1",
       "difficulty": "medium",
       "description": "Apply latest-value updates using deterministic source precedence.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m040",
@@ -464,10 +464,10 @@
       "title": "Incremental Data Extraction",
       "difficulty": "medium",
       "description": "Select new and modified records using timestamp and identifier watermarks.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m041",
@@ -475,10 +475,10 @@
       "title": "Order-Payment Reconciliation",
       "difficulty": "medium",
       "description": "Identify unmatched, partially paid and overpaid orders.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m042",
@@ -486,10 +486,10 @@
       "title": "Cross-Source Identity Matching",
       "difficulty": "medium",
       "description": "Match synthetic customer identities using documented normalization and matching rules.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m043",
@@ -497,10 +497,10 @@
       "title": "Data Contract Validator",
       "difficulty": "medium",
       "description": "Validate required fields, types, uniqueness and allowed values.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m044",
@@ -508,10 +508,10 @@
       "title": "Nested JSON Flattening",
       "difficulty": "medium",
       "description": "Transform nested e-commerce event payloads into structured tabular records.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m045",
@@ -519,10 +519,10 @@
       "title": "Retail Star Schema",
       "difficulty": "medium",
       "description": "Construct fact and dimension datasets at explicitly defined grains.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m046",
@@ -530,10 +530,10 @@
       "title": "Many-to-Many Relationship Rescue",
       "difficulty": "medium",
       "description": "Correct inaccurate metrics caused by relationship fanout.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m047",
@@ -541,10 +541,10 @@
       "title": "Product Price History",
       "difficulty": "medium",
       "description": "Calculate effective pricing intervals and historical transaction values.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m048",
@@ -552,10 +552,10 @@
       "title": "Employee Hierarchy Analytics",
       "difficulty": "medium",
       "description": "Resolve multi-level management relationships with bounded recursion.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m049",
@@ -563,10 +563,10 @@
       "title": "Anomaly Detection Using Z-Scores",
       "difficulty": "medium",
       "description": "Detect unusual transaction values with defined statistical thresholds.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m050",
@@ -574,10 +574,10 @@
       "title": "Percentile-Based Latency Analysis",
       "difficulty": "medium",
       "description": "Calculate median, P95 and P99 application response latency.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m051",
@@ -585,10 +585,10 @@
       "title": "Geographical Sales Aggregation",
       "difficulty": "medium",
       "description": "Consolidate sales across city, state and country hierarchies.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m052",
@@ -596,10 +596,10 @@
       "title": "Warehouse Fact Reconciliation",
       "difficulty": "medium",
       "description": "Validate warehouse movements against inventory snapshots.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m053",
@@ -607,10 +607,10 @@
       "title": "Schema Evolution Challenge",
       "difficulty": "medium",
       "description": "Normalize incoming records from compatible but different schema versions.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m054",
@@ -618,10 +618,10 @@
       "title": "Multi-Currency Finance Pipeline",
       "difficulty": "medium",
       "description": "Apply date-specific exchange rates and handle unavailable rates.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m055",
@@ -629,10 +629,10 @@
       "title": "Synthetic PII Detection",
       "difficulty": "medium",
       "description": "Identify potential sensitive fields using documented patterns without exposing actual personal data.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m056",
@@ -640,10 +640,10 @@
       "title": "Referential Integrity Rescue",
       "difficulty": "medium",
       "description": "Detect orphaned foreign keys and route invalid records to quarantine.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m057",
@@ -651,10 +651,10 @@
       "title": "Failed Batch Investigation",
       "difficulty": "medium",
       "description": "Analyze pipeline run metadata to identify the first failed dependency.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m058",
@@ -662,10 +662,10 @@
       "title": "Pipeline Retry Configuration",
       "difficulty": "medium",
       "description": "Configure retryable and non-retryable failures using controlled task settings.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m059",
@@ -673,10 +673,10 @@
       "title": "Partition Strategy Design",
       "difficulty": "medium",
       "description": "Choose a partitioning configuration that satisfies workload and cardinality constraints.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m060",
@@ -695,10 +695,10 @@
       "title": "Bronze Layer Ingestion",
       "difficulty": "medium",
       "description": "Ingest raw data while preserving source contents and metadata.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m062",
@@ -706,10 +706,10 @@
       "title": "Silver Layer Transformation",
       "difficulty": "medium",
       "description": "Produce typed, deduplicated and validated intermediate data.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m063",
@@ -717,10 +717,10 @@
       "title": "Gold Layer Business Metrics",
       "difficulty": "medium",
       "description": "Generate business-ready aggregate datasets with verified metric definitions.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m064",
@@ -728,10 +728,10 @@
       "title": "Automated Quality Report",
       "difficulty": "medium",
       "description": "Generate validation results for multiple data quality dimensions.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m065",
@@ -739,10 +739,10 @@
       "title": "Idempotent Batch Processing",
       "difficulty": "medium",
       "description": "Run the same batch twice without duplicating records or outputs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m066",
@@ -750,10 +750,10 @@
       "title": "Data Pipeline Scheduling",
       "difficulty": "medium",
       "description": "Configure a valid timezone-aware schedule and evaluate upcoming executions.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "pipeline-config-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m067",
@@ -761,10 +761,10 @@
       "title": "Missing Data Backfill",
       "difficulty": "medium",
       "description": "Recover missing historical date ranges without duplicating existing records.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m068",
@@ -772,10 +772,10 @@
       "title": "Log Analytics Pipeline",
       "difficulty": "medium",
       "description": "Transform structured application logs into operational metrics.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m069",
@@ -783,10 +783,10 @@
       "title": "Dataset Lineage Investigation",
       "difficulty": "medium",
       "description": "Trace the actual upstream dependencies of a derived dataset.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "sql-result-v2",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-m070",
@@ -794,10 +794,10 @@
       "title": "Query Performance Clinic",
       "difficulty": "medium",
       "description": "Optimize an inefficient analytical query while preserving equivalent results.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "query-performance-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_adversarial_seed_replay_measured_scan",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h071",
@@ -1132,8 +1132,8 @@
   ],
   "counts": {
     "planned": 100,
-    "implemented": 0,
-    "verified": 0,
-    "published": 0
+    "implemented": 69,
+    "verified": 69,
+    "published": 69
   }
 }

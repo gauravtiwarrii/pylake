@@ -1,5 +1,128 @@
 # Engineering Arena implementation status
 
+## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
+
+From baseline `9e24b06`, the development catalog now contains 30 Easy and 39
+Medium additions, plus the two unchanged V1 missions (71 runnable development
+definitions). The 62 SQL additions have a catalog-matched business brief,
+public synthetic schema and example, starter SQL, private reference SQL, two
+seed-versioned protected cases, five progressive hints, XP policy, and safe
+criterion-specific feedback. Six further Medium missions use typed JSON
+configuration and deterministic simulation of model materialization, retry,
+partition, bronze ingestion, idempotent batch, and scheduling behavior. Their
+mission-specific reference configurations and fixtures stay server-side. The
+published IDs and test states are recorded in
+[the mission manifest](ARENA_V3_MISSION_MANIFEST.json). The remaining Medium
+brief (m060 Parquet artifact) remains unpublished. All 30 Hard missions remain
+unpublished.
+
+The `sql-result-v2` implementation now accepts mission-owned multi-table
+fixtures, enforces strict input and result schemas, registers exact
+type/version pairs without replacement, measures runtime, and reports XP from
+the actual ledger insertion. The V1 generator paths and stored evidence remain
+unchanged. Bad evaluator or generator versions fail closed. Public payloads
+exclude private rows, expected results, reference SQL, and hints. The Arena
+page displays multi-table schemas and mission starter SQL. An owner-scoped
+portfolio lists only passing versioned submissions; dashboard skill coverage
+and achievements derive from persisted XP and passing evidence. The
+competition leaderboard remains unavailable.
+
+The exact `pipeline-config-v1` evaluator validates bounded JSON against strict
+mission-specific schemas, simulates public and two seeded protected fixture
+sets, checks typed outcomes, and rejects unknown evaluator versions. Existing
+attempt text storage is reused without a migration; new built-in snapshots pin
+their declared evaluator version. The editor selects JSON for these missions.
+An owner-scoped Academy mentor endpoint uses only published mission content and
+an Academy lesson; it never sends learner SQL or grading secrets to an AI
+provider. Production uses a static course guide, and the UI links to the lesson.
+The `query-performance-v1` mission compares public and seeded protected
+results, then measures actual DuckDB rows scanned in a bounded child process
+against an inherited baseline. Its 60% per-fixture scan budget has a DuckDB
+2.0.1 runtime guard and is development-only.
+
+Additive migration 0025 introduces durable, owner-scoped lab leases and
+append-only lifecycle events. The candidate digest-pinned Docker runner sets
+non-root identity, network denial, read-only root filesystem, bounded scratch,
+CPU/memory/pid limits, no capabilities, timeout/cancellation, and cleanup.
+Its adapter is **not wired into production execution**. The existing production
+gate stays closed until the isolated host, actual container adversarial tests,
+PostgreSQL acceptance, and independent security review are complete.
+Security review fixed Docker credential inheritance, result validation, and
+SQLite quota locking in `4ddf78b`; 19 targeted tests passed. The runtime is
+still unwired and has no real-container evidence.
+
+Changed areas: `backend/app/arena/{catalog,easy_missions,medium_missions,
+evaluator,sql_worker,router,jobs,models,lab_broker,isolated_runtime}.py`,
+`backend/arena_sandbox/`, Alembic `20261205_0025`, Arena tests, the Arena page,
+mission catalog/manifest, evaluation specification, release checklist, and
+this tracker. No prior mission version, attempt, submission, or XP record was
+rewritten.
+
+Verification so far: all 30 Easy and 39 Medium references passed the actual
+evaluator with fixed seeds; hardcoded public outputs and incorrect submissions
+failed as expected for SQL missions, and invalid/adversarial configurations
+failed for the six JSON missions. Reproducibility and seed variation passed
+the per-mission matrices. The combined Arena regression passed after fixing an append-only
+submission update exposed by the XP outcome change. The isolated runtime
+unit/SQLite migration checks passed, including 0025 downgrade/re-upgrade.
+Full backend/frontend regressions for the new six-mission slice are being run and
+are recorded in [the test report](ARENA_V3_TEST_REPORT.md). `docker info`
+cannot reach `npipe:////./pipe/dockerDesktopLinuxEngine`; disposable
+PostgreSQL verification through 0025 and live isolation tests are unverified.
+Authenticated Clerk browser acceptance is also pending. Next: add the isolated
+Parquet artifact evaluator when its worker can be verified; production Hard
+labs wait on the reviewed isolation boundary.
+
+## Phase 1 authoring continuation — 2026-12-05
+
+Added `/arena/authoring`, backed by the allowlisted authoring API, with a
+working definition editor, own drafts, independent review queue, explicit
+draft/review/approved/published states, validation errors, and published-version
+history. A new audited selection API lets an authorized author select an earlier
+published version for **new** attempts. Existing attempts, submissions, XP, and
+immutable version definitions are preserved. Concurrent selection uses a
+compare-and-swap version check; one of two competing requests succeeds.
+
+Changed areas: `backend/app/arena/{authoring,evaluator,jobs,models,router,versioning}.py`,
+`backend/alembic/versions/20261205_0024_arena_selection.py`,
+`backend/scripts/arena_postgres_checks.py`, `backend/tests/test_arena_integrity.py`,
+`frontend/app/arena/authoring/*`, `frontend/app/arena/{page,arena.test}.tsx`,
+`frontend/app/arena/arena.module.css`, `README.md`, and Arena API, deployment,
+authoring, roadmap, release, and test documentation. Migration 0024
+adds only a mutable active-version pointer and append-only selection events;
+its downgrade refuses to discard populated selection history. The frozen 0021
+seed and historical data are unchanged.
+
+Phase 2 continuation: the live SQL evaluator now resolves an exact evaluator
+type/version pair, checks bounded input and typed output, and fails closed for
+unknown versions or inconsistent grading. The two frozen V1 missions retain
+replay compatibility. This registry is used by direct API practice and queued
+worker evaluation. Other evaluator families and the 70 planned Easy/Medium
+missions remain outstanding.
+
+Independent Phase 4 discovery work: `/api/v1/arena/catalog` now serves
+searchable, filtered, paginated public mission metadata without account or
+private grading fields. The mission board uses this endpoint for search and
+pagination while the existing account-scoped mission API retains progress and
+attempt state. Targeted backend catalog and frontend page tests passed.
+
+Verification: targeted integrity tests passed, including concurrent selection,
+SQLite migration/trigger guards, private serialization, and attempt pinning.
+Frontend: 65 Vitest tests passed; TypeScript, production build, and lint passed
+(one existing pipeline graph warning). Ruff and `git diff --check` passed.
+The full backend suite passed after registry/catalog integration (211 passed,
+1 skipped); targeted migration and selection checks added afterward also passed.
+The post-registry Arena suite passed (34 tests); see the current
+[test report](ARENA_V3_TEST_REPORT.md) for the final result.
+
+Remaining Phase 1 gate: production review/publishing still returns 503 until
+reference SQL runs in a reviewed isolated worker. Docker Linux daemon is
+unavailable in this workspace, so migration 0024 has no new disposable
+PostgreSQL evidence yet. Authenticated browser acceptance and production
+deployment were not performed. The next eligible milestone is the remaining
+Phase 2 evaluator/outcome contract and verified Easy/Medium mission content,
+starting with `arena-e001` after its reference and adversarial matrix passes.
+
 ## Phase A continuation — 2026-12-05
 
 The workbench now uses durable evaluation jobs and the Monaco SQL editor. Queue

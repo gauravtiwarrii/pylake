@@ -4,8 +4,8 @@ import EngineeringArenaPage from "./page";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
-vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; onChange: (value: string) => void }) =>
-  <textarea aria-label="SQL solution" value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
+vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; language?: string; onChange: (value: string) => void }) =>
+  <textarea aria-label={props.language === "json" ? "JSON solution" : "SQL solution"} value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
 afterEach(cleanup);
 const mission = { slug: "payment-duplicate-audit", version: 1, title: "Audit payment references", category: "Data quality",
   difficulty: "Junior Engineer", xp_reward: 100, summary: "Find repeated references", business_context: "Finance needs an audit.",
@@ -18,6 +18,7 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(api).mockReset();
   vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) return { data: { missions: [mission], total: 1, next_offset: null } };
     if (path.endsWith("/missions")) return { data: { missions: [mission], coming_soon: [] } };
     if (path.endsWith("/dashboard")) return { data: { rank: "Apprentice", engineer_level: 1, xp: 0,
       completed_missions: 0, active_missions: 0, recent_attempts: [], activity: [], recommendation: null } };
@@ -76,6 +77,7 @@ it("does not submit when saving the draft fails", async () => {
 it("keeps the editor locked when selecting a mission with a pending evaluation", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) return { data: { missions: [mission, { ...mission, slug: "queued-mission" }], total: 2, next_offset: null } };
     if (path.endsWith("/missions")) return { data: { missions: [mission,
       { ...mission, slug: "queued-mission", title: "Queued mission", latest_attempt: { ...draft, id: "attempt-2" } }], coming_soon: [] } };
     if (path.endsWith("/attempts/attempt-2")) return { data: {
@@ -90,4 +92,63 @@ it("keeps the editor locked when selecting a mission with a pending evaluation",
   expect(screen.getByRole("textbox", { name: "SQL solution" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Run Code" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Submit Solution" })).toBeDisabled();
+});
+
+it("searches the public catalog without replacing account-backed mission state", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) {
+      const query = new URL(path, "http://test.local").searchParams.get("q");
+      return { data: { missions: query === "nothing" ? [] : [mission], total: query === "nothing" ? 0 : 1, next_offset: null } };
+    }
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  const search = await screen.findByRole("textbox", { name: "Search missions" });
+  fireEvent.change(search, { target: { value: "nothing" } });
+  expect(await screen.findByText("No published missions match these filters.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Audit payment references/ })).not.toBeInTheDocument();
+  expect(screen.getByText("VERIFIED XP")).toBeInTheDocument();
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("/catalog?q=nothing"))).toBe(true);
+});
+
+it("moves through server-paginated mission results", async () => {
+  const all = Array.from({ length: 11 }, (_, index) => ({ ...mission,
+    slug: `mission-${index}`, title: `Mission ${index}` }));
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: all, coming_soon: [] } };
+    if (path.includes("/catalog?")) {
+      const offset = Number(new URL(path, "http://test.local").searchParams.get("offset"));
+      return { data: { missions: all.slice(offset, offset + 10), total: 11, next_offset: offset === 0 ? 10 : null } };
+    }
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+  expect(await screen.findByRole("button", { name: /Mission 10/ })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Mission 0/ })).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  expect(await screen.findByRole("button", { name: /Mission 0/ })).toBeInTheDocument();
+});
+
+it("uses a JSON editor for configuration missions and links Academy mentoring", async () => {
+  const configured = { ...mission, slug: "arena-m058", title: "Retry policy",
+    evaluator_type: "pipeline-config-v1", starter_code: "{\"max_attempts\": 1}" };
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.includes("/catalog?")) return { data: { missions: [configured], total: 1, next_offset: null } };
+    if (path.endsWith("/missions")) return { data: { missions: [configured], coming_soon: [] } };
+    if (path.endsWith("/mentor")) return { data: { source: "course_guide", explanation: "Check the retry boundary.",
+      question: "Which failures should stop?", academy: { course_slug: "intro", lesson_slug: "lifecycle",
+        course_title: "Introduction", lesson_title: "Lifecycle" } } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  expect(await screen.findByRole("textbox", { name: "JSON solution" })).toHaveValue("{\"max_attempts\": 1}");
+  fireEvent.click(screen.getByRole("button", { name: "New attempt" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Ask mentor" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Ask mentor" }));
+  expect(await screen.findByText("Check the retry boundary.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Read Lifecycle/ })).toHaveAttribute("href", "/academy/courses/intro/lessons/lifecycle");
 });

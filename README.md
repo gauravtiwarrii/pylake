@@ -468,14 +468,13 @@ The worker and API **must** share the same object storage bucket; datasets creat
 
 ### One-time database setup on first deploy
 
-On Vercel the API does **not** run Alembic; it creates missing tables at startup with `Base.metadata.create_all`, so the production database has tables but no Alembic version record. The worker does not run migrations. Run this once against the production database (from a local or Railway shell with `DATABASE_URL` set) before applying any future migration:
-
-```bash
-cd backend
-python -m alembic stamp head
-```
-
-This records the current migration version without running migrations or changing data. Only run it when the tables already match the latest models.
+The API and worker do **not** create or migrate tables at startup. Historical
+deployments may lack an Alembic version record. Inspect the actual schema and
+version table against the intended migration revision before running a reviewed
+baseline or upgrade. Never stamp `head` solely because tables exist: a stamp
+records a revision without applying its schema or data changes. Back up the
+target database and use the approved migration process in
+[Arena deployment requirements](docs/arena/DEPLOYMENT.md).
 
 The Railway worker service does **not** expose a port or health-check endpoint; remove any Railway-generated health check from the service settings.
 
@@ -497,12 +496,16 @@ Pipeline failures include evidence-based diagnoses and bounded retries. Only exp
 
 ## Engineering Arena
 
-Open `/arena` to practice account-backed data engineering challenges. The initial connected-platform slice includes SQL missions evaluated against isolated synthetic DuckDB data, protected evaluator fixtures, saved attempts, progressive hints, and one-time verified XP rewards. Arbitrary Python execution is disabled. Apply migration `20261203_0019` with the normal Alembic upgrade workflow before deploying a database that does not create tables from application metadata. See [the Arena implementation status](docs/arena/IMPLEMENTATION_STATUS.md) for scope, security details, and remaining phases.
+Open `/arena` to practice account-backed data engineering challenges. The development catalog contains the two historical SQL missions, 30 Easy missions, and 39 Medium missions evaluated through versioned SQL, typed configuration, or measured query performance contracts. Seeded protected fixtures, saved attempts, progressive hints, Academy mentoring, and one-time verified XP rewards are supported. The dashboard and owner-scoped portfolio derive progress from persisted evidence. Arbitrary Python execution and production Arena evaluation remain disabled. Apply reviewed Alembic migrations before deploying. See [the Arena implementation status](docs/arena/IMPLEMENTATION_STATUS.md) for scope, security details, and remaining phases.
 
-Arena APIs (all require a Clerk Bearer token):
+Arena attempt and authoring APIs require a Clerk Bearer token. The public
+`/api/v1/arena/catalog` endpoint returns cache-safe search results without
+account state or private grading data. Authorized authors can use
+`/arena/authoring` for drafts, independent review, publication, and selection
+of a previous published version for new attempts.
 
 The workbench queues Run Code, Run Tests, and Submit Solution evaluations. Apply
-migrations through `20261204_0022` and run the Arena worker alongside the API:
+migrations through `20261205_0025` and run the Arena worker alongside the API:
 
 ```powershell
 cd backend
@@ -515,7 +518,9 @@ after reload. Execution is enabled only for local/development/test environments;
 the production sandbox release gate still applies.
 
 - `GET /api/v1/arena/missions`
+- `GET /api/v1/arena/catalog`
 - `GET /api/v1/arena/dashboard`
+- `GET /api/v1/arena/portfolio`
 - `POST /api/v1/arena/attempts`
 - `GET /api/v1/arena/attempts/{attempt_id}`
 - `PATCH /api/v1/arena/attempts/{attempt_id}`

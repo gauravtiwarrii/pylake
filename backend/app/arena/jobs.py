@@ -135,7 +135,7 @@ def work_once(factory=SessionLocal):
     started = monotonic()
     error = None
     try:
-        result = evaluate(mission["slug"], sql, seed=seed, mission=mission, evaluator_version=evaluator_version) if mode == "submit" else practice(mission, sql, tests=mode == "tests")
+        result = evaluate(mission["slug"], sql, seed=seed, mission=mission, evaluator_version=evaluator_version) if mode == "submit" else practice(mission, sql, tests=mode == "tests", evaluator_version=evaluator_version)
     except ExecutionUnavailable:
         result, error = None, "EXECUTION_UNAVAILABLE"
     except EvaluationError as exc:
@@ -162,7 +162,8 @@ def work_once(factory=SessionLocal):
                 job.status, job.error_code, job.result = "FAILED", "DRAFT_CHANGED", None
             else:
                 definition = db.get(ArenaMissionVersion, job.mission_version_id)
-                complete_submission(db, user, attempt, definition, seed, result)
+                completed = complete_submission(db, user, attempt, definition, seed, result)
+                job.result = completed["result"]
         db.commit()
     logger.info("evaluation_id=%s mode=%s duration_ms=%s outcome=%s", job_id, mode,
                 round((monotonic() - started) * 1000), error or "completed")

@@ -27,23 +27,39 @@ are not implemented or accepted.
   is absent; do not grant rights from workspace membership.
 - [x] Add authenticated draft, validation, independent-review, and publish
   APIs; published versions remain immutable. Rollback UI/API is still pending.
-- [ ] Add authoring UI with explicit draft/published state and validation errors.
+- [x] Add authoring UI with explicit draft/published state and validation errors.
 - [x] Test fail-closed authorization, independent review, publication, private
   fixture serialization, and historical attempt grading.
 - [x] Add an explicit concurrent-publish regression: exactly one request
   publishes a reviewed draft and the competing request conflicts.
-- [ ] Add rollback-selection regression tests.
+- [x] Add rollback-selection regression tests. Migration 0024 stores the active
+  version separately from immutable definitions and records append-only selection
+  events; concurrent selection and historical-attempt checks pass on SQLite.
 - [ ] Enable production author approval only after reference evaluation runs in
   the reviewed isolated worker.
 
 ## Phase 2 - Versioned evaluator registry and 70 Easy/Medium missions
 
+- [x] Route the existing SQL evaluator through an exact type/version registry
+  with bounded input and checked practice/submission outcomes. Frozen V1
+  definitions retain their explicit compatibility exception; unknown versions
+  fail closed.
 - [ ] Define typed evaluator contracts, version dispatch, input/output schemas,
-  deterministic grading semantics, and safe failure behavior.
-- [ ] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
+  deterministic grading semantics, and safe failure behavior for every planned
+  evaluator family and the full outcome contract.
+- [x] Preserve `sql-result-v2` replay compatibility; do not relabel old evidence
   as a new evaluator version.
+- [x] Extend the supported SQL evaluator with strict Pydantic input/output
+  contracts, duplicate-safe exact registration, measured runtime, ledger-derived
+  XP delta, multi-table read-only SQL, seed-versioned fixtures, and safe
+  mission-specific guidance. The two frozen V1 grading paths remain intact.
+- [x] Implement 30 Easy and 32 SQL-evaluable Medium missions in the development
+  catalog with public examples, reference SQL, protected seeded inputs,
+  progressive hints, XP policies, and grading matrices.
 - [ ] Implement and verify the 30 Easy and 40 Medium missions from the
-  [catalog](ARENA_V3_MISSION_CATALOG.md).
+  [catalog](ARENA_V3_MISSION_CATALOG.md). Eight Medium missions (m045,
+  m058–m061, m065–m066, m070) need artifact, stateful, scheduling, or measured
+  performance evaluators and remain unavailable.
 - [ ] For every mission, add public examples, reference implementation, invalid
   inputs, adversarial cases, randomized fixtures, deterministic reproduction,
   and version compatibility coverage.
@@ -52,7 +68,9 @@ are not implemented or accepted.
 ## Phase 3 - Isolated labs and 30 Hard missions
 
 - [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
-  cleanup, and a deny-by-default boundary from ordinary workspaces.
+  cleanup, and a deny-by-default boundary from ordinary workspaces. Additive
+  migration 0025, durable lease/events, and a digest-pinned Docker adapter
+  exist; container isolation and independent review remain unverified.
 - [ ] Do not execute arbitrary Python, shell, or user pipelines on the API host.
 - [ ] Implement verified incident/recovery and end-to-end hard missions only
   after their disposable lab boundary is reviewed.
@@ -61,16 +79,20 @@ are not implemented or accepted.
 
 ## Phase 4 - Discovery, workbench, learning, and portfolio
 
-- [ ] Add paginated, searchable catalog APIs with filters and cache-safe public
-  metadata.
+- [x] Add a paginated, searchable public catalog API with category/difficulty
+  filters and cache-safe metadata; connect mission-board search and pagination.
 - [ ] Extend the existing workbench rather than replacing Monaco or its
   serialized autosave and queue protocols.
 - [ ] Add real, evidence-backed skill progress and achievement data; display an
-  explicit unavailable state when evidence is absent.
+  explicit unavailable state when evidence is absent. Dashboard skill coverage
+  and achievements now derive from XP and passing submissions and the UI shows
+  the absence of evidence; broader progression remains.
 - [ ] Add an Arena mentor whose context excludes hidden fixtures, expected
   outputs, credentials, and other users' data.
 - [ ] Implement portfolio, career, and competition features only with verified
-  event records; do not introduce mock leaderboards or metrics.
+  event records; do not introduce mock leaderboards or metrics. An owner-scoped
+  portfolio endpoint and UI now list passing versioned submissions; career and
+  competition infrastructure remain pending.
 
 ## Phase 5 - Release verification
 
