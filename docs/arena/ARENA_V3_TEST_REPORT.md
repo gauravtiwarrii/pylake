@@ -1,5 +1,14 @@
 # Arena V3 test report
 
+## Lab release audit continuation — 2026-12-06
+
+- Explicit lab release now persists a safe `CLEANUP_FAILED` audit event after
+  physical cleanup failure and retains the active lease and quota. The six
+  broker tests and 20 isolated-runtime tests passed together (26 total).
+- The post-change source-pinned full backend regression passed: 849 collected,
+  841 passed, eight skipped, zero failures. Changed-file Ruff and
+  `git diff --check` passed.
+
 ## Sandbox cleanup continuation — 2026-12-06
 
 - Twenty isolated-runtime contract tests passed, including two new cases for

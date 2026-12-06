@@ -21,6 +21,10 @@ class LabQuotaExceeded(RuntimeError):
     pass
 
 
+class LabCleanupFailed(RuntimeError):
+    pass
+
+
 class LabOwnershipError(PermissionError):
     pass
 
@@ -83,7 +87,13 @@ def release_lab(db: Session, *, lease_id: UUID, user_id: UUID, claim_token: str,
         raise LabOwnershipError("Arena lab lease is unavailable.")
     if lease.status == "CLOSED":
         return False
-    cleanup(lease.namespace)
+    try:
+        cleanup(lease.namespace)
+    except Exception:  # noqa: BLE001 - cleanup adapters may raise outside OSError.
+        db.add(ArenaLabEvent(lease_id=lease.id, kind="CLEANUP_FAILED"))
+        # The caller commits this audit event. The lease stays ACTIVE and
+        # continues consuming quota until physical cleanup succeeds.
+        raise LabCleanupFailed("Arena lab cleanup failed; lease remains active.") from None
     lease.status, lease.closed_at = "CLOSED", utcnow()
     db.add(ArenaLabEvent(lease_id=lease.id, kind="RELEASED"))
     return True

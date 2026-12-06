@@ -1,5 +1,16 @@
 # Engineering Arena implementation status
 
+## Arena V3 lab release audit — 2026-12-06
+
+Explicit lab release now records `CLEANUP_FAILED` if the physical cleanup
+adapter raises, returns a safe `LabCleanupFailed` error, and retains the active
+lease and quota. The worker caller must commit the failure audit event; retry
+may close the same lease after cleanup succeeds. The six broker tests and 20
+isolated-runtime tests passed together (26 total). The post-change
+source-pinned full backend regression passed: 849 collected, 841 passed,
+eight skipped, zero failures. This does not provide a production worker or
+satisfy the independent sandbox review gate.
+
 ## Arena V3 sandbox cleanup hardening — 2026-12-06
 
 The isolated Docker runtime now attempts forced container removal even when

@@ -44,8 +44,9 @@ until all required evidence is recorded.
   snapshots retain their grading path.
 - [ ] All 100 missions pass reference, invalid, adversarial, randomized,
   reproducibility, and version tests on the release commit. Targeted matrices
-  pass for the 100 development definitions and the 847-test backend regression
-  passed at this development checkpoint; release-commit acceptance remains open.
+  pass for the 100 development definitions and the 849-test source-pinned
+  backend regression passed at this development checkpoint; release-commit
+  acceptance remains open.
 - [x] Catalog and manifest statuses match 100 verified development missions;
   production execution remains gated.
 - [x] Current XP, completion, level, skill coverage, achievements, portfolio,

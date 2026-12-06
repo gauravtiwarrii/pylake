@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from test_arena_integrity import start
 
 from app.arena.lab_broker import (
+    LabCleanupFailed,
     LabOwnershipError,
     LabQuotaExceeded,
     _capacity_lock,
@@ -89,10 +90,15 @@ def test_lease_cleanup_failure_does_not_free_quota(client):
         b = _attempt(db, second)
         lease = reserve_lab(db, user_id=a.user_id, attempt_id=a.id)
         db.commit()
-        with pytest.raises(OSError):
+        with pytest.raises(LabCleanupFailed, match="lease remains active") as failed:
             release_lab(db, lease_id=lease.id, user_id=a.user_id, claim_token=lease.claim_token,
-                        cleanup=lambda _: (_ for _ in ()).throw(OSError()))
-        db.rollback()
+                        cleanup=lambda _: (_ for _ in ()).throw(OSError("private detail")))
+        assert "private detail" not in str(failed.value)
+        db.commit()
+        assert sorted(event.kind for event in db.query(ArenaLabEvent).filter_by(lease_id=lease.id)) == [
+            "CLEANUP_FAILED", "RESERVED",
+        ]
+        assert db.get(ArenaLabLease, lease.id).status == "ACTIVE"
         with pytest.raises(LabQuotaExceeded):
             reserve_lab(db, user_id=b.user_id, attempt_id=b.id)
 
