@@ -10,8 +10,13 @@ import styles from "./arena.module.css";
 
 type ArenaAttempt = { pending_job_id?: string | null; id: string; mission_slug: string; mission_version: number; revision: number; sql: string; status: string; score: number | null; hint_level: number; feedback?: Evaluation; mission?: Mission };
 type Evaluation = { mode?: string; score: number | null; passed: boolean | null; feedback: string; criteria: Record<string, boolean>; columns: string[]; rows: unknown[][] };
-type Mission = { slug: string; version: number; title: string; category: string; difficulty: string; difficulty_rank: number; estimated_minutes: number; xp_reward: number; summary: string; business_context: string; problem_statement: string; requirements: string[]; acceptance_criteria: string[]; resource_constraints: string; table: string; columns: { name: string; type: string; description: string }[]; rows: unknown[][]; completed: boolean; latest_attempt: ArenaAttempt | null; };
-type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number }[]; recommendation: Mission | null };
+type MissionTable = { table: string; columns: { name: string; type: string; description: string }[]; rows: unknown[][] };
+type Mission = { slug: string; version: number; title: string; category: string; difficulty: string; difficulty_rank: number; estimated_minutes: number; xp_reward: number; summary: string; business_context: string; problem_statement: string; requirements: string[]; acceptance_criteria: string[]; resource_constraints: string; evaluator_type?: string; table?: string; columns?: MissionTable["columns"]; rows?: unknown[][]; tables?: MissionTable[]; starter_code?: string; completed: boolean; latest_attempt: ArenaAttempt | null; };
+type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number; completed_missions: number; available_missions: number }[]; achievements: { id: string; title: string; evidence_count: number }[]; recommendation: Mission | null };
+type PortfolioEntry = { mission_slug: string; mission_title: string; category: string; mission_version: number; evaluator_version: string; score: number; assisted: boolean; fingerprint: string; verified_at: string };
+type MentorReply = { source: "ai" | "course_guide"; explanation: string; question: string; academy: { course_slug: string; lesson_slug: string; course_title: string; lesson_title: string } };
+type AttemptReport = { attempt_id: string; status: string; mission: { title: string; version: number }; assessment: { score: number | null; passed: boolean; feedback: string; criteria: Record<string, boolean>; evaluator_version: string; assisted: boolean; fingerprint: string }; xp_earned: number; xp_policy: string; submitted_at: string };
+type CatalogPage = { missions: { slug: string }[]; total: number; next_offset: number | null };
 
 const starters: Record<string, string> = {
   "customer-retention-sql": "-- Write your retention query against orders.\n",
@@ -24,6 +29,7 @@ export default function EngineeringArenaPage() {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [comingSoon, setComingSoon] = useState<{ slug: string; title: string; category: string; difficulty: string }[]>([]);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [portfolio, setPortfolio] = useState<PortfolioEntry[]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [attempt, setAttempt] = useState<ArenaAttempt | null>(null);
   const [sql, setSql] = useState("");
@@ -31,6 +37,10 @@ export default function EngineeringArenaPage() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState("");
   const [hint, setHint] = useState<{ level: number; hint: string } | null>(null);
+  const [mentor, setMentor] = useState<MentorReply | null>(null);
+  const [report, setReport] = useState<AttemptReport | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [mentorBusy, setMentorBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -40,11 +50,21 @@ export default function EngineeringArenaPage() {
   const activeId = useRef<string | null>(null);
   const startKey = useRef<{ slug: string; key: string } | null>(null);
   const [recovery, setRecovery] = useState<string | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogCategory, setCatalogCategory] = useState("");
+  const [catalogDifficulty, setCatalogDifficulty] = useState("");
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const [catalogPage, setCatalogPage] = useState<CatalogPage | null>(null);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(false);
 
   const adoptAttempt = useCallback((next: ArenaAttempt | null, fallback = "") => {
     saver.current?.dispose();
     activeId.current = next?.id ?? null;
     setAttempt(next);
+    setReport(null);
+    setReportBusy(false);
     setJobId(next?.pending_job_id ?? null);
     setJobStatus(next?.pending_job_id ? "PENDING" : "");
     setBusy(Boolean(next?.pending_job_id));
@@ -69,12 +89,24 @@ export default function EngineeringArenaPage() {
     try { if (activeId.current) sessionStorage.setItem(`arena-draft:${activeId.current}`, text); } catch { /* Server autosave still works. */ }
   };
 
+  const loadReport = async () => {
+    if (!attempt || reportBusy) return;
+    const id = attempt.id;
+    setReportBusy(true);
+    const response = await api<AttemptReport>(`/api/v1/arena/attempts/${id}/report`);
+    if (activeId.current !== id) return;
+    setReportBusy(false);
+    if (response.data) setReport(response.data);
+    else setNotice(response.error ?? "Could not load the evaluation report.");
+  };
+
   const selected = attempt?.mission ?? missions.find((mission) => mission.slug === selectedSlug) ?? missions[0] ?? null;
 
   const refresh = useCallback(async (initialize = false) => {
-    const [missionResponse, dashboardResponse] = await Promise.all([
+    const [missionResponse, dashboardResponse, portfolioResponse] = await Promise.all([
       api<{ missions: Mission[]; coming_soon: typeof comingSoon }>("/api/v1/arena/missions"),
       api<Dashboard>("/api/v1/arena/dashboard"),
+      api<{ entries: PortfolioEntry[] }>("/api/v1/arena/portfolio?limit=5"),
     ]);
     if (missionResponse.data) {
       setMissions(missionResponse.data.missions);
@@ -87,12 +119,13 @@ export default function EngineeringArenaPage() {
           try { lastId = sessionStorage.getItem("arena-last-attempt") ?? lastId; } catch { /* Fall back to account history. */ }
           const restored = lastId ? await api<ArenaAttempt>(`/api/v1/arena/attempts/${lastId}`) : null;
           if (restored?.data) setSelectedSlug(restored.data.mission_slug);
-          adoptAttempt(restored?.data ?? first.latest_attempt, starters[first.slug] ?? "");
+          adoptAttempt(restored?.data ?? first.latest_attempt, first.starter_code ?? starters[first.slug] ?? "");
           setResult(restored?.data?.feedback ?? first.latest_attempt?.feedback ?? null);
         }
       }
     }
     if (dashboardResponse.data) setDashboard(dashboardResponse.data);
+    if (Array.isArray(portfolioResponse.data?.entries)) setPortfolio(portfolioResponse.data.entries);
     if (missionResponse.error || dashboardResponse.error) setNotice(missionResponse.error ?? dashboardResponse.error ?? "");
     setLoaded(true);
   }, [adoptAttempt]);
@@ -102,15 +135,32 @@ export default function EngineeringArenaPage() {
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
+  useEffect(() => {
+    if (!loaded || !missions.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const params = new URLSearchParams({ q: catalogQuery, category: catalogCategory,
+        difficulty: catalogDifficulty, limit: "10", offset: String(catalogOffset) });
+      const response = await api<CatalogPage>(`/api/v1/arena/catalog?${params}`);
+      if (cancelled) return;
+      setCatalogLoading(false);
+      if (response.data && Array.isArray(response.data.missions)) {
+        setCatalogPage(response.data); setCatalogError("");
+      } else setCatalogError(response.error ?? "Could not load mission search results.");
+    }, 200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [loaded, missions.length, catalogQuery, catalogCategory, catalogDifficulty, catalogOffset, catalogRetry]);
+
   const selectMission = async (mission: Mission) => {
     if (busy || (saver.current && !(await saver.current.flush()))) return;
     setBusy(true);
     const restored = mission.latest_attempt ? await api<ArenaAttempt>(`/api/v1/arena/attempts/${mission.latest_attempt.id}`) : null;
     if (restored?.error) { setNotice(restored.error); setBusy(false); return; }
     setSelectedSlug(mission.slug);
-    adoptAttempt(restored?.data ?? null, starters[mission.slug] ?? "");
+    adoptAttempt(restored?.data ?? null, mission.starter_code ?? starters[mission.slug] ?? "");
     setResult(restored?.data?.feedback ?? mission.latest_attempt?.feedback ?? null);
     setHint(null);
+    setMentor(null);
     setNotice("");
   };
 
@@ -135,7 +185,7 @@ export default function EngineeringArenaPage() {
     if (startKey.current?.slug !== selected.slug) startKey.current = { slug: selected.slug, key: newKey() };
     const response = await api<ArenaAttempt>("/api/v1/arena/attempts", { method: "POST", body: JSON.stringify({ mission_slug: selected.slug, idempotency_key: startKey.current.key }) });
     setBusy(false);
-    if (response.data) { startKey.current = null; adoptAttempt(response.data); setResult(null); await refresh(); }
+    if (response.data) { startKey.current = null; adoptAttempt(response.data); setResult(null); setMentor(null); await refresh(); }
     else setNotice(response.error ?? "Could not start this mission.");
   };
 
@@ -191,6 +241,15 @@ export default function EngineeringArenaPage() {
     else setNotice(response.error ?? "Hint unavailable.");
   };
 
+  const requestMentor = async () => {
+    if (!attempt) { setNotice("Start this mission to ask the mentor."); return; }
+    setMentorBusy(true);
+    const response = await api<MentorReply>(`/api/v1/arena/attempts/${attempt.id}/mentor`, { method: "POST", body: JSON.stringify({ mode: "next_step" }) });
+    if (response.data) { setMentor(response.data); setNotice(""); }
+    else setNotice(response.error ?? "Mentor unavailable.");
+    setMentorBusy(false);
+  };
+
   const surrender = async () => {
     if (!attempt || !window.confirm("Surrender this attempt and reveal the final explanation?")) return;
     if (saver.current && !(await saver.current.flush())) return;
@@ -200,6 +259,11 @@ export default function EngineeringArenaPage() {
   };
 
   const activity = useMemo(() => dashboard?.activity ?? [], [dashboard]);
+  const railMissions = catalogPage ? catalogPage.missions.flatMap(item => {
+    const mission = missions.find(candidate => candidate.slug === item.slug);
+    return mission ? [mission] : [];
+  }) : catalogLoading || catalogError ? [] : missions;
+  const configMission = ["pipeline-config-v1", "parquet-artifact-v1", "hard-pipeline-v1", "hard-capstone-v1"].includes(selected?.evaluator_type ?? "");
 
   if (!loaded) return <main className={styles.loading}><LoaderCircle className="animate-spin" size={20} /> Loading Engineering Arena…</main>;
   if (!dashboard || !missions.length) return <main className={styles.loading}><p role="alert">{notice || "No published missions are available."}</p><button onClick={() => void refresh(true)}>Retry</button></main>;
@@ -207,7 +271,7 @@ export default function EngineeringArenaPage() {
   return <main className={styles.arena}>
     <header className={styles.topbar}>
       <Link href="/workspaces" className={styles.brand}><span className={styles.brandmark}><Braces size={18} /></span><span>PyLake <i>/</i> Arena</span></Link>
-      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
+      <nav aria-label="Arena links"><a href="#missions">Missions</a><Link href="/arena/career">Pathways</Link><Link href="/arena/passport">Passport</Link><Link href="/arena/appeals">Appeals</Link><Link href="/arena/competitions">Competitions</Link><Link href="/arena/authoring">Authoring</Link><Link href="/academy">Academy <ArrowUpRight size={13} /></Link></nav>
       <span className={styles.online}><span /> ENGINEERING PRACTICE</span>
     </header>
 
@@ -227,9 +291,11 @@ export default function EngineeringArenaPage() {
 
     <section className={styles.workbench} id="missions">
       <aside className={styles.missionRail}>
-        <div className={styles.railTitle}><div><small>MISSION BOARD</small><strong>{missions.length} available</strong></div><span>v1</span></div>
-        <div className={styles.filters}><span>PUBLISHED SQL MISSIONS</span><span>2 TRACKS</span></div>
-        <div className={styles.missionList}>{missions.map((mission, index) => <button key={mission.slug} onClick={() => selectMission(mission)} className={`${mission.slug === selected?.slug ? styles.missionItem+" "+styles.activeMission : styles.missionItem}`} aria-current={mission.slug === selected?.slug ? "true" : undefined}><span className={styles.missionIndex}>{String(index + 1).padStart(2, "0")}</span><span className={styles.missionText}><strong>{mission.title}</strong><small>{mission.category} · {mission.difficulty}</small></span><span className={styles.missionStatus}>{mission.completed ? <Check size={15} /> : `${mission.xp_reward} XP`}</span></button>)}</div>
+         <div className={styles.railTitle}><div><small>MISSION BOARD</small><strong>{catalogPage?.total ?? missions.length} available</strong></div><span>ARENA</span></div>
+        <div className={styles.catalogFilters}><input aria-label="Search missions" placeholder="Search missions" value={catalogQuery} onChange={event => { setCatalogQuery(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }} /><select aria-label="Filter category" value={catalogCategory} onChange={event => { setCatalogCategory(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }}><option value="">All categories</option>{[...new Set(missions.map(item => item.category))].map(item => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filter difficulty" value={catalogDifficulty} onChange={event => { setCatalogDifficulty(event.target.value); setCatalogOffset(0); setCatalogPage(null); setCatalogLoading(true); }}><option value="">All difficulties</option>{[...new Set(missions.map(item => item.difficulty))].map(item => <option key={item} value={item}>{item}</option>)}</select></div>
+        {catalogError && <div className={styles.catalogError} role="alert">{catalogError}<button onClick={() => { setCatalogLoading(true); setCatalogRetry(value => value + 1); }}>Retry search</button></div>}
+        <div className={styles.missionList}>{railMissions.map((mission, index) => <button key={mission.slug} onClick={() => selectMission(mission)} className={`${mission.slug === selected?.slug ? styles.missionItem+" "+styles.activeMission : styles.missionItem}`} aria-current={mission.slug === selected?.slug ? "true" : undefined}><span className={styles.missionIndex}>{String(catalogOffset + index + 1).padStart(2, "0")}</span><span className={styles.missionText}><strong>{mission.title}</strong><small>{mission.category} · {mission.difficulty}</small></span><span className={styles.missionStatus}>{mission.completed ? <Check size={15} /> : `${mission.xp_reward} XP`}</span></button>)}{catalogLoading ? <p className={styles.catalogEmpty} role="status">Searching missions…</p> : !railMissions.length && !catalogError && <p className={styles.catalogEmpty}>No published missions match these filters.</p>}</div>
+        {catalogPage && (catalogOffset > 0 || catalogPage.next_offset !== null) && <div className={styles.catalogPaging}><button disabled={catalogOffset === 0} onClick={() => { setCatalogOffset(Math.max(0, catalogOffset - 10)); setCatalogPage(null); setCatalogLoading(true); }}>Previous</button><span>{catalogOffset + 1}–{Math.min(catalogOffset + 10, catalogPage.total)} of {catalogPage.total}</span><button disabled={catalogPage.next_offset === null} onClick={() => { setCatalogOffset(catalogPage.next_offset!); setCatalogPage(null); setCatalogLoading(true); }}>Next</button></div>}
         <div className={styles.comingSoon}><small>IN DEVELOPMENT</small>{comingSoon.map((mission) => <div key={mission.slug}><span className={styles.lockDot} /> <span>{mission.title}</span><small>SOON</small></div>)}</div>
       </aside>
 
@@ -237,11 +303,11 @@ export default function EngineeringArenaPage() {
         <div className={styles.challengeHeader}><div><p className={styles.track}>{selected.category.toUpperCase()} <span>·</span> {selected.difficulty.toUpperCase()}</p><h2>{selected.title}</h2><p>{selected.summary}</p></div><div className={styles.reward}><Trophy size={14} /> {selected.completed ? "VERIFIED" : `${selected.xp_reward} XP`}</div></div>
         <div className={styles.challengeBody}>
           <section className={styles.brief}><div className={styles.sectionLabel}><BookOpen size={15} /> BUSINESS BRIEF</div><p>{selected.business_context}</p><h3>Engineering task</h3><p>{selected.problem_statement}</p><h3>Acceptance criteria</h3><ul>{selected.acceptance_criteria.map((item) => <li key={item}>{item}</li>)}</ul><div className={styles.resource}><ShieldCheck size={14} /><span>{selected.resource_constraints}</span></div>
-            <details className={styles.schema}><summary><Database size={14} /> Dataset · <code>{selected.table}</code><ChevronDown size={13} /></summary><div className={styles.schemaTable}><div className={styles.schemaHead}><span>FIELD</span><span>TYPE</span><span>DESCRIPTION</span></div>{selected.columns.map((column) => <div className={styles.schemaRow} key={column.name}><code>{column.name}</code><span>{column.type}</span><span>{column.description}</span></div>)}</div><p className={styles.sampleCount}>{selected.rows.length} synthetic example rows provided · protected cases are also evaluated</p></details>
+            <details className={styles.schema}><summary><Database size={14} /> Dataset · <code>{selected.tables ? `${selected.tables.length} tables` : selected.table}</code><ChevronDown size={13} /></summary>{(selected.tables ?? [{ table: selected.table ?? "", columns: selected.columns ?? [], rows: selected.rows ?? [] }]).map((source) => <div key={source.table}><h3>{source.table}</h3><div className={styles.schemaTable}><div className={styles.schemaHead}><span>FIELD</span><span>TYPE</span><span>DESCRIPTION</span></div>{source.columns.map((column) => <div className={styles.schemaRow} key={column.name}><code>{column.name}</code><span>{column.type}</span><span>{column.description}</span></div>)}</div><p className={styles.sampleCount}>{source.rows.length} synthetic example rows provided</p></div>)}<p className={styles.sampleCount}>Protected cases are also evaluated.</p></details>
           </section>
-          <section className={styles.editorPanel} aria-label="SQL challenge editor"><div className={styles.editorTitle}><div><span className={styles.sqlTag}><Code2 size={13} /> SQL</span><span className={styles.fileName}>solution.sql</span></div><span role="status" aria-live="polite" className={styles.autosave}>{attempt?.status === "IN_PROGRESS" ? saveState : attempt ? "Read only" : "Start an attempt"}</span></div><ArenaEditor value={sql} readOnly={busy || attempt?.status !== "IN_PROGRESS"} table={selected.table} columns={selected.columns} onChange={editSql} onRun={() => void run()} /><div id="editor-help" className={styles.editorFoot}><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run public examples</span><span>DuckDB · read only</span></div>
+           <section className={styles.editorPanel} aria-label={configMission ? "JSON configuration editor" : "SQL challenge editor"}><div className={styles.editorTitle}><div><span className={styles.sqlTag}><Code2 size={13} /> {configMission ? "JSON" : "SQL"}</span><span className={styles.fileName}>{configMission ? "solution.json" : "solution.sql"}</span></div><span role="status" aria-live="polite" className={styles.autosave}>{attempt?.status === "IN_PROGRESS" ? saveState : attempt ? "Read only" : "Start an attempt"}</span></div><ArenaEditor value={sql} readOnly={busy || attempt?.status !== "IN_PROGRESS"} language={configMission ? "json" : "sql"} table={selected.table ?? selected.tables?.[0]?.table ?? ""} columns={selected.columns ?? selected.tables?.[0]?.columns ?? []} onChange={editSql} onRun={() => void run()} /><div id="editor-help" className={styles.editorFoot}><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run public examples</span><span>{configMission ? "Synthetic configuration simulator" : "DuckDB · read only"}</span></div>
             <div className={styles.actionRow}><button className={styles.runButton} onClick={() => void run("run")} disabled={busy || !attempt || !sql.trim()}><Play size={15} /> Run Code</button><button className={styles.hintButton} onClick={() => void run("tests")} disabled={busy || !attempt || !sql.trim()}>Run Tests</button><button className={styles.runButton} onClick={() => void run("submit")} disabled={busy || attempt?.status !== "IN_PROGRESS" || !sql.trim()}>Submit Solution</button></div>
-            <div className={styles.actionRow}><button className={styles.hintButton} onClick={() => void requestHint()} disabled={busy || !attempt || attempt.hint_level >= 5}><Lightbulb size={15} /> Hint {attempt?.hint_level ? `${attempt.hint_level}/5` : ""}</button>{attempt?.status === "IN_PROGRESS"&&<button className={styles.startButton} onClick={() => void surrender()} disabled={busy}>Surrender</button>}<button className={styles.startButton} onClick={() => void start()} disabled={busy || Boolean(attempt?.status === "IN_PROGRESS")}><CircleHelp size={14} /> {attempt?.status === "IN_PROGRESS" ? "Attempt active" : "New attempt"}</button></div>
+             <div className={styles.actionRow}><button className={styles.hintButton} onClick={() => void requestHint()} disabled={busy || !attempt || attempt.hint_level >= 5}><Lightbulb size={15} /> Hint {attempt?.hint_level ? `${attempt.hint_level}/5` : ""}</button><button className={styles.hintButton} onClick={() => void requestMentor()} disabled={busy || mentorBusy || !attempt}><Sparkles size={15} /> {mentorBusy ? "Thinking…" : "Ask mentor"}</button>{attempt?.status === "IN_PROGRESS"&&<button className={styles.startButton} onClick={() => void surrender()} disabled={busy}>Surrender</button>}<button className={styles.startButton} onClick={() => void start()} disabled={busy || Boolean(attempt?.status === "IN_PROGRESS")}><CircleHelp size={14} /> {attempt?.status === "IN_PROGRESS" ? "Attempt active" : "New attempt"}</button></div>
             {busy && <p role="status">{jobId ? `Evaluation ${jobStatus.toLowerCase() || "pending"}…` : "Working…"}</p>}
             {jobId && <button onClick={async () => {
               const response = await api(`/api/v1/arena/jobs/${jobId}/cancel`, { method: "POST" });
@@ -250,8 +316,10 @@ export default function EngineeringArenaPage() {
             {saveError && <div role="alert" className={styles.notice}>{saveError}<button onClick={() => void saver.current?.flush()}>Retry save</button><button onClick={async () => { if (!attempt || !window.confirm("Reload the server draft? Your current text remains available as a local recovery copy.")) return; const response = await api<ArenaAttempt>(`/api/v1/arena/attempts/${attempt.id}`); if (response.data) adoptAttempt(response.data); }}>Reload server draft</button></div>}
             {recovery !== null && attempt?.status === "IN_PROGRESS" && <div className={styles.hintBox}><p>Unsaved text from an interrupted session is available.</p><button onClick={() => { editSql(recovery); setRecovery(null); }}>Restore local text</button><button onClick={() => { try { sessionStorage.removeItem(`arena-draft:${attempt.id}`); } catch { /* Ignore unavailable storage. */ } setRecovery(null); }}>Keep server draft</button></div>}
             {hint&&<div className={styles.hintBox}><span>HINT {hint.level} / 5</span><p>{hint.hint}</p></div>}
+             {mentor&&<div className={styles.hintBox}><span>{mentor.source === "ai" ? "ACADEMY MENTOR" : "ACADEMY GUIDE"}</span><p>{mentor.explanation}</p><p>{mentor.question}</p><Link href={`/academy/courses/${mentor.academy.course_slug}/lessons/${mentor.academy.lesson_slug}`}>Read {mentor.academy.lesson_title} <ArrowUpRight size={13} /></Link></div>}
             {notice&&<div role="alert" className={styles.notice}>{notice}</div>}
             <div className={styles.output}><div className={styles.outputHeader}><span><Braces size={14} /> EVALUATION OUTPUT</span>{result&&<strong data-passed={result.passed}>{result.score === null ? (result.mode === "tests" ? (result.passed ? "PRACTICE PASSED" : "PRACTICE FAILED") : "PUBLIC RUN") : result.passed ? "VERIFIED" : `${result.score} / 100`}</strong>}</div>{result ? <><p className={styles.feedback}>{result.feedback}</p>{result.rows?.length>0&&<div className={styles.resultTable}><table><thead><tr>{result.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{result.rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? "NULL")}</td>)}</tr>)}</tbody></table></div>}<div className={styles.criteria}>{Object.entries(result.criteria).map(([criterion, passed])=><span key={criterion} data-passed={passed}><i />{criterion.replaceAll("_", " ")}</span>)}</div></> : <div className={styles.emptyOutput}><span><Play size={15} /></span><p>Run your query to see deterministic evaluation, example rows, and engineering feedback.</p></div>}</div>
+             {attempt && result?.score !== null && result?.score !== undefined && <><button className={styles.hintButton} onClick={() => void loadReport()} disabled={reportBusy}>{reportBusy ? "Loading report…" : "View evaluation report"}</button>{report && <section className={styles.hintBox} aria-label="Mission evaluation report"><strong>{report.mission.title} · version {report.mission.version}</strong><p>{report.assessment.passed ? "Verified completion" : "Submission needs revision"} · {report.assessment.score ?? 0}/100 · {report.xp_earned} XP earned</p><p>{report.assessment.feedback}</p><div className={styles.criteria}>{Object.entries(report.assessment.criteria).map(([criterion, passed]) => <span key={criterion} data-passed={passed}><i />{criterion.replaceAll("_", " ")}</span>)}</div><small>{report.assessment.assisted ? "Assisted" : "Independent"} · {report.assessment.evaluator_version} · evidence {report.assessment.fingerprint.slice(0, 12)}</small></section>}</>}
             {attempt?.status === "SURRENDERED"&&<button className={styles.revealButton} onClick={()=>{void api<{level:number;hint:string}>(`/api/v1/arena/attempts/${attempt.id}/hints`,{method:"POST",body:JSON.stringify({level:5})}).then((response)=>{if(response.data)setHint(response.data);else setNotice(response.error??"Explanation unavailable.");});}}>Reveal final explanation</button>}
           </section>
         </div>
@@ -259,6 +327,7 @@ export default function EngineeringArenaPage() {
     </section>
 
     <section className={styles.lowerGrid}><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Clock3 size={15}/></span><div><strong>Recent attempts</strong><small>Activity from your account</small></div></div>{dashboard?.recent_attempts.length ? dashboard.recent_attempts.slice(0,5).map((item,index)=><div className={styles.recentRow} key={`${item.mission_slug}-${index}`}><span className={styles.recentIcon}>{item.status==="COMPLETED"?<Check size={14}/>:<Braces size={14}/>}</span><span><strong>{item.mission_title}</strong><small>{new Date(item.started_at).toLocaleDateString()} · {item.status.replaceAll("_"," ")}</small></span><b>{item.score === null ? "—" : `${item.score}%`}</b></div>):<div className={styles.lowerEmpty}>Your submissions will appear here as you work through missions.</div>}</div><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Sparkles size={15}/></span><div><strong>Recommended next</strong><small>Based on mission completion</small></div></div>{dashboard?.recommendation?<button className={styles.recommend} onClick={()=>selectMission(dashboard.recommendation!)}><span><small>{dashboard.recommendation.category}</small><strong>{dashboard.recommendation.title}</strong><p>{dashboard.recommendation.summary}</p></span><ArrowUpRight size={17}/></button>:<div className={styles.lowerEmpty}>Complete a mission to get a next step.</div>}<Link className={styles.academyLink} href="/academy"><BookOpen size={14}/> Explore PyLake Academy <ArrowUpRight size={13}/></Link></div></section>
-    <footer className={styles.footer}><span>PYLAKE ENGINEERING ARENA · MISSION DEFINITIONS V1</span><span>Verified results reflect deterministic challenge checks.</span></footer>
+    <section className={styles.lowerGrid} aria-label="Verified progression"><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><Trophy size={15}/></span><div><strong>Verified skills and achievements</strong><small>Derived from completed mission evidence</small></div></div>{dashboard.skill_ratings?.length ? dashboard.skill_ratings.map((item) => <div className={styles.recentRow} key={item.skill}><span><strong>{item.skill}</strong><small>{item.completed_missions} of {item.available_missions} missions completed</small></span><b>{item.rating}%</b></div>) : <div className={styles.lowerEmpty}>Complete a mission to establish skill evidence.</div>}{dashboard.achievements?.map((item) => <div className={styles.recentRow} key={item.id}><span><strong>{item.title}</strong><small>{item.evidence_count} verified {item.evidence_count === 1 ? "result" : "results"}</small></span><Check size={14}/></div>)}</div><div className={styles.lowerCard}><div className={styles.lowerHeading}><span><FileCheck2 size={15}/></span><div><strong>Engineering portfolio</strong><small>Versioned evaluation records from your account</small></div></div>{portfolio.length ? portfolio.map((entry) => <div className={styles.recentRow} key={entry.fingerprint}><span><strong>{entry.mission_title}</strong><small>{entry.category} · v{entry.mission_version} · {entry.assisted ? "assisted" : "independent"}</small></span><b>{entry.score}%</b></div>) : <div className={styles.lowerEmpty}>Verified submissions will appear here.</div>}</div></section>
+    <footer className={styles.footer}><span>PYLAKE ENGINEERING ARENA · VERSIONED MISSIONS</span><span>Verified results reflect deterministic challenge checks.</span></footer>
   </main>;
 }

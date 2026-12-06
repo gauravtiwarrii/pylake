@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ from app.api.dependencies import get_current_user
 from app.arena.catalog import COMING_SOON, MISSIONS, public_mission
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
 from app.arena.models import (
-    ArenaAttempt, ArenaEvaluationJob, ArenaMissionVersion, ArenaSubmission,
+    ArenaAttempt, ArenaEvaluationJob, ArenaMissionSelection, ArenaMissionVersion, ArenaSubmission,
     ArenaDraftRevision, ArenaAuditEvent, ArenaXPTransaction,
 )
 from app.arena.versioning import fingerprint, mission_version
@@ -91,6 +91,12 @@ def _available_missions(db):
         current = definitions.get(version.slug)
         if current is None or version.version > current["version"]:
             definitions[version.slug] = version.definition
+    for selection in db.query(ArenaMissionSelection).all():
+        stored = db.query(ArenaMissionVersion).filter_by(
+            slug=selection.slug, version=selection.version
+        ).first()
+        if stored:
+            definitions[selection.slug] = stored.definition
     return list(definitions.values())
 
 
@@ -106,6 +112,33 @@ def _lock_attempt(db, user, attempt_id):
         raise HTTPException(404, "Arena attempt not found.")
     db.expire_all()
     return _owned_attempt(db, user, attempt_id)
+
+
+@router.get("/catalog")
+def catalog(
+    response: Response,
+    q: str = Query("", max_length=100),
+    category: str = Query("", max_length=100),
+    difficulty: str = Query("", max_length=50),
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Cache-safe public mission discovery with no account or grading fields."""
+    search = q.strip().casefold()
+    category_filter = category.strip().casefold()
+    difficulty_filter = difficulty.strip().casefold()
+    matches = [mission for mission in _available_missions(db)
+               if (not search or search in " ".join(str(mission.get(field, "")) for field in (
+                   "slug", "title", "category", "summary")).casefold())
+               and (not category_filter or mission["category"].casefold() == category_filter)
+               and (not difficulty_filter or mission["difficulty"].casefold() == difficulty_filter)]
+    matches.sort(key=lambda item: (item["difficulty_rank"], item["title"].casefold(), item["slug"]))
+    total = len(matches)
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return {"missions": [public_mission(item) for item in matches[offset:offset + limit]],
+            "total": total, "limit": limit, "offset": offset,
+            "next_offset": offset + limit if offset + limit < total else None}
 
 
 @router.get("/missions")
@@ -139,11 +172,40 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
     )
     available = _available_missions(db)
     titles = {item["slug"]: item["title"] for item in available}
+    categories = {item["slug"]: item["category"] for item in available}
+    completed_by_skill: dict[str, set[str]] = {}
+    for reward in earned:
+        category = categories.get(reward.mission_slug)
+        if category:
+            completed_by_skill.setdefault(category, set()).add(reward.mission_slug)
+    available_by_skill: dict[str, int] = {}
+    for mission in available:
+        available_by_skill[mission["category"]] = available_by_skill.get(mission["category"], 0) + 1
+    skill_ratings = [
+        {"skill": category, "rating": round(100 * len(slugs) / available_by_skill[category]),
+         "completed_missions": len(slugs), "available_missions": available_by_skill[category]}
+        for category, slugs in sorted(completed_by_skill.items())
+    ]
+    verified_unassisted = db.query(ArenaSubmission.id).join(ArenaAttempt).filter(
+        ArenaAttempt.user_id == user.id, ArenaSubmission.assisted.is_(False),
+        ArenaSubmission.result["passed"].as_boolean().is_(True)).first() is not None
+    completed_slugs = {item.mission_slug for item in earned}
+    achievements = []
+    if completed_slugs:
+        achievements.append({"id": "first-solve", "title": "First verified solve", "evidence_count": len(completed_slugs)})
+    if len(completed_slugs) >= 5:
+        achievements.append({"id": "five-solves", "title": "Five verified missions", "evidence_count": len(completed_slugs)})
+    if len(completed_by_skill) >= 3:
+        achievements.append({"id": "three-skills", "title": "Three engineering skills", "evidence_count": len(completed_by_skill)})
+    if verified_unassisted:
+        achievements.append({"id": "independent-solve", "title": "Independent verified solve", "evidence_count": 1})
     xp = sum(item.amount for item in earned)
     days = {
         (item.created_at.date() if item.created_at.tzinfo else item.created_at.date())
         for item in earned
     }
+
+
     today = datetime.now(timezone.utc).date()
     cursor = today if today in days else today - timedelta(days=1)
     streak = 0
@@ -179,14 +241,45 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
             for item in attempts
         ],
         "activity": heatmap,
-        "skill_ratings": [],
+        "skill_ratings": skill_ratings,
         "leaderboard": None,
-        "achievements": [],
+        "achievements": achievements,
         "assisted_completions": db.query(ArenaSubmission).join(ArenaAttempt).filter(
             ArenaAttempt.user_id == user.id, ArenaSubmission.assisted.is_(True),
             ArenaSubmission.result["passed"].as_boolean().is_(True)).count(),
         "recommendation": next((public_mission(item) for item in available if item["slug"] not in {e.mission_slug for e in earned}), None),
     }
+
+
+@router.get("/portfolio")
+def portfolio(
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Expose only this learner's persisted, passing evaluation evidence."""
+    query = db.query(ArenaSubmission).join(ArenaAttempt).filter(
+        ArenaAttempt.user_id == user.id,
+        ArenaSubmission.result["passed"].as_boolean().is_(True),
+    )
+    total = query.count()
+    submissions = query.order_by(ArenaSubmission.created_at.desc(), ArenaSubmission.id.desc()).offset(offset).limit(limit).all()
+    versions = {item.id: item for item in db.query(ArenaMissionVersion).filter(
+        ArenaMissionVersion.id.in_([submission.mission_version_id for submission in submissions])
+    ).all()} if submissions else {}
+    return {"entries": [{
+        "mission_slug": version.slug,
+        "mission_title": version.definition["title"],
+        "category": version.definition["category"],
+        "mission_version": version.version,
+        "evaluator_version": submission.evaluator_version,
+        "score": submission.result["score"],
+        "assisted": submission.assisted,
+        "fingerprint": submission.fingerprint,
+        "verified_at": submission.created_at,
+    } for submission in submissions if (version := versions.get(submission.mission_version_id))],
+            "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/attempts", status_code=status.HTTP_201_CREATED)
@@ -271,9 +364,10 @@ def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
         raise HTTPException(409, "The draft changed before submission. Save and review the latest revision.")
     existing = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id, revision=attempt.revision).first()
     if existing:
-        return {**_attempt_payload(attempt), "result": existing.result, "submission": _submission_payload(existing)}
+        return {**_attempt_payload(attempt), "result": {**existing.result, "xp_awarded": 0},
+                "submission": _submission_payload(existing)}
     if attempt.status == "COMPLETED":
-        return {**_attempt_payload(attempt), "result": attempt.feedback_json}
+        return {**_attempt_payload(attempt), "result": {**attempt.feedback_json, "xp_awarded": 0}}
     if attempt.status != "IN_PROGRESS":
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is finalized.")
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
@@ -300,6 +394,22 @@ def complete_submission(db, user, attempt, definition, seed, result):
     assisted = db.query(ArenaAttempt.id).filter(ArenaAttempt.user_id == user.id,
         ArenaAttempt.mission_slug == attempt.mission_slug,
         (ArenaAttempt.hint_level > 0) | (ArenaAttempt.status == "SURRENDERED")).first() is not None
+    xp_awarded = 0
+    if result["passed"]:
+        reward = db.query(ArenaXPTransaction).filter_by(
+            user_id=user.id, mission_slug=attempt.mission_slug, mission_version=attempt.mission_version
+        ).first()
+        if not reward:
+            try:
+                with db.begin_nested():
+                    db.add(ArenaXPTransaction(user_id=user.id, attempt_id=attempt.id,
+                        mission_slug=attempt.mission_slug, mission_version=attempt.mission_version,
+                        amount=definition.definition["xp_reward"]))
+                    db.flush()
+                    xp_awarded = definition.definition["xp_reward"]
+            except IntegrityError:
+                pass
+    result = {**result, "xp_awarded": xp_awarded}
     submission = ArenaSubmission(attempt_id=attempt.id, mission_version_id=definition.id,
         revision=attempt.revision, sql_text=attempt.sql_text,
         fingerprint=fingerprint({"mission": definition.fingerprint, "sql": attempt.sql_text,
@@ -315,19 +425,6 @@ def complete_submission(db, user, attempt, definition, seed, result):
     attempt.submitted_at = utcnow()
     if result["passed"]:
         attempt.status = "COMPLETED"
-        reward = db.query(ArenaXPTransaction).filter_by(
-            user_id=user.id, mission_slug=attempt.mission_slug, mission_version=attempt.mission_version
-        ).first()
-        if not reward:
-            # Conflict only rolls back the reward insert, never the evaluation.
-            try:
-                with db.begin_nested():
-                    db.add(ArenaXPTransaction(user_id=user.id, attempt_id=attempt.id,
-                        mission_slug=attempt.mission_slug, mission_version=attempt.mission_version,
-                        amount=definition.definition["xp_reward"]))
-                    db.flush()
-            except IntegrityError:
-                pass
     db.commit()
     return {**_attempt_payload(attempt), "result": result, "submission": _submission_payload(submission)}
 
@@ -365,7 +462,8 @@ def _practice_attempt(db, user, attempt_id, payload, *, tests):
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
     db.commit()
     try:
-        return practice(definition.definition, payload.sql, tests=tests)
+        return practice(definition.definition, payload.sql, tests=tests,
+                        evaluator_version=definition.evaluator_version)
     except ExecutionUnavailable as error:
         raise HTTPException(503, str(error)) from None
     except EvaluationError as error:
@@ -389,6 +487,51 @@ def submissions(attempt_id: UUID, limit: int = Query(20, ge=1, le=100), offset: 
     items = db.query(ArenaSubmission).filter_by(attempt_id=attempt_id).order_by(
         ArenaSubmission.created_at.desc()).offset(offset).limit(limit).all()
     return {"submissions": [_submission_payload(item) for item in items]}
+
+
+@router.get("/attempts/{attempt_id}/report")
+def attempt_report(attempt_id: UUID, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    """Summarize stored grading evidence without exposing code or protected cases."""
+    attempt = _owned_attempt(db, user, attempt_id)
+    submission = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id).order_by(
+        ArenaSubmission.revision.desc()).first()
+    if submission is None:
+        raise HTTPException(409, "This attempt has no graded submission yet.")
+    version = db.query(ArenaMissionVersion).filter_by(id=submission.mission_version_id).first()
+    if version is None:
+        raise HTTPException(409, "The historical mission version is unavailable.")
+    reward = db.query(ArenaXPTransaction).filter_by(user_id=user.id, attempt_id=attempt.id).first()
+    result = submission.result or {}
+    criteria = result.get("criteria", {})
+    return {
+        "attempt_id": attempt.id,
+        "status": attempt.status,
+        "started_at": attempt.started_at,
+        "submitted_at": submission.created_at,
+        "mission": {
+            "slug": version.slug,
+            "title": version.definition["title"],
+            "category": version.definition["category"],
+            "difficulty": version.definition["difficulty"],
+            "version": version.version,
+        },
+        "assessment": {
+            "submission_id": submission.id,
+            "revision": submission.revision,
+            "score": result.get("score"),
+            "passed": result.get("passed") is True,
+            "feedback": result.get("feedback", ""),
+            "criteria": {key: value for key, value in criteria.items() if isinstance(value, bool)}
+            if isinstance(criteria, dict) else {},
+            "evaluator_version": submission.evaluator_version,
+            "assisted": submission.assisted,
+            "hint_level": submission.hint_level,
+            "fingerprint": submission.fingerprint,
+        },
+        "xp_earned": reward.amount if reward else 0,
+        "xp_policy": version.definition.get("xp_policy", ""),
+    }
 
 
 @router.get("/attempts/{attempt_id}/revisions")

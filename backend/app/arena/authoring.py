@@ -18,9 +18,11 @@ from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate
 from app.arena.models import (
     ArenaMissionAuthoringEvent,
     ArenaMissionDraft,
+    ArenaMissionSelection,
+    ArenaMissionSelectionEvent,
     ArenaMissionVersion,
 )
-from app.arena.versioning import EVALUATOR_VERSION, fingerprint
+from app.arena.versioning import EVALUATOR_VERSION, fingerprint, mission_version, selected_version
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.models.entities import User, utcnow
@@ -64,6 +66,11 @@ class DraftRevision(BaseModel):
 class ReviewDecision(BaseModel):
     revision: int = Field(ge=1)
     approved: bool
+
+
+class VersionSelection(BaseModel):
+    version: int = Field(ge=1)
+    expected_version: int = Field(ge=1)
 
 
 def _author(user: User = Depends(get_current_user)) -> User:
@@ -295,6 +302,75 @@ def list_drafts(db: Session = Depends(get_db), user: User = Depends(_author)):
         .all()
     )
     return {"drafts": [_draft_payload(item) for item in drafts]}
+
+
+@router.get("/reviews")
+def list_reviews(db: Session = Depends(get_db), user: User = Depends(_author)):
+    drafts = (
+        db.query(ArenaMissionDraft)
+        .filter(ArenaMissionDraft.status == "IN_REVIEW", ArenaMissionDraft.author_clerk_id != user.clerk_user_id)
+        .order_by(ArenaMissionDraft.updated_at.asc())
+        .limit(100)
+        .all()
+    )
+    return {"drafts": [_draft_payload(item) for item in drafts]}
+
+
+@router.get("/versions/{slug}")
+def list_versions(slug: str, db: Session = Depends(get_db), user: User = Depends(_author)):
+    active = selected_version(db, slug)
+    if not active:
+        raise HTTPException(404, "Mission is unavailable.")
+    # Adopt the frozen built-in version if it has not been read before.
+    mission_version(db, slug, active)
+    versions = db.query(ArenaMissionVersion).filter_by(slug=slug).order_by(ArenaMissionVersion.version.desc()).all()
+    db.commit()
+    return {"slug": slug, "selected_version": active, "versions": [
+        {"version": item.version, "fingerprint": item.fingerprint,
+         "evaluator_version": item.evaluator_version, "created_at": item.created_at}
+        for item in versions
+    ]}
+
+
+@router.post("/versions/{slug}/select")
+def select_version(
+    slug: str, body: VersionSelection, db: Session = Depends(get_db), user: User = Depends(_author)
+):
+    current = selected_version(db, slug)
+    if not current:
+        raise HTTPException(404, "Mission is unavailable.")
+    if body.expected_version != current:
+        raise HTTPException(409, "Active version changed. Reload the version history.")
+    if body.version == current:
+        return {"slug": slug, "selected_version": current}
+    target = db.query(ArenaMissionVersion).filter_by(slug=slug, version=body.version).first()
+    if not target:
+        # Only the frozen built-in version may be adopted lazily.
+        builtin = get_mission(slug)
+        if not builtin or builtin["version"] != body.version:
+            raise HTTPException(404, "Published mission version not found.")
+        target = mission_version(db, slug, body.version)
+    pointer = db.get(ArenaMissionSelection, slug)
+    if pointer:
+        changed = db.query(ArenaMissionSelection).filter_by(slug=slug, version=current).update(
+            {ArenaMissionSelection.version: body.version, ArenaMissionSelection.updated_at: utcnow()},
+            synchronize_session=False,
+        )
+        if changed != 1:
+            db.rollback()
+            raise HTTPException(409, "Active version changed. Reload the version history.")
+    else:
+        db.add(ArenaMissionSelection(slug=slug, version=body.version))
+    db.add(ArenaMissionSelectionEvent(
+        slug=slug, previous_version=current, selected_version=body.version,
+        actor_clerk_id=user.clerk_user_id,
+    ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Active version changed. Reload the version history.") from None
+    return {"slug": slug, "selected_version": body.version}
 
 
 @router.post("/drafts", status_code=status.HTTP_201_CREATED)
@@ -551,7 +627,18 @@ def publish_draft(
         fingerprint=fingerprint(definition),
         evaluator_version=EVALUATOR_VERSION,
     )
+    previous = selected_version(db, draft.slug)
     db.add(published)
+    pointer = db.get(ArenaMissionSelection, draft.slug)
+    if pointer:
+        pointer.version = version
+        pointer.updated_at = utcnow()
+    else:
+        db.add(ArenaMissionSelection(slug=draft.slug, version=version))
+    db.add(ArenaMissionSelectionEvent(
+        slug=draft.slug, previous_version=previous,
+        selected_version=version, actor_clerk_id=user.clerk_user_id,
+    ))
     _event(
         db,
         draft,

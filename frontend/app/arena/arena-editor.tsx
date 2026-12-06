@@ -17,11 +17,13 @@ type Props = {
   readOnly: boolean;
   table: string;
   columns: { name: string; type: string; description: string }[];
+  language?: "sql" | "json";
   onChange: (value: string) => void;
   onRun: () => void;
 };
 
 export default function ArenaEditor(props: Props) {
+  const language = props.language ?? "sql";
   const { theme } = useTheme();
   const current = useRef(props);
   useEffect(() => { current.current = props; }, [props]);
@@ -72,21 +74,21 @@ export default function ArenaEditor(props: Props) {
   };
   return <div className={`${styles.editor} ${expanded ? styles.expanded : ""}`}>
     <div className={styles.toolbar}>
-      <span>solution.sql</span>
+      <span>{language === "json" ? "solution.json" : "solution.sql"}</span>
       <button type="button" onClick={() => setCommands(!commands)} aria-expanded={commands}>Commands</button>
       <button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Exit full screen" : "Full screen"}</button>
     </div>
     {commands && <div className={styles.commands} aria-label="Editor commands" onKeyDown={event => { if (event.key === "Escape") setCommands(false); }}>
       <button autoFocus onClick={() => { props.onRun(); setCommands(false); }}>Run public examples · Ctrl+Enter</button>
       <button onClick={() => { editor.current?.getAction("actions.find")?.run(); setCommands(false); }}>Find in solution · Ctrl+F</button>
-      <button onClick={() => { editor.current?.trigger("arena", "editor.action.triggerSuggest", {}); editor.current?.focus(); setCommands(false); }}>Suggest schema fields · Ctrl+Space</button>
+      {language === "sql" && <button onClick={() => { editor.current?.trigger("arena", "editor.action.triggerSuggest", {}); editor.current?.focus(); setCommands(false); }}>Suggest schema fields · Ctrl+Space</button>}
       <button onClick={() => { setExpanded(!expanded); setCommands(false); }}>Toggle full screen</button>
       <button onClick={() => setCommands(false)}>Close commands</button>
     </div>}
-    <MonacoSql height={expanded ? "calc(100dvh - 110px)" : height} language="sql" value={props.value}
+    <MonacoSql height={expanded ? "calc(100dvh - 110px)" : height} language={language} value={props.value}
       theme={theme === "dark" ? "vs-dark" : "light"} onMount={mount}
       onChange={value => props.onChange(value ?? "")}
-      options={{ readOnly: props.readOnly, ariaLabel: "SQL solution", automaticLayout: true,
+      options={{ readOnly: props.readOnly, ariaLabel: language === "json" ? "JSON solution" : "SQL solution", automaticLayout: true,
         minimap: { enabled: false }, fontSize: 14, tabSize: 2, scrollBeyondLastLine: false,
         wordWrap: "on", padding: { top: 16 }, fixedOverflowWidgets: true }} />
     {!expanded && <label className={styles.resize}>Editor height

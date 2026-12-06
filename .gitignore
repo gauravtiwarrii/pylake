@@ -23,3 +23,5 @@ alembic_migration_test.db
 milestone*_migration_test.db
 frontend/.test-tmp/
 backend/.test-tmp/
+backend/.pytest-tmp-*/
+backend/.pytest-*.xml

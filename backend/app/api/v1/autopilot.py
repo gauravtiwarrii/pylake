@@ -976,8 +976,13 @@ def submit_turn(workspace_id: UUID, session_id: UUID, payload: PlanningTurn, db:
     if not payload.turn:
         conversation.title = message[:200]
     conversation.updated_at = utcnow()
-    db.add(AIMessage(conversation_id=session_id, role="user", content=message))
+    # A UUID is not a chronological tie-breaker. Give each turn an explicit
+    # order even when the database stores both messages at the same clock tick.
+    message_time = utcnow()
+    db.add(AIMessage(conversation_id=session_id, role="user", content=message,
+                     created_at=message_time))
     db.flush()
-    db.add(AIMessage(conversation_id=session_id, role="assistant", content=answer))
+    db.add(AIMessage(conversation_id=session_id, role="assistant", content=answer,
+                     created_at=message_time + timedelta(microseconds=1)))
     db.commit()
     return _session_view(db, session, conversation)

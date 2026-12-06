@@ -5,7 +5,6 @@ Run from backend with the project's Python. Never connects to an existing DB.
 import os
 import secrets
 import subprocess
-import sys
 from uuid import uuid4
 
 
@@ -13,7 +12,9 @@ def main():
     name = "pylake-arena-test-" + uuid4().hex[:10]
     network = name + "-network"
     password = secrets.token_urlsafe(24)
-    subprocess.run(["docker", "network", "create", network], check=True, capture_output=True)
+    created = subprocess.run(["docker", "network", "create", network], capture_output=True, text=True)
+    if created.returncode:
+        raise RuntimeError(f"Disposable Docker network could not be created: {created.stderr.strip()}")
     try:
         subprocess.run(["docker", "run", "--detach", "--name", name, "--network", network,
             "--env", "POSTGRES_PASSWORD=" + password, "postgres:16-alpine"], check=True, capture_output=True)

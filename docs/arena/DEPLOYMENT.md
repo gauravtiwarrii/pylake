@@ -15,13 +15,26 @@ configured production branch may trigger a platform-managed deployment.
    history are sensitive. Confirm the target URL before any migration.
 2. Install backend requirements plus `arena-runtime.lock` for deterministic SQL.
 3. Application startup does not create or upgrade the database schema. Apply
-   Alembic through `20261205_0023` using the approved migration process.
+   Alembic through `20261206_0027` using the approved migration process.
    0020 adds the legacy latest seed; 0021 adds draft revisions, version snapshots,
    submissions and audit events plus immutability triggers. Existing attempts and
    XP are retained; historical evidence is not fabricated or backfilled.
    0022 adds durable evaluation jobs; populated job history prevents downgrade.
    0023 adds author drafts and append-only authoring events; drafts, events, or
    additional published versions prevent destructive downgrade.
+   0024 adds active published-version selections and append-only selection
+   events. Populated selections/events prevent downgrade; existing attempts,
+   versions, and rewards remain unchanged.
+   0025 adds owner-scoped lab leases and append-only lab events; it does not
+   change existing attempt or grading records. Validate it on disposable
+   PostgreSQL before any production migration approval.
+   0026 adds immutable competition definitions and owner-scoped enrollments;
+   populated competition history prevents downgrade. 0027 adds consent-based
+   Passport shares and append-only assessment appeals and decisions; populated
+   consent or appeal history prevents downgrade. Disposable PostgreSQL upgrade,
+   guarded downgrade, re-upgrade, and evidence-trigger checks passed through
+   0027 on the development checkpoint. This does not verify or migrate the
+   production database.
 4. Deploy the frontend and backend save protocol together. Old revisionless saves
    receive 422. Keep read access available during a rollback.
 5. Configure real Clerk authentication and explicit CORS origins. Do not disable
@@ -44,9 +57,11 @@ private reference SQL through the same development evaluator. Consequently,
 review approval and publishing return 503 in production until a reviewed
 isolated author-validation runtime is provided; do not bypass this gate.
 
-The current authoring API supports bounded SQL mission definitions only. The
-authoring routes are documented in the generated OpenAPI UI at `/docs`; there is
-no authoring frontend or production rollback workflow yet.
+The `/arena/authoring` frontend supports bounded SQL definition JSON, draft
+revisions, independent review, publication, version history and selection of an
+earlier published version for new attempts. The API enforces the author allowlist
+for every operation. Version selection is not a production release approval and
+does not relax the reference-execution gate.
 
 ## Migration validation
 

@@ -1,5 +1,312 @@
 # Engineering Arena implementation status
 
+## Arena V3 lab release audit — 2026-12-06
+
+Explicit lab release now records `CLEANUP_FAILED` if the physical cleanup
+adapter raises, returns a safe `LabCleanupFailed` error, and retains the active
+lease and quota. The worker caller must commit the failure audit event; retry
+may close the same lease after cleanup succeeds. The six broker tests and 20
+isolated-runtime tests passed together (26 total). The post-change
+source-pinned full backend regression passed: 849 collected, 841 passed,
+eight skipped, zero failures. This does not provide a production worker or
+satisfy the independent sandbox review gate.
+
+## Arena V3 sandbox cleanup hardening — 2026-12-06
+
+The isolated Docker runtime now attempts forced container removal even when
+stopping the Docker client raises an OS error. It fails closed in that case.
+When removal does not confirm cleanup, the runtime makes at most two bounded
+all-state absence checks; a transient Docker timeout can recover only after
+absence is actually verified. Audit callbacks record a cleanup retry or client
+stop failure without learner SQL, fixtures, or container stderr. Two new
+contract tests cover these paths; all 20 isolated-runtime tests passed.
+
+The opt-in Parquet and Hard SQL suites passed together against the current
+repository source: 23 tests, zero failures. The full backend run from the
+required `backend` working directory collected **849 tests: 841 passed, eight
+skipped, zero failures**. The disposable Python environment also contains an
+installed app copy, so this run explicitly put the repository checkout first
+on `sys.path`; the previous 847-test result did not establish that source
+selection. The first source-pinned attempt from the repository root exposed
+Alembic configuration failures caused by its working directory. The same
+migration test and the full suite passed from `backend`.
+
+The earlier combined-load Docker cleanup failure has not been reproduced.
+Its exact daemon cause remains unknown, and one successful retry does not
+close the production reliability review. Production execution remains gated
+on independent worker/security review and authorized Clerk browser acceptance.
+
+## Arena V3 100-mission development checkpoint — 2026-12-06
+
+The development catalog now contains **100/100 new roadmap missions** (30 Easy,
+40 Medium, 30 Hard) plus the two preserved V1 missions. The 13 final Hard
+missions use bounded, typed JSON incident and capstone simulations with seeded
+protected fixtures. Six extend `hard-pipeline-v1`; seven use the new exact
+`hard-capstone-v1` contract. They include public synthetic data, reference
+plans, starter plans, five hints, feedback, and 320 XP policies. They do not
+execute arbitrary learner Python, shell, or pipelines. All 13 references scored
+100 through registered dispatch. The incident matrix passed 55 content tests
+and 12 authenticated integration tests; the capstone matrix passed 74 content
+tests and eight registered/API integration tests. These are development
+simulations, not proof of a production lab boundary or a full executable
+multi-source capstone.
+
+The machine-readable manifest and catalog now record all 100 development
+definitions. A manifest consistency test checks unique IDs, evaluator types,
+mission content, XP policies, and the private/public serialization boundary.
+It found missing explicit XP policy metadata on 32 existing Medium SQL mission
+definitions; this has been added without changing their SQL grading or any
+stored mission snapshot. The frontend selects JSON editing for capstones and
+passed 80 tests, typecheck, lint (one pre-existing warning), and production
+build. The final Python 3.12 backend regression collected 847 tests: 839
+passed, eight skipped, zero failures or errors. The digest-pinned Hard SQL
+container matrix passed 33 isolated reference cases and 22 adversarial cases
+across 11 missions under the local seccomp profile. Separate opt-in live
+container suites passed 16 Parquet and seven SQL tests. A combined run once
+failed closed with 503 when Docker cleanup verification timed out; no Arena
+container remained, and the authenticated submit passed on retry. This
+intermittent local daemon/cleanup behavior remains a production reliability
+review item.
+
+The lab broker now rejects production reservations before database writes and
+sweeps labs whose attempts have ended. Failed physical cleanup retains the
+quota and records an audit event. Six broker tests passed. The production
+execution gate remains closed; the independent worker/security review and
+authorized Clerk browser acceptance remain outstanding. Disposable PostgreSQL
+verified upgrade, guarded downgrade, rollback, re-upgrade, and evidence
+triggers through revision 0027 on this checkpoint; this slice adds no migration.
+
+An owner-scoped evaluation report now reads the latest immutable submission,
+its historical mission version, public feedback and criteria, assistance flag,
+fingerprint, and actual XP ledger amount. It returns 409 before a graded
+submission and 404 for another learner. The workbench can display this report
+after grading. Autopilot turn messages now receive ordered timestamps to avoid
+a random UUID sorting a same-tick user/assistant pair out of order. Targeted
+backend and frontend tests passed, followed by the full backend regression.
+The initial full backend run used a Python 3.14 virtualenv whose Polars 2.2.0
+native module could not load; that failure is recorded as environment failure,
+not a passing regression. A disposable Python 3.12 environment with Polars
+1.35.2 and SQLAlchemy 2.1.9 supplied the passing verification run.
+
+Next: investigate the combined-load Docker cleanup timeout, obtain an
+independent sandbox review and authorized Clerk browser acceptance, then
+re-evaluate the production release gates.
+
+## Arena V3 continuation — 2026-12-06
+
+The development catalog contains **87/100 new missions**: all 30 Easy and 40
+Medium, six Hard bounded JSON simulations (h076, h077, h078, h080, h087,
+h091), and 11 Hard SQL missions on the development-only isolated evaluator. The
+two original missions remain runnable. m060 uses the registered
+`parquet-artifact-v1` contract, a real Parquet worker, a pinned development
+image and checked-in seccomp profile. Its 16 real-container tests passed;
+the combined isolation suite passed 31 tests. Public runs award no XP, and
+historical `sql-result-v2` grading remains version-pinned. Eleven additional
+Hard SQL missions passed standalone and real-container matrices. Seventeen of
+the 30 Hard definitions are development-published; 13 remain unimplemented.
+The digest-pinned SQL worker passed 33 public/seeded reference cases and 22
+hardcoded-answer adversarial cases, then the registered `isolated-sql-v1`
+contract passed all 11 reference and all 11 hardcoded submissions in real
+containers. An authenticated TestClient journey verified one-time XP; missing
+worker configuration returns 503 with no XP. A real invalid-column test returns
+a sanitized learner input error, and a cleanup race verifies container absence
+before success. Production security review is pending.
+The development worker recipe and production boundary are documented in
+[HARD_SQL_ISOLATED_WORKER.md](HARD_SQL_ISOLATED_WORKER.md).
+
+Docker Desktop's Linux engine was safely started without deleting resources.
+Disposable PostgreSQL upgraded through **0027**, ran 32 Arena tests, completed
+empty-schema downgrade/re-upgrade, rejected historical selection downgrade,
+and verified 0027 Passport/appeal immutability, revocation, and downgrade
+guards against actual PostgreSQL rows.
+Passport sharing is explicit, revocable, expiring and backed by persisted
+evaluation evidence. Appeals preserve immutable grades and require an
+independent reviewer. The API and frontend routes are integrated.
+
+The durable evaluation queue now renews fenced worker leases during long
+evaluations; targeted queue tests pass. Production execution, author approval
+and production Hard SQL execution remain closed pending independent worker review.
+Authenticated Clerk browser acceptance is unavailable because no authorized
+test credentials or session are configured. Frontend tests (79), typecheck,
+lint, and production build pass. Full backend regression on the six-Hard-mission
+commit collected **684 tests**, with zero failures/errors and six skips. The
+isolated SQL commit collected **691 tests**, with zero failures/errors and seven
+skips. The final run on `8b8ee6b` collected **694 tests**, with zero
+failures/errors and eight skips (including opt-in live-container cases).
+
+Next eligible work: implement the remaining 13 Hard missions and their safe
+evaluator families, review the dedicated worker and lab broker for production,
+then complete real Clerk browser acceptance and operational release gates.
+
+## Verified competition and career continuation — 2026-12-06
+
+The development catalog remains at **69/70 Easy and Medium additions** (30
+Easy, 39 Medium). The remaining m060 Parquet mission has a candidate isolated
+artifact evaluator and worker recipe in `3adf58e`, but has no catalog, registry,
+API, or XP hook. Its local tests passed (11 passed, 1 real-container test
+skipped); the container, image, and adversarial boundary cannot be verified
+while the Docker Linux daemon is unavailable. All 30 Hard missions remain
+unpublished. The manifest continues to describe only runnable missions.
+
+Migration **0026** adds immutable competition definitions and owner-scoped,
+append-only enrollments. An allowlisted author can create a development
+competition against a pinned published mission version. Authenticated users
+can enroll and view pseudonymous rankings. Rankings count only passing,
+100-point, unassisted submissions from attempts started after enrollment,
+within the competition window, on the pinned evaluator version. The new
+`/arena/competitions` page displays actual counts and an honest empty state.
+Creation remains disabled in production. Five focused competition/migration
+tests and an authenticated API integration test passed.
+
+The owner-scoped `/arena/career` endpoint and page now show internal practice
+pathways with actual evidence counts, unmet criteria, skill coverage, and a
+next published mission. Passing versioned submissions are deduplicated by
+mission; assistance remains visible. The UI explicitly disclaims employment
+or certification claims. Four focused backend tests and two frontend tests
+passed. The Academy mentor and portfolio remain available.
+
+The final backend regression including career and competition passed **529
+tests, with 2 skips** (real Parquet container and opt-in live AI provider);
+the JUnit evidence is recorded in [the test report](ARENA_V3_TEST_REPORT.md).
+Frontend regression passed **70 tests** across 24 files; typecheck, lint, and
+production build passed with the two new pages. SQLite
+migration 0026 upgrade/downgrade/re-upgrade passed. Disposable PostgreSQL
+verification through 0026 was attempted with
+`backend/scripts/verify_arena_postgres.py` and failed before database startup:
+the Docker Linux daemon pipe `npipe:////./pipe/dockerDesktopLinuxEngine` does
+not exist. This is not PostgreSQL acceptance evidence. Clerk browser
+acceptance and real-container isolation tests remain open. Production Arena
+execution and author approval stay disabled.
+
+Next eligible work: verify the m060 image/profile and adversarial container
+behavior on a dedicated worker host, then integrate and test its mission
+matrix; independently review the worker isolation before Hard missions or
+production execution. Authenticated Clerk browser and PostgreSQL checks must
+run in authorized environments.
+
+## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
+
+From baseline `9e24b06`, the development catalog now contains 30 Easy and 39
+Medium additions, plus the two unchanged V1 missions (71 runnable development
+definitions). The 62 SQL additions have a catalog-matched business brief,
+public synthetic schema and example, starter SQL, private reference SQL, two
+seed-versioned protected cases, five progressive hints, XP policy, and safe
+criterion-specific feedback. Six further Medium missions use typed JSON
+configuration and deterministic simulation of model materialization, retry,
+partition, bronze ingestion, idempotent batch, and scheduling behavior. Their
+mission-specific reference configurations and fixtures stay server-side. The
+published IDs and test states are recorded in
+[the mission manifest](ARENA_V3_MISSION_MANIFEST.json). The remaining Medium
+brief (m060 Parquet artifact) remains unpublished. All 30 Hard missions remain
+unpublished.
+
+The `sql-result-v2` implementation now accepts mission-owned multi-table
+fixtures, enforces strict input and result schemas, registers exact
+type/version pairs without replacement, measures runtime, and reports XP from
+the actual ledger insertion. The V1 generator paths and stored evidence remain
+unchanged. Bad evaluator or generator versions fail closed. Public payloads
+exclude private rows, expected results, reference SQL, and hints. The Arena
+page displays multi-table schemas and mission starter SQL. An owner-scoped
+portfolio lists only passing versioned submissions; dashboard skill coverage
+and achievements derive from persisted XP and passing evidence. The
+competition leaderboard remains unavailable.
+
+The exact `pipeline-config-v1` evaluator validates bounded JSON against strict
+mission-specific schemas, simulates public and two seeded protected fixture
+sets, checks typed outcomes, and rejects unknown evaluator versions. Existing
+attempt text storage is reused without a migration; new built-in snapshots pin
+their declared evaluator version. The editor selects JSON for these missions.
+An owner-scoped Academy mentor endpoint uses only published mission content and
+an Academy lesson; it never sends learner SQL or grading secrets to an AI
+provider. Production uses a static course guide, and the UI links to the lesson.
+The `query-performance-v1` mission compares public and seeded protected
+results, then measures actual DuckDB rows scanned in a bounded child process
+against an inherited baseline. Its 60% per-fixture scan budget has a DuckDB
+2.0.1 runtime guard and is development-only.
+
+Additive migration 0025 introduces durable, owner-scoped lab leases and
+append-only lifecycle events. The candidate digest-pinned Docker runner sets
+non-root identity, network denial, read-only root filesystem, bounded scratch,
+CPU/memory/pid limits, no capabilities, timeout/cancellation, and cleanup.
+Its adapter is **not wired into production execution**. The existing production
+gate stays closed until the isolated host, actual container adversarial tests,
+PostgreSQL acceptance, and independent security review are complete.
+Security review fixed Docker credential inheritance, result validation, and
+SQLite quota locking in `4ddf78b`; 19 targeted tests passed. The runtime is
+still unwired and has no real-container evidence.
+
+Changed areas: `backend/app/arena/{catalog,easy_missions,medium_missions,
+evaluator,sql_worker,router,jobs,models,lab_broker,isolated_runtime}.py`,
+`backend/arena_sandbox/`, Alembic `20261205_0025`, Arena tests, the Arena page,
+mission catalog/manifest, evaluation specification, release checklist, and
+this tracker. No prior mission version, attempt, submission, or XP record was
+rewritten.
+
+Verification so far: all 30 Easy and 39 Medium references passed the actual
+evaluator with fixed seeds; hardcoded public outputs and incorrect submissions
+failed as expected for SQL missions, and invalid/adversarial configurations
+failed for the six JSON missions. Reproducibility and seed variation passed
+the per-mission matrices. The combined Arena regression passed after fixing an append-only
+submission update exposed by the XP outcome change. The isolated runtime
+unit/SQLite migration checks passed, including 0025 downgrade/re-upgrade.
+Full backend/frontend regressions for the new six-mission slice are being run and
+are recorded in [the test report](ARENA_V3_TEST_REPORT.md). `docker info`
+cannot reach `npipe:////./pipe/dockerDesktopLinuxEngine`; disposable
+PostgreSQL verification through 0025 and live isolation tests are unverified.
+Authenticated Clerk browser acceptance is also pending. Next: add the isolated
+Parquet artifact evaluator when its worker can be verified; production Hard
+labs wait on the reviewed isolation boundary.
+
+## Phase 1 authoring continuation — 2026-12-05
+
+Added `/arena/authoring`, backed by the allowlisted authoring API, with a
+working definition editor, own drafts, independent review queue, explicit
+draft/review/approved/published states, validation errors, and published-version
+history. A new audited selection API lets an authorized author select an earlier
+published version for **new** attempts. Existing attempts, submissions, XP, and
+immutable version definitions are preserved. Concurrent selection uses a
+compare-and-swap version check; one of two competing requests succeeds.
+
+Changed areas: `backend/app/arena/{authoring,evaluator,jobs,models,router,versioning}.py`,
+`backend/alembic/versions/20261205_0024_arena_selection.py`,
+`backend/scripts/arena_postgres_checks.py`, `backend/tests/test_arena_integrity.py`,
+`frontend/app/arena/authoring/*`, `frontend/app/arena/{page,arena.test}.tsx`,
+`frontend/app/arena/arena.module.css`, `README.md`, and Arena API, deployment,
+authoring, roadmap, release, and test documentation. Migration 0024
+adds only a mutable active-version pointer and append-only selection events;
+its downgrade refuses to discard populated selection history. The frozen 0021
+seed and historical data are unchanged.
+
+Phase 2 continuation: the live SQL evaluator now resolves an exact evaluator
+type/version pair, checks bounded input and typed output, and fails closed for
+unknown versions or inconsistent grading. The two frozen V1 missions retain
+replay compatibility. This registry is used by direct API practice and queued
+worker evaluation. Other evaluator families and the 70 planned Easy/Medium
+missions remain outstanding.
+
+Independent Phase 4 discovery work: `/api/v1/arena/catalog` now serves
+searchable, filtered, paginated public mission metadata without account or
+private grading fields. The mission board uses this endpoint for search and
+pagination while the existing account-scoped mission API retains progress and
+attempt state. Targeted backend catalog and frontend page tests passed.
+
+Verification: targeted integrity tests passed, including concurrent selection,
+SQLite migration/trigger guards, private serialization, and attempt pinning.
+Frontend: 65 Vitest tests passed; TypeScript, production build, and lint passed
+(one existing pipeline graph warning). Ruff and `git diff --check` passed.
+The full backend suite passed after registry/catalog integration (211 passed,
+1 skipped); targeted migration and selection checks added afterward also passed.
+The post-registry Arena suite passed (34 tests); see the current
+[test report](ARENA_V3_TEST_REPORT.md) for the final result.
+
+Remaining Phase 1 gate: production review/publishing still returns 503 until
+reference SQL runs in a reviewed isolated worker. Docker Linux daemon is
+unavailable in this workspace, so migration 0024 has no new disposable
+PostgreSQL evidence yet. Authenticated browser acceptance and production
+deployment were not performed. The next eligible milestone is the remaining
+Phase 2 evaluator/outcome contract and verified Easy/Medium mission content,
+starting with `arena-e001` after its reference and adversarial matrix passes.
+
 ## Phase A continuation — 2026-12-05
 
 The workbench now uses durable evaluation jobs and the Monaco SQL editor. Queue

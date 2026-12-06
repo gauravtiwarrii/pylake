@@ -1,0 +1,8 @@
+# Separate artifact image: never reuse the SQL worker image digest.
+ARG PYTHON_BASE
+FROM ${PYTHON_BASE}
+RUN pip install --no-cache-dir pyarrow==26.0.1
+COPY app/arena/parquet_worker.py /opt/arena/parquet_worker.py
+USER 65532:65532
+WORKDIR /tmp
+ENTRYPOINT ["python", "-I", "/opt/arena/parquet_worker.py"]
