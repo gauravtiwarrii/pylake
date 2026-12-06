@@ -212,8 +212,15 @@ def run_sql(
         audit("sandbox_failed", name)
         raise
     finally:
+        client_stop_failed = False
         if process.poll() is None:
-            process.kill()
+            try:
+                process.kill()
+            except OSError:
+                # The Docker client can disappear between poll and kill. Its
+                # container still needs an independent removal attempt.
+                client_stop_failed = True
+                audit("sandbox_client_stop_failed", name)
         # --rm handles normal exits; force removal also handles client death,
         # cancellation, or a detached container after a daemon interruption.
         try:
@@ -231,19 +238,29 @@ def run_sql(
                     # Docker --rm may win the race with explicit removal, or
                     # removal may time out after the daemon already deleted it.
                     # Verify absence from *all* container states before success.
-                    check = subprocess.run(
-                        [policy.docker_executable, "ps", "-a", "--filter", f"name=^/{name}$",
-                         "--format", "{{.Names}}"],
-                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL, timeout=10, check=False, env=docker_env,
-                        creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
-                    )
-                    if check.returncode or check.stdout.strip():
+                    for attempt in range(2):
+                        try:
+                            check = subprocess.run(
+                                [policy.docker_executable, "ps", "-a", "--filter", f"name=^/{name}$",
+                                 "--format", "{{.Names}}"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=10, check=False, env=docker_env,
+                                creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
+                            )
+                        except subprocess.TimeoutExpired:
+                            check = None
+                        if check is not None and check.returncode == 0 and not check.stdout.strip():
+                            break
+                        if attempt == 0:
+                            audit("sandbox_cleanup_retry", name)
+                    else:
                         raise SandboxUnavailable("Arena sandbox cleanup could not be verified.")
             except (OSError, subprocess.TimeoutExpired, SandboxUnavailable):
                 audit("sandbox_cleanup_failed", name)
                 raise SandboxUnavailable("Arena sandbox cleanup could not be verified.") from None
         finally:
             docker_config.cleanup()
+        if client_stop_failed:
+            raise SandboxUnavailable("Arena sandbox client could not be stopped.")
     audit("sandbox_complete", name)
     return result

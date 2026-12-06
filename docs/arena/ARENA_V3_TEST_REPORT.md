@@ -1,5 +1,22 @@
 # Arena V3 test report
 
+## Sandbox cleanup continuation — 2026-12-06
+
+- Twenty isolated-runtime contract tests passed, including two new cases for
+  a Docker client kill error and a cleanup timeout followed by verified
+  absence. The runtime now attempts forced container removal after a client
+  kill error and bounds absence verification to two checks.
+- The combined opt-in Parquet and Hard SQL suites passed **23/23** against the
+  repository source and digest-pinned local images. This did not reproduce the
+  earlier intermittent cleanup 503; its daemon cause remains unconfirmed.
+- The source-pinned full backend suite, launched from `backend`, collected
+  **849 tests: 841 passed, eight skipped, zero failures**. Python imported the
+  current checkout ahead of the disposable environment's installed app copy.
+  An initial attempt from the repository root failed in Alembic tests because
+  that working directory lacks the expected `alembic.ini`; rerunning from
+  `backend` passed. Frontend and PostgreSQL results below are from the prior
+  checkpoint; this continuation changed neither frontend nor migrations.
+
 ## 100-mission development checkpoint — 2026-12-06
 
 - Catalog: 100/100 new missions plus two preserved V1 missions; 30 Easy,

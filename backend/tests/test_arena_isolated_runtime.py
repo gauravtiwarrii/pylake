@@ -194,9 +194,45 @@ def test_cleanup_race_rejects_remaining_container(policy):
     removal_race = subprocess.CompletedProcess([], 1, b"", b"removal already in progress")
     present = subprocess.CompletedProcess([], 0, b"pylake-arena-still-present\n", b"")
     with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
-         patch("app.arena.isolated_runtime.subprocess.run", side_effect=[removal_race, present]):
+         patch("app.arena.isolated_runtime.subprocess.run", side_effect=[removal_race, present, present]):
         with pytest.raises(SandboxUnavailable, match="cleanup could not be verified"):
             run_sql(policy, {"sql": "SELECT 1"})
+
+
+def test_cleanup_retries_transient_docker_timeout_only_after_verified_absence(policy):
+    process = _FakeProcess(b'{"columns":[],"rows":[]}')
+    events = []
+    timeout = subprocess.TimeoutExpired(["docker", "rm"], 10)
+    absent = subprocess.CompletedProcess([], 0, b"", b"")
+    with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
+         patch("app.arena.isolated_runtime.subprocess.run", side_effect=[timeout, timeout, absent]) as calls:
+        assert run_sql(policy, {"sql": "SELECT 1"}, audit=lambda *event: events.append(event)) == {
+            "columns": [], "rows": [],
+        }
+    assert [call.args[0][1] for call in calls.call_args_list] == ["rm", "ps", "ps"]
+    assert [event for event, _ in events] == [
+        "sandbox_start", "sandbox_cleanup_retry", "sandbox_complete",
+    ]
+
+
+def test_client_kill_error_still_removes_container_and_fails_closed(policy):
+    class UnstoppableClient(_RunningProcess):
+        def kill(self):
+            raise OSError("private process detail")
+
+    process = UnstoppableClient()
+    events = []
+    removed = subprocess.CompletedProcess([], 0, b"", b"")
+    with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
+         patch("app.arena.isolated_runtime.subprocess.run", return_value=removed) as cleanup:
+        with pytest.raises(SandboxUnavailable, match="client could not be stopped") as error:
+            run_sql(policy, {"sql": "SELECT 1"}, cancelled=lambda: True,
+                    audit=lambda *event: events.append(event))
+    assert "private" not in str(error.value)
+    cleanup.assert_called_once()
+    assert cleanup.call_args.args[0][1:3] == ["rm", "--force"]
+    assert "sandbox_client_stop_failed" in [event for event, _ in events]
+    assert "sandbox_complete" not in [event for event, _ in events]
 
 
 def test_cancellation_and_deadline_kill_container_client(policy):

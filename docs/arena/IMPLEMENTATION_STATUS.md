@@ -1,5 +1,30 @@
 # Engineering Arena implementation status
 
+## Arena V3 sandbox cleanup hardening — 2026-12-06
+
+The isolated Docker runtime now attempts forced container removal even when
+stopping the Docker client raises an OS error. It fails closed in that case.
+When removal does not confirm cleanup, the runtime makes at most two bounded
+all-state absence checks; a transient Docker timeout can recover only after
+absence is actually verified. Audit callbacks record a cleanup retry or client
+stop failure without learner SQL, fixtures, or container stderr. Two new
+contract tests cover these paths; all 20 isolated-runtime tests passed.
+
+The opt-in Parquet and Hard SQL suites passed together against the current
+repository source: 23 tests, zero failures. The full backend run from the
+required `backend` working directory collected **849 tests: 841 passed, eight
+skipped, zero failures**. The disposable Python environment also contains an
+installed app copy, so this run explicitly put the repository checkout first
+on `sys.path`; the previous 847-test result did not establish that source
+selection. The first source-pinned attempt from the repository root exposed
+Alembic configuration failures caused by its working directory. The same
+migration test and the full suite passed from `backend`.
+
+The earlier combined-load Docker cleanup failure has not been reproduced.
+Its exact daemon cause remains unknown, and one successful retry does not
+close the production reliability review. Production execution remains gated
+on independent worker/security review and authorized Clerk browser acceptance.
+
 ## Arena V3 100-mission development checkpoint — 2026-12-06
 
 The development catalog now contains **100/100 new roadmap missions** (30 Easy,
