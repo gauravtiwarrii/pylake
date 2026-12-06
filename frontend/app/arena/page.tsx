@@ -15,6 +15,7 @@ type Mission = { slug: string; version: number; title: string; category: string;
 type Dashboard = { engineer_level: number; rank: string; xp: number; xp_to_next_level: number; completed_missions: number; streak_days: number; active_missions: number; recent_attempts: { mission_slug: string; mission_title: string; status: string; score: number | null; started_at: string }[]; activity: { date: string; attempts: number }[]; skill_ratings: { skill: string; rating: number; completed_missions: number; available_missions: number }[]; achievements: { id: string; title: string; evidence_count: number }[]; recommendation: Mission | null };
 type PortfolioEntry = { mission_slug: string; mission_title: string; category: string; mission_version: number; evaluator_version: string; score: number; assisted: boolean; fingerprint: string; verified_at: string };
 type MentorReply = { source: "ai" | "course_guide"; explanation: string; question: string; academy: { course_slug: string; lesson_slug: string; course_title: string; lesson_title: string } };
+type AttemptReport = { attempt_id: string; status: string; mission: { title: string; version: number }; assessment: { score: number | null; passed: boolean; feedback: string; criteria: Record<string, boolean>; evaluator_version: string; assisted: boolean; fingerprint: string }; xp_earned: number; xp_policy: string; submitted_at: string };
 type CatalogPage = { missions: { slug: string }[]; total: number; next_offset: number | null };
 
 const starters: Record<string, string> = {
@@ -37,6 +38,8 @@ export default function EngineeringArenaPage() {
   const [jobStatus, setJobStatus] = useState("");
   const [hint, setHint] = useState<{ level: number; hint: string } | null>(null);
   const [mentor, setMentor] = useState<MentorReply | null>(null);
+  const [report, setReport] = useState<AttemptReport | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
   const [mentorBusy, setMentorBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -60,6 +63,8 @@ export default function EngineeringArenaPage() {
     saver.current?.dispose();
     activeId.current = next?.id ?? null;
     setAttempt(next);
+    setReport(null);
+    setReportBusy(false);
     setJobId(next?.pending_job_id ?? null);
     setJobStatus(next?.pending_job_id ? "PENDING" : "");
     setBusy(Boolean(next?.pending_job_id));
@@ -82,6 +87,17 @@ export default function EngineeringArenaPage() {
     setSql(text);
     saver.current?.edit(text);
     try { if (activeId.current) sessionStorage.setItem(`arena-draft:${activeId.current}`, text); } catch { /* Server autosave still works. */ }
+  };
+
+  const loadReport = async () => {
+    if (!attempt || reportBusy) return;
+    const id = attempt.id;
+    setReportBusy(true);
+    const response = await api<AttemptReport>(`/api/v1/arena/attempts/${id}/report`);
+    if (activeId.current !== id) return;
+    setReportBusy(false);
+    if (response.data) setReport(response.data);
+    else setNotice(response.error ?? "Could not load the evaluation report.");
   };
 
   const selected = attempt?.mission ?? missions.find((mission) => mission.slug === selectedSlug) ?? missions[0] ?? null;
@@ -247,7 +263,7 @@ export default function EngineeringArenaPage() {
     const mission = missions.find(candidate => candidate.slug === item.slug);
     return mission ? [mission] : [];
   }) : catalogLoading || catalogError ? [] : missions;
-  const configMission = ["pipeline-config-v1", "parquet-artifact-v1", "hard-pipeline-v1"].includes(selected?.evaluator_type ?? "");
+  const configMission = ["pipeline-config-v1", "parquet-artifact-v1", "hard-pipeline-v1", "hard-capstone-v1"].includes(selected?.evaluator_type ?? "");
 
   if (!loaded) return <main className={styles.loading}><LoaderCircle className="animate-spin" size={20} /> Loading Engineering Arena…</main>;
   if (!dashboard || !missions.length) return <main className={styles.loading}><p role="alert">{notice || "No published missions are available."}</p><button onClick={() => void refresh(true)}>Retry</button></main>;
@@ -303,6 +319,7 @@ export default function EngineeringArenaPage() {
              {mentor&&<div className={styles.hintBox}><span>{mentor.source === "ai" ? "ACADEMY MENTOR" : "ACADEMY GUIDE"}</span><p>{mentor.explanation}</p><p>{mentor.question}</p><Link href={`/academy/courses/${mentor.academy.course_slug}/lessons/${mentor.academy.lesson_slug}`}>Read {mentor.academy.lesson_title} <ArrowUpRight size={13} /></Link></div>}
             {notice&&<div role="alert" className={styles.notice}>{notice}</div>}
             <div className={styles.output}><div className={styles.outputHeader}><span><Braces size={14} /> EVALUATION OUTPUT</span>{result&&<strong data-passed={result.passed}>{result.score === null ? (result.mode === "tests" ? (result.passed ? "PRACTICE PASSED" : "PRACTICE FAILED") : "PUBLIC RUN") : result.passed ? "VERIFIED" : `${result.score} / 100`}</strong>}</div>{result ? <><p className={styles.feedback}>{result.feedback}</p>{result.rows?.length>0&&<div className={styles.resultTable}><table><thead><tr>{result.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{result.rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? "NULL")}</td>)}</tr>)}</tbody></table></div>}<div className={styles.criteria}>{Object.entries(result.criteria).map(([criterion, passed])=><span key={criterion} data-passed={passed}><i />{criterion.replaceAll("_", " ")}</span>)}</div></> : <div className={styles.emptyOutput}><span><Play size={15} /></span><p>Run your query to see deterministic evaluation, example rows, and engineering feedback.</p></div>}</div>
+             {attempt && result?.score !== null && result?.score !== undefined && <><button className={styles.hintButton} onClick={() => void loadReport()} disabled={reportBusy}>{reportBusy ? "Loading report…" : "View evaluation report"}</button>{report && <section className={styles.hintBox} aria-label="Mission evaluation report"><strong>{report.mission.title} · version {report.mission.version}</strong><p>{report.assessment.passed ? "Verified completion" : "Submission needs revision"} · {report.assessment.score ?? 0}/100 · {report.xp_earned} XP earned</p><p>{report.assessment.feedback}</p><div className={styles.criteria}>{Object.entries(report.assessment.criteria).map(([criterion, passed]) => <span key={criterion} data-passed={passed}><i />{criterion.replaceAll("_", " ")}</span>)}</div><small>{report.assessment.assisted ? "Assisted" : "Independent"} · {report.assessment.evaluator_version} · evidence {report.assessment.fingerprint.slice(0, 12)}</small></section>}</>}
             {attempt?.status === "SURRENDERED"&&<button className={styles.revealButton} onClick={()=>{void api<{level:number;hint:string}>(`/api/v1/arena/attempts/${attempt.id}/hints`,{method:"POST",body:JSON.stringify({level:5})}).then((response)=>{if(response.data)setHint(response.data);else setNotice(response.error??"Explanation unavailable.");});}}>Reveal final explanation</button>}
           </section>
         </div>

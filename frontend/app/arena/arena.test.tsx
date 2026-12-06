@@ -59,6 +59,29 @@ it("shows an error with retry rather than invented zero statistics on load failu
   expect(screen.queryByText("VERIFIED XP")).not.toBeInTheDocument();
 });
 
+it("shows an owner-scoped report from persisted assessment evidence", async () => {
+  const completed = { ...draft, status: "COMPLETED", score: 100,
+    feedback: { score: 100, passed: true, feedback: "Checks passed.", criteria: { protected_cases: true }, columns: [], rows: [] } };
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: [{ ...mission, latest_attempt: completed }], coming_soon: [] } };
+    if (path.endsWith("/attempts/attempt-1/report")) return { data: {
+      attempt_id: "attempt-1", status: "COMPLETED", mission: { title: mission.title, version: 1 },
+      assessment: { score: 100, passed: true, feedback: "Checks passed.",
+        criteria: { protected_cases: true }, evaluator_version: "sql-result-v2", assisted: false,
+        fingerprint: "0123456789abcdef" }, xp_earned: 100, xp_policy: "Once per version", submitted_at: "2026-12-06T00:00:00Z",
+    } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "View evaluation report" }));
+  const report = await screen.findByRole("region", { name: "Mission evaluation report" });
+  expect(report).toHaveTextContent("Verified completion");
+  expect(report).toHaveTextContent("100 XP earned");
+  expect(report).toHaveTextContent("sql-result-v2");
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/attempts/attempt-1/report"))).toBe(true);
+});
+
 it("does not submit when saving the draft fails", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, options) => options?.method === "PATCH"

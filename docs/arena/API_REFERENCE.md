@@ -16,6 +16,7 @@ users' attempt identifiers return 404. UUIDs are untrusted identifiers, not acce
 | POST `/attempts/{id}/run` | `{sql}`; public examples only, no grading score/XP; accepts the mission's SQL or JSON text |
 | POST `/attempts/{id}/tests` | `{sql}`; public practice checks only, no XP |
 | POST `/attempts/{id}/submit` | `{revision}`; immutable grading result and submission evidence; repeated revision replays result |
+| GET `/attempts/{id}/report` | Owner-scoped summary of the latest persisted grading submission, historical mission version, feedback, criteria, assistance, fingerprint, and XP from the ledger; 409 before grading; no code, evaluation seed, or protected cases |
 | GET `/attempts/{id}/submissions` | Newest first, `limit` 1–100 (default 20), `offset` >= 0; public evidence only |
 | GET `/attempts/{id}/revisions` | Newest first, same pagination; saved SQL revisions |
 | POST `/attempts/{id}/hints` | `{level: 1..5}`; sequential assistance; level 5 only after completion/surrender |

@@ -489,6 +489,51 @@ def submissions(attempt_id: UUID, limit: int = Query(20, ge=1, le=100), offset: 
     return {"submissions": [_submission_payload(item) for item in items]}
 
 
+@router.get("/attempts/{attempt_id}/report")
+def attempt_report(attempt_id: UUID, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    """Summarize stored grading evidence without exposing code or protected cases."""
+    attempt = _owned_attempt(db, user, attempt_id)
+    submission = db.query(ArenaSubmission).filter_by(attempt_id=attempt.id).order_by(
+        ArenaSubmission.revision.desc()).first()
+    if submission is None:
+        raise HTTPException(409, "This attempt has no graded submission yet.")
+    version = db.query(ArenaMissionVersion).filter_by(id=submission.mission_version_id).first()
+    if version is None:
+        raise HTTPException(409, "The historical mission version is unavailable.")
+    reward = db.query(ArenaXPTransaction).filter_by(user_id=user.id, attempt_id=attempt.id).first()
+    result = submission.result or {}
+    criteria = result.get("criteria", {})
+    return {
+        "attempt_id": attempt.id,
+        "status": attempt.status,
+        "started_at": attempt.started_at,
+        "submitted_at": submission.created_at,
+        "mission": {
+            "slug": version.slug,
+            "title": version.definition["title"],
+            "category": version.definition["category"],
+            "difficulty": version.definition["difficulty"],
+            "version": version.version,
+        },
+        "assessment": {
+            "submission_id": submission.id,
+            "revision": submission.revision,
+            "score": result.get("score"),
+            "passed": result.get("passed") is True,
+            "feedback": result.get("feedback", ""),
+            "criteria": {key: value for key, value in criteria.items() if isinstance(value, bool)}
+            if isinstance(criteria, dict) else {},
+            "evaluator_version": submission.evaluator_version,
+            "assisted": submission.assisted,
+            "hint_level": submission.hint_level,
+            "fingerprint": submission.fingerprint,
+        },
+        "xp_earned": reward.amount if reward else 0,
+        "xp_policy": version.definition.get("xp_policy", ""),
+    }
+
+
 @router.get("/attempts/{attempt_id}/revisions")
 def revisions(attempt_id: UUID, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
               db: Session = Depends(get_db), user: User = Depends(get_current_user)):

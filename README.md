@@ -496,7 +496,7 @@ Pipeline failures include evidence-based diagnoses and bounded retries. Only exp
 
 ## Engineering Arena
 
-Open `/arena` to practice account-backed data engineering challenges. The development catalog contains the two historical SQL missions, 30 Easy missions, and 39 Medium missions evaluated through versioned SQL, typed configuration, or measured query performance contracts. Seeded protected fixtures, saved attempts, progressive hints, Academy mentoring, and one-time verified XP rewards are supported. The dashboard, `/arena/career` practice pathways, owner-scoped portfolio, and `/arena/competitions` rankings derive progress from persisted evidence. The Parquet m060 candidate and all Hard missions remain unpublished. Arbitrary Python execution and production Arena evaluation remain disabled. Apply reviewed Alembic migrations before deploying. See [the Arena implementation status](docs/arena/IMPLEMENTATION_STATUS.md) for scope, security details, and remaining phases.
+Open `/arena` to practice account-backed data engineering challenges. The development catalog contains the two historical SQL missions and all 100 Arena V3 missions: 30 Easy, 40 Medium, and 30 Hard. The final 13 Hard missions use bounded JSON incident and capstone simulations; they do not execute arbitrary learner code. Seeded protected fixtures, saved attempts, progressive hints, Academy mentoring, evaluation reports, and one-time verified XP rewards are supported. Dashboard, career, portfolio, and competition progress derives from persisted evidence. Production Arena execution remains disabled pending independent sandbox review and release approval. Apply reviewed Alembic migrations before deploying. See [the Arena implementation status](docs/arena/IMPLEMENTATION_STATUS.md) for scope and remaining gates.
 
 Arena attempt and authoring APIs require a Clerk Bearer token. The public
 `/api/v1/arena/catalog` endpoint returns cache-safe search results without
@@ -505,7 +505,7 @@ account state or private grading data. Authorized authors can use
 of a previous published version for new attempts.
 
 The workbench queues Run Code, Run Tests, and Submit Solution evaluations. Apply
-  migrations through `20261205_0026` and run the Arena worker alongside the API:
+migrations through `20261206_0027` and run the Arena worker alongside the API:
 
 ```powershell
 cd backend
@@ -527,6 +527,7 @@ the production sandbox release gate still applies.
 - `GET /api/v1/arena/competitions/{slug}/leaderboard`
 - `POST /api/v1/arena/attempts`
 - `GET /api/v1/arena/attempts/{attempt_id}`
+- `GET /api/v1/arena/attempts/{attempt_id}/report`
 - `PATCH /api/v1/arena/attempts/{attempt_id}`
 - `POST /api/v1/arena/attempts/{attempt_id}/submit`
 - `POST /api/v1/arena/attempts/{attempt_id}/hints`

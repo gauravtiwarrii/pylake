@@ -75,11 +75,15 @@ fixture.
 | Family | Input and comparison | State |
 |---|---|---|
 | SQL result | Restricted SQL over supplied synthetic relations; validate output schema and compare public plus protected cases. | Current `sql-result-v2`; 62 development missions use seed-versioned generators, legacy missions retain their historical generators, and author-published versions may use explicit protected fixtures. |
+| Isolated Hard SQL | Read-only SQL over synthetic multi-table fixtures in digest-pinned disposable Linux containers; compare public and protected reference results. | Current development-only `isolated-sql-v1` for 11 Hard missions; real-container matrices passed. Production security review is open. |
 | Measured SQL performance | Restricted SQL over synthetic clustered data; compare public/protected results and actual DuckDB rows scanned per workload against a baseline. | Current `query-performance-v1` for development mission m070; worker requires DuckDB 2.0.1, production remains disabled. |
+| Parquet artifact | Strict typed JSON plan creates a bounded Parquet artifact in an isolated worker; validate rows, schema, statistics, and private randomized cases. | Current development-only `parquet-artifact-v1` for m060; real-container boundary tests passed. |
 | Data quality | Bounded synthetic records plus typed quality rules; compare rule outcomes and aggregate counts. | Planned; no V3 implementation yet. |
 | Pipeline contract | Strict JSON configuration with deterministic synthetic stage outputs and artifacts; reject unknown fields and compare public plus protected behavior without arbitrary user code. | Current `pipeline-config-v1` for six development missions (m045, m058, m059, m061, m065, m066). General DAG evaluation remains planned. |
+| Bounded Hard incident | Strict typed JSON plan drives deterministic event, recovery, access, cost, and quality simulators; grade public plus two seeded protected fixtures. | Current development-only `hard-pipeline-v1` for 12 Hard missions. Production execution remains disabled. |
+| Bounded Hard capstone | Strict typed JSON plan drives deterministic retail, fraud, finance, traffic, capacity, SRE, and platform simulations with protected fixtures. | Current development-only `hard-capstone-v1` for seven Hard missions. This is a plan simulator, not arbitrary learner pipeline execution. |
 | Lineage/artifact | Versioned synthetic metadata and declared lineage/artifact assertions. | Planned; no V3 implementation yet. |
-| Incident/recovery | Explicit incident state machine in a disposable lab; grade required detection, repair, and recovery evidence. | Planned; cannot run until lab isolation is reviewed. |
+| Executable incident/recovery | Explicit incident state machine in a disposable lab; grade required detection, repair, and recovery evidence. | Planned; cannot run until production lab isolation is independently reviewed. |
 
 These are contract categories, not permission to execute general Python, shell,
 or arbitrary pipelines. A mission family should not be advertised as runnable

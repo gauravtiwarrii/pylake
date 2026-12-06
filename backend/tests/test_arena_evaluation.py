@@ -198,6 +198,8 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     )
     assert start.status_code == 201
     attempt_id = start.json()["id"]
+    report_url = f"/api/v1/arena/attempts/{attempt_id}/report"
+    assert client.get(report_url, headers=learner_headers).status_code == 409
     retry = client.post(
         "/api/v1/arena/attempts",
         headers=learner_headers,
@@ -223,6 +225,18 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     assert submitted.json()["result"]["passed"] is True
     assert submitted.json()["result"]["xp_awarded"] == 120
     assert "evaluation_seed" not in submitted.json()
+    report_response = client.get(report_url, headers=learner_headers)
+    assert report_response.status_code == 200
+    report = report_response.json()
+    assert report["mission"]["slug"] == "customer-retention-sql"
+    assert report["mission"]["version"] == 1
+    assert report["assessment"]["passed"] is True
+    assert report["assessment"]["score"] == 100
+    assert report["assessment"]["assisted"] is True
+    assert report["assessment"]["fingerprint"] == submitted.json()["submission"]["fingerprint"]
+    assert report["xp_earned"] == 120
+    assert "evaluation_seed" not in str(report) and "reference_sql" not in str(report)
+    assert RETENTION_SQL not in str(report)
     assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
     progress = client.get("/api/v1/arena/dashboard", headers=learner_headers).json()
     assert any(item["id"] == "first-solve" for item in progress["achievements"])
@@ -241,6 +255,7 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     assert repeated.status_code == 200
     assert repeated.json()["result"]["xp_awarded"] == 0
     assert client.get("/api/v1/arena/dashboard", headers=learner_headers).json()["xp"] == 120
+    assert client.get(report_url, headers=learner_headers).json()["xp_earned"] == 120
     reveal = client.post(f"/api/v1/arena/attempts/{attempt_id}/hints", headers=learner_headers, json={"level": 5})
     assert reveal.status_code == 200
 
@@ -248,4 +263,5 @@ def test_authenticated_attempt_lifecycle_rewards_once_and_is_user_scoped(arena_c
     assert sign_in(client, "arena-other@example.com").status_code == 200
     other_headers = current_headers(client)
     assert client.get(f"/api/v1/arena/attempts/{attempt_id}", headers=other_headers).status_code == 404
+    assert client.get(report_url, headers=other_headers).status_code == 404
     assert client.get("/api/v1/arena/portfolio", headers=other_headers).json()["total"] == 0

@@ -8,6 +8,8 @@ from app.arena.declarative_medium import DECLARATIVE_MISSIONS
 from app.arena.query_performance import PERFORMANCE_MISSION
 from app.arena.parquet_m060 import PARQUET_MISSION
 from app.arena.hard_pipeline import HARD_PIPELINE_MISSIONS
+from app.arena.hard_incident_missions import HARD_INCIDENT_MISSIONS
+from app.arena.hard_capstone_missions import HARD_CAPSTONE_MISSIONS
 from app.arena.hard_sql_missions import HARD_SQL_MISSIONS
 
 
@@ -123,6 +125,8 @@ MISSIONS.extend(DECLARATIVE_MISSIONS)
 MISSIONS.append(PERFORMANCE_MISSION)
 MISSIONS.append(PARQUET_MISSION)
 MISSIONS.extend(HARD_PIPELINE_MISSIONS)
+MISSIONS.extend(HARD_INCIDENT_MISSIONS)
+MISSIONS.extend(HARD_CAPSTONE_MISSIONS)
 MISSIONS.extend({**mission, "evaluator_type": "isolated-sql-v1"} for mission in HARD_SQL_MISSIONS)
 
 COMING_SOON = [

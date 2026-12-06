@@ -805,10 +805,10 @@
       "title": "End-to-End Retail Lakehouse",
       "difficulty": "hard",
       "description": "Build and verify a complete Bronze, Silver and Gold pipeline from multiple raw sources.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h072",
@@ -849,10 +849,10 @@
       "title": "Real-Time Fraud Feature Pipeline",
       "difficulty": "hard",
       "description": "Generate point-in-time behavioral features from synthetic transaction streams.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h076",
@@ -893,10 +893,10 @@
       "title": "Production Pipeline Disaster Recovery",
       "difficulty": "hard",
       "description": "Restore a failed pipeline from a checkpoint while preserving valid outputs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h080",
@@ -915,10 +915,10 @@
       "title": "Data Corruption Investigation",
       "difficulty": "hard",
       "description": "Trace corrupted records across lineage, recover a valid dataset version and verify downstream consistency.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h082",
@@ -926,10 +926,10 @@
       "title": "Warehouse Cost Optimization",
       "difficulty": "hard",
       "description": "Optimize measured execution and storage usage under a fixed simulated budget.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h083",
@@ -937,10 +937,10 @@
       "title": "Data Skew Mitigation",
       "difficulty": "hard",
       "description": "Detect skewed keys and implement an evaluated partitioning strategy.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h084",
@@ -1036,10 +1036,10 @@
       "title": "Partition Recovery Incident",
       "difficulty": "hard",
       "description": "Restore missing or inconsistent partition outputs and validate row completeness.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h093",
@@ -1047,10 +1047,10 @@
       "title": "Data Quality Incident Command Center",
       "difficulty": "hard",
       "description": "Diagnose an injected quality failure and verify root-cause remediation.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-pipeline-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h094",
@@ -1069,10 +1069,10 @@
       "title": "Cloud Cost and Capacity Crisis",
       "difficulty": "hard",
       "description": "Restore a constrained simulated data workload while satisfying SLA and resource limits.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h096",
@@ -1080,10 +1080,10 @@
       "title": "E-Commerce Peak Traffic Simulation",
       "difficulty": "hard",
       "description": "Process bursty synthetic event workloads while meeting correctness and capacity requirements.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h097",
@@ -1102,10 +1102,10 @@
       "title": "Financial Data Warehouse Capstone",
       "difficulty": "hard",
       "description": "Build a reconciled financial warehouse with dimensional models and historical records.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h099",
@@ -1113,10 +1113,10 @@
       "title": "Production Data Platform SRE Challenge",
       "difficulty": "hard",
       "description": "Diagnose an injected worker failure, restore execution and verify recovery without duplicate rewards or outputs.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     },
     {
       "mission_id": "arena-h100",
@@ -1124,16 +1124,16 @@
       "title": "Ultimate Data Engineer Capstone",
       "difficulty": "hard",
       "description": "Build, monitor, optimize, secure and recover a complete multi-source data engineering system using PyLake.",
-      "evaluator_type": "unassigned",
-      "implementation_status": "not_started",
-      "test_status": "not_run",
-      "publication_status": "not_published"
+      "evaluator_type": "hard-capstone-v1",
+      "implementation_status": "implemented",
+      "test_status": "passed_reference_invalid_hardcoded_seed_replay_and_dispatch",
+      "publication_status": "published_development"
     }
   ],
   "counts": {
     "planned": 100,
-    "implemented": 87,
-    "verified": 87,
-    "published": 87
+    "implemented": 100,
+    "verified": 100,
+    "published": 100
   }
 }

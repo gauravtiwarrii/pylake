@@ -37,6 +37,14 @@ from app.arena.hard_pipeline import (
     EVALUATOR_TYPE as HARD_PIPELINE_VERSION,
     grade as grade_hard_pipeline, practice as practice_hard_pipeline,
 )
+from app.arena.hard_incident_missions import (
+    HARD_INCIDENT_MISSIONS,
+    grade as grade_hard_incident, practice as practice_hard_incident,
+)
+from app.arena.hard_capstone_missions import (
+    EVALUATOR_TYPE as HARD_CAPSTONE_VERSION,
+    grade as grade_hard_capstone, practice as practice_hard_capstone,
+)
 from app.arena.isolated_sql_evaluator import (
     EVALUATOR_TYPE as ISOLATED_SQL_VERSION,
     grade as grade_isolated_sql, practice as practice_isolated_sql,
@@ -125,6 +133,19 @@ class EvaluatorContract:
 
 
 _slots = threading.BoundedSemaphore(2)
+_HARD_INCIDENT_SLUGS = frozenset(mission["slug"] for mission in HARD_INCIDENT_MISSIONS)
+
+
+def _grade_hard_scenario(slug: str, answer: str, *, seed: str | None, mission: dict) -> dict:
+    if slug in _HARD_INCIDENT_SLUGS:
+        return grade_hard_incident(slug, answer, seed=seed, mission=mission)
+    return grade_hard_pipeline(slug, answer, seed=seed, mission=mission)
+
+
+def _practice_hard_scenario(mission: dict, answer: str, *, tests: bool) -> dict:
+    if mission["slug"] in _HARD_INCIDENT_SLUGS:
+        return practice_hard_incident(mission, answer, tests=tests)
+    return practice_hard_pipeline(mission, answer, tests=tests)
 
 
 def _execute(mission: dict, rows: list[list] | dict[str, list[list]], sql: str) -> tuple[list[str], list[list]]:
@@ -196,7 +217,16 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
     if contract.evaluator_type == HARD_PIPELINE_VERSION:
         _require_development_execution()
         try:
-            result = practice_hard_pipeline(mission, sql, tests=tests)
+            result = _practice_hard_scenario(mission, sql, tests=tests)
+            return contract.practice_schema.model_validate(result).model_dump()
+        except ValidationError:
+            raise EvaluationError("The evaluator returned an invalid practice result.") from None
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
+    if contract.evaluator_type == HARD_CAPSTONE_VERSION:
+        _require_development_execution()
+        try:
+            result = practice_hard_capstone(mission, sql, tests=tests)
             return contract.practice_schema.model_validate(result).model_dump()
         except ValidationError:
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
@@ -381,7 +411,15 @@ register_evaluator(EvaluatorContract(
         input_schema=ConfigSubmissionInput,
         outcome_schema=ConfigSubmissionOutcome,
         practice_schema=ConfigPracticeOutcome,
-        run=grade_hard_pipeline,
+        run=_grade_hard_scenario,
+))
+register_evaluator(EvaluatorContract(
+        evaluator_type=HARD_CAPSTONE_VERSION,
+        version=HARD_CAPSTONE_VERSION,
+        input_schema=ConfigSubmissionInput,
+        outcome_schema=ConfigSubmissionOutcome,
+        practice_schema=ConfigPracticeOutcome,
+        run=grade_hard_capstone,
 ))
 register_evaluator(EvaluatorContract(
         evaluator_type=ISOLATED_SQL_VERSION,
@@ -418,6 +456,7 @@ def _validated_sql(contract: EvaluatorContract, sql: str) -> str:
     except ValidationError:
         label = "JSON configuration" if contract.evaluator_type in {
             CONFIG_EVALUATOR_VERSION, PARQUET_EVALUATOR_VERSION, HARD_PIPELINE_VERSION,
+            HARD_CAPSTONE_VERSION,
         } else "SQL"
         raise EvaluationError(f"{label} must contain 1 to 20,000 characters.") from None
     return request.sql
@@ -430,7 +469,7 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         raise EvaluationError("Mission is unavailable.")
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
-    if contract.evaluator_type in {CONFIG_EVALUATOR_VERSION, HARD_PIPELINE_VERSION}:
+    if contract.evaluator_type in {CONFIG_EVALUATOR_VERSION, HARD_PIPELINE_VERSION, HARD_CAPSTONE_VERSION}:
         _require_development_execution()
     started = time.monotonic()
     try:
