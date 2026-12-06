@@ -23,6 +23,13 @@
 - Current-checkpoint digest-pinned Hard SQL container matrix: 11 missions,
   33 isolated reference cases, and 22 adversarial public/private cases passed
   under the local seccomp profile. This does not approve production execution.
+- Opt-in live-container suites: 16 Parquet tests and seven isolated SQL tests
+  passed when run separately against digest-pinned local images. A combined run
+  once returned 503 on an authenticated SQL submit because Docker cleanup could
+  not be verified within its deadline; no Arena container remained afterward,
+  and the submit passed on retry. The runtime failed closed. The opt-in tests
+  now isolate the unavailable-runtime case from configured live-container
+  cases and expect the safe malformed-Parquet rejection category.
 - The first full backend run failed because the existing Python 3.14 virtualenv
   could not load the Polars 2.2.0 native module; this cascaded through dataset
   tests. A new Python 3.12 environment with working Polars 1.35.2 cleared all

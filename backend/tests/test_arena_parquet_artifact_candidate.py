@@ -13,6 +13,7 @@ from app.arena import parquet_artifact, parquet_worker
 from app.arena.isolated_runtime import (
     SandboxCancelled,
     SandboxDeadline,
+    SandboxInputRejected,
     SandboxPolicy,
     SandboxUnavailable,
     _command,
@@ -154,7 +155,7 @@ def test_actual_container_wrong_plans_and_replay(real_container_policy):
 
 def test_actual_container_rejects_private_payload_and_oversize(real_container_policy):
     policy = real_container_policy
-    with pytest.raises(SandboxUnavailable, match="could not complete") as error:
+    with pytest.raises(SandboxInputRejected, match="could not be evaluated") as error:
         run_sql(policy, {
             "plan": parquet_artifact.REFERENCE_PLAN,
             "rows": [["private-row", "East", "invalid date", 100]],

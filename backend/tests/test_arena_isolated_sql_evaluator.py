@@ -88,7 +88,9 @@ def test_policy_requires_pinned_image_and_development(monkeypatch, tmp_path):
         isolated_sql_evaluator._policy()
 
 
-def test_development_catalog_attempt_snapshot_and_unavailable_runtime(client):
+def test_development_catalog_attempt_snapshot_and_unavailable_runtime(client, monkeypatch):
+    monkeypatch.delenv("ARENA_SQL_SANDBOX_IMAGE", raising=False)
+    monkeypatch.delenv("ARENA_SQL_SECCOMP_PROFILE", raising=False)
     missions = client.get("/api/v1/arena/missions").json()["missions"]
     published = {item["slug"] for item in missions if item.get("evaluator_type") == "isolated-sql-v1"}
     assert published == {mission["slug"] for mission in HARD_SQL_MISSIONS}

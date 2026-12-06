@@ -25,7 +25,12 @@ passed 80 tests, typecheck, lint (one pre-existing warning), and production
 build. The final Python 3.12 backend regression collected 847 tests: 839
 passed, eight skipped, zero failures or errors. The digest-pinned Hard SQL
 container matrix passed 33 isolated reference cases and 22 adversarial cases
-across 11 missions under the local seccomp profile.
+across 11 missions under the local seccomp profile. Separate opt-in live
+container suites passed 16 Parquet and seven SQL tests. A combined run once
+failed closed with 503 when Docker cleanup verification timed out; no Arena
+container remained, and the authenticated submit passed on retry. This
+intermittent local daemon/cleanup behavior remains a production reliability
+review item.
 
 The lab broker now rejects production reservations before database writes and
 sweeps labs whose attempts have ended. Failed physical cleanup retains the
@@ -47,8 +52,9 @@ native module could not load; that failure is recorded as environment failure,
 not a passing regression. A disposable Python 3.12 environment with Polars
 1.35.2 and SQLAlchemy 2.1.9 supplied the passing verification run.
 
-Next: independent sandbox review, authorized Clerk browser acceptance, and
-production release gates.
+Next: investigate the combined-load Docker cleanup timeout, obtain an
+independent sandbox review and authorized Clerk browser acceptance, then
+re-evaluate the production release gates.
 
 ## Arena V3 continuation — 2026-12-06
 
