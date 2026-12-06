@@ -1,5 +1,42 @@
 # Arena V3 test report
 
+## 100-mission development checkpoint — 2026-12-06
+
+- Catalog: 100/100 new missions plus two preserved V1 missions; 30 Easy,
+  40 Medium, and 30 Hard. The final 13 Hard missions use deterministic,
+  bounded JSON simulations. All 13 reference plans scored 100 through the
+  registered evaluator. Six incident missions passed 55 content tests and
+  12 authenticated API integration tests. Seven capstone missions passed
+  74 content tests and eight registered/API integration tests. A separate
+  manifest consistency test passed after adding explicit XP policies to
+  32 existing Medium SQL definitions. No historical stored snapshot changed.
+- Lab broker: six tests passed, covering production reservation rejection
+  before writes, terminal-attempt cleanup, failed-cleanup audit, and quota
+  retention. Changed-file Ruff `E4,E7,E9,F` passed.
+- Frontend: 80 tests in 27 files passed, including the evidence report view;
+  TypeScript, lint (zero errors, one pre-existing warning), and the Next.js
+  production build passed with the `hard-capstone-v1` JSON editor selection.
+- Disposable PostgreSQL: upgrade through 0027, empty-schema rollback and
+  re-upgrade, immutable evidence triggers, historical selection downgrade guard,
+  and 0027 consent/appeal triggers and downgrade guard passed. This slice adds
+  no migration.
+- Current-checkpoint digest-pinned Hard SQL container matrix: 11 missions,
+  33 isolated reference cases, and 22 adversarial public/private cases passed
+  under the local seccomp profile. This does not approve production execution.
+- The first full backend run failed because the existing Python 3.14 virtualenv
+  could not load the Polars 2.2.0 native module; this cascaded through dataset
+  tests. A new Python 3.12 environment with working Polars 1.35.2 cleared all
+  11 Academy tests. Its first full run had one Autopilot transcript ordering
+  failure; the same-tick user/assistant ordering defect was fixed and the
+  targeted test passed. The final full backend run collected **847 tests: 839
+  passed, eight skipped, zero failures or errors** (JUnit XML retained locally
+  as `.pytest-arena-v3-final-312.xml`). The owner-scoped evaluation report
+  passed targeted backend and frontend tests, including its latest-revision
+  query after the full suite was started. Changed-file Ruff and backend
+  undefined-name checks passed; `git diff --check` passed.
+  Real Clerk browser acceptance still lacks an authorized test session.
+  Production execution and the independent sandbox review remain closed.
+
 ## Phase 2 completion and Phase 3 development — 2026-12-06
 
 - Development catalog: **87/100** new missions (30 Easy, 40 Medium, six Hard

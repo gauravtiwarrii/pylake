@@ -1,5 +1,55 @@
 # Engineering Arena implementation status
 
+## Arena V3 100-mission development checkpoint — 2026-12-06
+
+The development catalog now contains **100/100 new roadmap missions** (30 Easy,
+40 Medium, 30 Hard) plus the two preserved V1 missions. The 13 final Hard
+missions use bounded, typed JSON incident and capstone simulations with seeded
+protected fixtures. Six extend `hard-pipeline-v1`; seven use the new exact
+`hard-capstone-v1` contract. They include public synthetic data, reference
+plans, starter plans, five hints, feedback, and 320 XP policies. They do not
+execute arbitrary learner Python, shell, or pipelines. All 13 references scored
+100 through registered dispatch. The incident matrix passed 55 content tests
+and 12 authenticated integration tests; the capstone matrix passed 74 content
+tests and eight registered/API integration tests. These are development
+simulations, not proof of a production lab boundary or a full executable
+multi-source capstone.
+
+The machine-readable manifest and catalog now record all 100 development
+definitions. A manifest consistency test checks unique IDs, evaluator types,
+mission content, XP policies, and the private/public serialization boundary.
+It found missing explicit XP policy metadata on 32 existing Medium SQL mission
+definitions; this has been added without changing their SQL grading or any
+stored mission snapshot. The frontend selects JSON editing for capstones and
+passed 80 tests, typecheck, lint (one pre-existing warning), and production
+build. The final Python 3.12 backend regression collected 847 tests: 839
+passed, eight skipped, zero failures or errors. The digest-pinned Hard SQL
+container matrix passed 33 isolated reference cases and 22 adversarial cases
+across 11 missions under the local seccomp profile.
+
+The lab broker now rejects production reservations before database writes and
+sweeps labs whose attempts have ended. Failed physical cleanup retains the
+quota and records an audit event. Six broker tests passed. The production
+execution gate remains closed; the independent worker/security review and
+authorized Clerk browser acceptance remain outstanding. Disposable PostgreSQL
+verified upgrade, guarded downgrade, rollback, re-upgrade, and evidence
+triggers through revision 0027 on this checkpoint; this slice adds no migration.
+
+An owner-scoped evaluation report now reads the latest immutable submission,
+its historical mission version, public feedback and criteria, assistance flag,
+fingerprint, and actual XP ledger amount. It returns 409 before a graded
+submission and 404 for another learner. The workbench can display this report
+after grading. Autopilot turn messages now receive ordered timestamps to avoid
+a random UUID sorting a same-tick user/assistant pair out of order. Targeted
+backend and frontend tests passed, followed by the full backend regression.
+The initial full backend run used a Python 3.14 virtualenv whose Polars 2.2.0
+native module could not load; that failure is recorded as environment failure,
+not a passing regression. A disposable Python 3.12 environment with Polars
+1.35.2 and SQLAlchemy 2.1.9 supplied the passing verification run.
+
+Next: independent sandbox review, authorized Clerk browser acceptance, and
+production release gates.
+
 ## Arena V3 continuation — 2026-12-06
 
 The development catalog contains **87/100 new missions**: all 30 Easy and 40

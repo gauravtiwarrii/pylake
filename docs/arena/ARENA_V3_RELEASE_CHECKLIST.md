@@ -34,21 +34,26 @@ until all required evidence is recorded.
 
 ## Mission and evaluation quality
 
-- [ ] 100 additional missions are implemented: 30 Easy, 40 Medium, 30 Hard.
+- [x] 100 additional missions are implemented for development: 30 Easy,
+  40 Medium, 30 Hard. The final 13 Hard missions are bounded simulations.
 - [x] All 30 Easy and 40 Medium missions pass the development grading matrix.
-  Six Hard bounded simulations and 11 isolated Hard SQL missions also pass and
-  are development-published. Thirteen Hard missions have not been implemented.
+  Nineteen Hard bounded simulations and 11 isolated Hard SQL missions also pass
+  and are development-published.
 - [x] Every published development mission has a registered, typed, versioned
   evaluator contract; unsupported types fail closed. Historical sql-result-v2
   snapshots retain their grading path.
 - [ ] All 100 missions pass reference, invalid, adversarial, randomized,
-  reproducibility, and version tests. The 87 published development missions
-  have targeted evidence; the remaining 13 are not published.
-- [x] Catalog and manifest statuses match 87 verified development missions;
-  unfinished and gated missions remain unavailable.
+  reproducibility, and version tests on the release commit. Targeted matrices
+  pass for the 100 development definitions and the 847-test backend regression
+  passed at this development checkpoint; release-commit acceptance remains open.
+- [x] Catalog and manifest statuses match 100 verified development missions;
+  production execution remains gated.
 - [x] Current XP, completion, level, skill coverage, achievements, portfolio,
   career practice counts, and competition rankings derive from persisted
   evaluation/ledger evidence. No placeholder leaderboard is shown.
+- [x] Mission evaluation reports read owner-scoped immutable submissions,
+  historical mission versions, and the XP ledger; no protected fixtures or
+  evaluation seeds are returned.
 
 ## Runtime security and operations
 

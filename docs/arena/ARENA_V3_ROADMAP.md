@@ -26,7 +26,8 @@ are not implemented or accepted.
   allowlist (`ARENA_AUTHOR_IDS`, default empty). Reject access if configuration
   is absent; do not grant rights from workspace membership.
 - [x] Add authenticated draft, validation, independent-review, and publish
-  APIs; published versions remain immutable. Rollback UI/API is still pending.
+  APIs; published versions remain immutable. Version selection is available
+  through the authoring UI and API.
 - [x] Add authoring UI with explicit draft/published state and validation errors.
 - [x] Test fail-closed authorization, independent review, publication, private
   fixture serialization, and historical attempt grading.
@@ -42,8 +43,10 @@ are not implemented or accepted.
 
 Current evidence (2026-12-06): all **70/70 Easy/Medium** missions are published
 to development. m060 passed a real-container isolation and grading matrix and
-uses exact `parquet-artifact-v1` dispatch. The earlier unchecked items below
-record the prior baseline and should be read with this update.
+uses exact `parquet-artifact-v1` dispatch. All 100 roadmap missions now have
+development definitions; the last 13 Hard missions use bounded simulations.
+The remaining unchecked evaluator item covers future executable families and
+the production worker boundary.
 
 - [x] Route the existing SQL evaluator through an exact type/version registry
   with bounded input and checked practice/submission outcomes. Frozen V1
@@ -65,19 +68,22 @@ record the prior baseline and should be read with this update.
   [catalog](ARENA_V3_MISSION_CATALOG.md). All 70 are published to development;
   m060 passed a real-container matrix and its registered evaluator passed an
   isolated reference submission.
-- [ ] For every mission, add public examples, reference implementation, invalid
+- [x] For every mission, add public examples, reference implementation, invalid
   inputs, adversarial cases, randomized fixtures, deterministic reproduction,
   and version compatibility coverage.
-- [ ] Publish only validated versions; keep unfinished missions unavailable.
+- [x] Publish only validated development versions; keep production execution
+  disabled until its separate security gates pass.
 
 ## Phase 3 - Isolated labs and 30 Hard missions
 
-Current evidence (2026-12-06): six bounded declarative Hard simulations and
-11 isolated Hard SQL missions are registered and development-published. The SQL
-worker passed 55 candidate cases, 22 registered real-container submissions,
-and an opt-in HTTP XP journey. Thirteen Hard missions are not yet implemented.
-Worker lease heartbeat is implemented and targeted tests pass. Production
-execution remains disabled pending independent security review.
+Current evidence (2026-12-06): all **30/30 Hard** definitions are registered and
+development-published: 11 isolated Hard SQL missions and 19 bounded declarative
+incident/capstone simulations. The SQL worker passed 55 candidate cases, 22
+registered real-container submissions, and an opt-in HTTP XP journey. The final
+13 simulations passed 129 content tests plus 20 registered/API integration
+tests. Worker lease heartbeat and fail-closed broker reservations are
+implemented. These bounded simulations do not run arbitrary learner code, and
+production execution remains disabled pending independent security review.
 
 - [ ] Design a lab resource broker with explicit ownership, quotas, expiry,
   cleanup, and a deny-by-default boundary from ordinary workspaces. Additive
@@ -109,13 +115,17 @@ execution remains disabled pending independent security review.
   pathways and pseudonymous competition rankings derive from passing,
   versioned submissions. Competition creation is development-only pending
   production isolation review.
+- [x] Add an owner-scoped mission evaluation report from the immutable
+  submission, historical mission version, and XP ledger, and show it in the
+  workbench after grading. No protected fixtures or evaluation seeds are
+  returned.
 
 ## Phase 5 - Release verification
 
 - [x] Run backend and frontend regression suites, focused tests, type checks,
-  lint, and production builds on the development commit. Backend: 694 collected,
-  zero failures/errors, eight skips. Frontend: 79 tests, typecheck, lint (one
-  warning), and production build passed.
+  lint, and production builds on the development checkpoint. Backend: 847
+  collected, 839 passed, zero failures/errors, eight skips in Python 3.12.
+  Frontend: 80 tests, typecheck, lint (one warning), and production build passed.
 - [x] Run disposable PostgreSQL migration, trigger, concurrency, downgrade
   guard, and re-upgrade checks through migration 0027 on a disposable database.
 - [ ] Complete authenticated browser journeys, accessibility/mobile checks, and
