@@ -1,5 +1,19 @@
 # Arena V3 test report
 
+## Production schema recovery — 2026-12-06
+
+- Production Neon `main` was at Alembic `20261204_0022` and lacked
+  `arena_mission_selections`; the deployed public catalog returned HTTP 500.
+- A production-derived, expiring Neon branch upgraded from 0022 through 0027
+  with Alembic on a direct connection. Existing row counts were preserved:
+  users 3, mission versions 2, attempts 3, submissions 0.
+- A separate pre-migration recovery branch retained revision 0022 and those
+  counts. Production then upgraded through 0027 with matching post-upgrade
+  counts; `arena_mission_selections` exists and is initially empty.
+- Read-only production HTTP checks: health 200, catalog 200, paginated catalog
+  200, and searched catalog 200. Catalog reports 102 mission definitions.
+  Authenticated Clerk browser and production sandbox reviews were not run.
+
 ## Lab release audit continuation — 2026-12-06
 
 - Explicit lab release now persists a safe `CLEANUP_FAILED` audit event after

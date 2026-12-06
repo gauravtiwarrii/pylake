@@ -87,8 +87,12 @@ until all required evidence is recorded.
 
 - [ ] Release owner explicitly authorizes deployment after reviewing all
   evidence above.
-- [ ] Production schema changes are applied through the approved migration
-  process with backup and rollback plan.
+- [x] Production schema changes through 0027 were applied with a verified
+  production-derived Neon test branch and separate pre-migration recovery
+  branch. The production upgrade preserved row counts and restored catalog
+  HTTP 200. Additive-schema application rollback is by application binary;
+  restore from the recovery branch only after separately reviewing any writes
+  made after the branch point. This does not approve production execution.
 - [ ] Post-deployment smoke checks are read-only unless a separately approved
   test account and safe fixture are used.
 

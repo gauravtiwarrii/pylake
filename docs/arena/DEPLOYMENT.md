@@ -9,6 +9,19 @@ outside local/development/test, and authenticated browser acceptance remains
 outstanding. No production migration is performed by this guide; a push to the
 configured production branch may trigger a platform-managed deployment.
 
+## Production schema recovery on 2026-12-06
+
+The merged Arena deployment initially served health but returned HTTP 500 on
+the public catalog. The Vercel marketplace Neon production branch was at
+Alembic 0022 and lacked `arena_mission_selections`. A production-derived,
+expiring branch successfully upgraded through 0027 with preserved counts. A
+separate pre-migration branch retained the 0022 state. The production database
+then upgraded through 0027 using a direct connection, preserving all observed
+users, mission versions, attempts, and submissions. Health and public catalog
+checks returned HTTP 200 afterward. The pre-migration recovery branch expires
+2026-12-13 18:00 UTC; restoring it would discard later writes and requires a
+separate incident decision. The production execution gate remains closed.
+
 ## Development / staging preparation
 
 1. Back up the application database. Keep its access private: seeds and grading

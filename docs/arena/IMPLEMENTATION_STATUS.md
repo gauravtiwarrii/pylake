@@ -1,5 +1,32 @@
 # Engineering Arena implementation status
 
+## Production schema recovery — 2026-12-06
+
+After the merged `main` deployment, the public catalog returned HTTP 500 while
+health returned 200. Read-only inspection of the Vercel marketplace Neon
+project's production `main` branch found Alembic `20261204_0022` and no
+`arena_mission_selections` table. The deployed catalog queries that table, so
+schema drift explains the failure. Vercel request logs were unavailable through
+the current connected tool surface; the missing table and recovery were
+verified directly.
+
+The exact production database was cloned to expiring Neon branch
+`arena-migration-0027-verify-20261206` (expires 2026-12-07 18:00 UTC). Alembic
+upgraded that copy through `20261206_0027` using the direct, non-pooled
+connection. Row counts for users (3), mission versions (2), attempts (3), and
+submissions (0) were unchanged. A separate pre-migration recovery branch,
+`arena-pre-0027-backup-20261206` (expires 2026-12-13 18:00 UTC), was verified
+at revision 0022 with the same counts.
+
+The production `main` database then upgraded through 0027 using the same
+verified Alembic path. Post-upgrade revision and preservation counts matched.
+Read-only production checks returned HTTP 200 for health, the public Arena
+catalog, catalog pagination, and catalog search. The catalog reported 102
+missions (100 V3 development definitions plus two V1). This repairs catalog
+availability, **not** the production execution release gate. The independent
+worker/security review and authenticated Clerk browser acceptance remain open;
+production evaluation remains disabled.
+
 ## Arena V3 lab release audit — 2026-12-06
 
 Explicit lab release now records `CLEANUP_FAILED` if the physical cleanup
