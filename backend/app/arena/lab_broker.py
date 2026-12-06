@@ -4,15 +4,16 @@ Only an isolated worker may call this broker. It never accepts a workspace ID
 or caller-chosen namespace. A lab launcher must enforce the namespace and
 container policy before Hard missions can be enabled.
 """
-from datetime import timedelta
 import secrets
-from typing import Callable
+from collections.abc import Callable
+from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app.arena.models import ArenaAttempt, ArenaLabEvent, ArenaLabLease
+from app.core.config import get_settings
 from app.models.entities import utcnow
 
 
@@ -49,6 +50,8 @@ def reserve_lab(db: Session, *, user_id: UUID, attempt_id: UUID,
     The caller commits the transaction. Uncleaned expired leases still consume
     capacity, so a failed cleanup cannot silently free a live namespace.
     """
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+        raise RuntimeError("A reviewed production lab sandbox is required before reserving Arena labs.")
     if not 1 <= ttl_seconds <= 900 or not 1 <= max_global <= 20 or not 1 <= max_per_user <= 2:
         raise ValueError("Arena lab limits cannot be increased.")
     _capacity_lock(db)
@@ -87,21 +90,27 @@ def release_lab(db: Session, *, lease_id: UUID, user_id: UUID, claim_token: str,
 
 
 def expire_labs(db: Session, *, cleanup: Callable[[str], None], limit: int = 20) -> int:
-    """Worker sweep: retain an active lease when physical cleanup fails."""
+    """Worker sweep: clean expired or finished-attempt labs; retain failed cleanups."""
     if not 1 <= limit <= 20:
         raise ValueError("Arena lab cleanup batch limit is 1 to 20.")
+    now = utcnow()
+    finished_attempts = select(ArenaAttempt.id).where(ArenaAttempt.status != "IN_PROGRESS")
     leases = (db.query(ArenaLabLease)
-              .filter(ArenaLabLease.status == "ACTIVE", ArenaLabLease.expires_at <= utcnow())
+              .filter(ArenaLabLease.status == "ACTIVE",
+                      or_(ArenaLabLease.expires_at <= now,
+                          ArenaLabLease.attempt_id.in_(finished_attempts)))
               .order_by(ArenaLabLease.expires_at, ArenaLabLease.id)
               .with_for_update(skip_locked=True).limit(limit).all())
     closed = 0
     for lease in leases:
         try:
             cleanup(lease.namespace)
-        except Exception:
+        except Exception:  # noqa: BLE001 - cleanup adapters may raise outside OSError.
             db.add(ArenaLabEvent(lease_id=lease.id, kind="CLEANUP_FAILED"))
             continue
         lease.status, lease.closed_at = "CLOSED", utcnow()
-        db.add(ArenaLabEvent(lease_id=lease.id, kind="EXPIRED"))
+        attempt = db.get(ArenaAttempt, lease.attempt_id)
+        db.add(ArenaLabEvent(lease_id=lease.id, kind=(
+            "ATTEMPT_FINISHED" if attempt and attempt.status != "IN_PROGRESS" else "EXPIRED")))
         closed += 1
     return closed
