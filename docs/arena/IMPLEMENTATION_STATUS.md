@@ -1,5 +1,43 @@
 # Engineering Arena implementation status
 
+## V4 local candidate — 2026-12-16
+
+### 2026-12-16 local recovery checkpoint
+
+- Docker Desktop Linux engine was diagnosed and started successfully. WSL2
+  reports Ubuntu and docker-desktop distributions; the Docker context
+  `desktop-linux` is responsive.
+- Current full backend regression passed: 868 tests collected, 858 passed and
+  10 skipped, with no failures/errors.
+- Frontend regression passed: 83 tests across 27 files.
+- Frontend production build, TypeScript, and route generation passed.
+- Live SQL sandbox matrix passed 3 tests using the digest-pinned
+  `pylake-arena-sql-v4@sha256:17a7048ebe28d73867f126f477fdeab9be9a97c71777e3229d9f6e56546a6d5b`
+  image and the reviewed Moby seccomp profile.
+- Live m060/Parquet matrix passed 16 tests using the digest-pinned
+  `pylake-arena-parquet-dev@sha256:cbbdd6a1c323ff123b07870dbca105aedcdef021506ee6775db83172783530fd`
+  image and the same reviewed profile.
+- Disposable PostgreSQL verification passed after the host exhausted C:
+  storage was diagnosed. Temporary installer/download directories were moved
+  reversibly to D:, Docker was stopped and restarted, and the test image built
+  successfully. Alembic upgraded an empty disposable database through 0027;
+  rollback/re-upgrade and the 0027 Passport/appeal immutability guards passed.
+- The secret-safe mission matrix covers all 102 built-in mission definitions:
+  reference replay, incorrect answer, empty answer and syntax-error cases
+  have 0 matrix failures.
+- Exact-reference browser-bundle audit passed after production build.
+- Opt-in SQL/Parquet container suites passed 43 tests.
+- Authenticated Clerk browser journeys remain blocked: the local Clerk secret
+  is invalid and no staging learner/author/admin accounts or staging database
+  variables are configured. No credentials were modified or logged.
+
+See [V4 implementation status](ARENA_V4_IMPLEMENTATION_STATUS.md) and
+[V4 test report](ARENA_V4_TEST_REPORT.md). Execution fencing, isolated SQL,
+private grading candidate and workbench improvements are implemented locally.
+A separate staging project/database is being configured. Production remains
+unchanged and execution-disabled; full V4 and authenticated acceptance are incomplete.
+
+
 ## Production schema recovery — 2026-12-06
 
 After the merged `main` deployment, the public catalog returned HTTP 500 while
