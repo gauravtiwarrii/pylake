@@ -158,10 +158,12 @@ def missions(db: Session = Depends(get_db), user: User = Depends(get_current_use
         public["latest_attempt"] = _attempt_payload(recent) if recent else None
         published.append(public)
     db.commit()
-    enabled = get_settings().app_env.lower() in {"local", "development", "test"}
+    from app.arena.execution_policy import queue_execution_allowed, staging_enabled
+    enabled = queue_execution_allowed(db, user)
     return {"missions": published, "coming_soon": COMING_SOON,
             "execution": {"enabled": enabled,
-                          "reason": "Development execution; individual runtimes require configured workers." if enabled else
+                          "mission_slugs": [slug.strip() for slug in get_settings().arena_staging_mission_slugs.split(',') if slug.strip()] if staging_enabled() else None,
+                          "reason": "Execution is available for verified missions through the isolated worker." if enabled else
                           "Execution is disabled pending isolated worker deployment and security acceptance. Drafts and history remain available."}}
 
 

@@ -28,3 +28,5 @@ backend/.pytest-*.xml
 backend/.pytest-v4-*/
 
 .vercel/
+backend/arena_sandbox/docker-cli
+/.test-tmp/

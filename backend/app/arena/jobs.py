@@ -18,6 +18,7 @@ from app.arena.evaluator import (
     ExecutionTimedOut, ExecutionCancelled,
 )
 from app.arena.execution_control import execution_scope
+from app.arena.execution_policy import queue_execution_allowed, staging_enabled, staging_mission_allowed
 from app.arena.job_states import ACTIVE, LEASED
 from app.arena.models import ArenaEvaluationJob as Job, ArenaMissionVersion, ArenaSubmission
 from app.arena.router import _lock_attempt, complete_submission
@@ -55,13 +56,13 @@ def ensure_idle(db, attempt_id):
 @router.post("/attempts/{attempt_id}/jobs", status_code=202)
 def enqueue(attempt_id: UUID, body: Enqueue, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     attempt = _lock_attempt(db, user, attempt_id)
+    if not queue_execution_allowed(db, user):
+        raise HTTPException(503, "Arena execution is unavailable for this account or the worker is offline.")
     existing = db.query(Job).filter_by(user_id=user.id, request_key=body.request_key).first()
     if existing:
         if (existing.attempt_id, existing.mode, existing.revision) != (attempt.id, body.mode, body.revision):
             raise HTTPException(409, "This request key belongs to a different evaluation.")
         return payload(existing)
-    if get_settings().app_env.lower() not in {"local", "development", "test"}:
-        raise HTTPException(503, "Arena evaluation requires a reviewed production sandbox.")
     if attempt.revision != body.revision:
         raise HTTPException(409, "Save and review the latest draft before evaluating.")
     if body.mode == "submit" and attempt.status != "IN_PROGRESS":
@@ -75,6 +76,8 @@ def enqueue(attempt_id: UUID, body: Enqueue, db: Session = Depends(get_db), user
     if db.query(Job.id).filter(Job.status.in_(ACTIVE)).count() >= 200:
         raise HTTPException(429, "The evaluation queue is full. Please try again later.")
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
+    if staging_enabled() and not staging_mission_allowed(definition.slug, definition.evaluator_version):
+        raise HTTPException(503, "This mission is not enabled for controlled staging execution.")
     job = Job(user_id=user.id, attempt_id=attempt.id, mission_version_id=definition.id,
               request_key=body.request_key, mode=body.mode, revision=body.revision,
               sql_text=attempt.sql_text, evaluation_seed=secrets.token_hex(32))

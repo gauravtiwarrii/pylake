@@ -164,7 +164,8 @@ def _practice_hard_scenario(mission: dict, answer: str, *, tests: bool) -> dict:
 def _execute(mission: dict, rows: list[list] | dict[str, list[list]], sql: str) -> tuple[list[str], list[list]]:
     if execution_cancelled():
         raise ExecutionCancelled("Arena execution was cancelled.")
-    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+    from app.arena.execution_policy import worker_execution_allowed
+    if not worker_execution_allowed(get_settings()):
         raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
     if os.getenv("ARENA_SQL_EXECUTION_MODE", "process") == "isolated":
         from app.arena.isolated_sql_evaluator import _policy
@@ -483,7 +484,8 @@ register_evaluator(EvaluatorContract(
 
 
 def _require_development_execution() -> None:
-    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+    from app.arena.execution_policy import worker_execution_allowed
+    if not worker_execution_allowed(get_settings()):
         raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
 
 

@@ -1,5 +1,11 @@
 # Engineering Arena implementation status
 
+## Controlled staging execution — 2026-12-16 follow-up
+
+The separate staging Preview now runs two verified SQL missions for the three dedicated test identities through an isolated local Linux worker. Real browser Run Code, Run Tests and Submit Solution, persisted scores/XP, replay, cancellation and cross-account denial passed. Actual worker SIGKILL/restart reclaimed an expired lease without duplicate submission evidence. The staging Neon branch's December 23 expiration was removed on the verified free plan.
+
+Production remains untouched and execution-disabled. Final all-container regression passed 889 tests with one live-provider skip and zero failures; bounded load testing is in progress. Author validation/publication requires a durable worker workflow and stays disabled. Full 102-mission edge-case acceptance, independent security review, dedicated hosting and backup/restore acceptance remain release gates. See the V4 test report for current evidence; the checkpoints below are historical.
+
 ## V4 local candidate â€” 2026-12-16
 
 ### 2026-12-16 local recovery checkpoint

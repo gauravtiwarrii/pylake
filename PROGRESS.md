@@ -29,6 +29,20 @@ failures/errors (880 collected). The iterative matching follow-up separately
 passes 5 tests with 1 opt-in container skip. Final Preview
 `dpl_2HABXQzNPNqWanM3xHB6BfBerzZu` passes the expanded authenticated smoke.
 
+Controlled staging now has a non-root Linux Docker worker, live heartbeat,
+test-account and mission allowlists, and unconditional production denial.
+Real browser run/test/submit, correct/incorrect grading, history/replay, 120 XP,
+cancellation and job ownership checks pass. Actual SIGKILL recovery reclaims the
+lease with tries=2 and no duplicate submission evidence. Branch expiration was
+removed on the verified free plan. Full authoring and catalog acceptance remain
+open. After correcting a shared-policy settings-injection regression, the final
+all-container suite passed 889 tests with one live-AI opt-in skip and zero failures.
+All 12 previously skipped container tests ran. Ten focused staging policy cases
+also passed. The new Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` is assigned to the
+staging domain. Authenticated checks passed for private-key exclusion from all
+102 catalog entries, disabled controls on unapproved missions and learner
+authoring denial. Bounded two-client load testing is in progress.
+
 Details: [V4 status](docs/arena/ARENA_V4_IMPLEMENTATION_STATUS.md),
 [test report](docs/arena/ARENA_V4_TEST_REPORT.md),
 [release gates](docs/arena/ARENA_V4_RELEASE_CHECKLIST.md).

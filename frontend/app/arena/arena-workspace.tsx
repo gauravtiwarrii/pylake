@@ -27,7 +27,7 @@ function newKey() { return globalThis.crypto.randomUUID(); }
 
 export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug?: string }) {
   const [focusMode, setFocusMode] = useState(Boolean(initialSlug));
-  const [execution, setExecution] = useState<{ enabled: boolean; reason: string } | null>(null);
+  const [execution, setExecution] = useState<{ enabled: boolean; reason: string; mission_slugs?: string[] | null } | null>(null);
   const [history, setHistory] = useState<{ id: string; revision: number; assisted: boolean; created_at: string; result: Evaluation }[] | null>(null);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [comingSoon, setComingSoon] = useState<{ slug: string; title: string; category: string; difficulty: string }[]>([]);
@@ -61,6 +61,8 @@ export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug
   const [catalogPage, setCatalogPage] = useState<CatalogPage | null>(null);
   const [catalogError, setCatalogError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(false);
+
+  const executionBlocked = execution?.enabled === false || (execution?.mission_slugs != null && !execution.mission_slugs.includes(selectedSlug));
 
   const adoptAttempt = useCallback((next: ArenaAttempt | null, fallback = "") => {
     saver.current?.dispose();
@@ -108,7 +110,7 @@ export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug
 
   const refresh = useCallback(async (initialize = false) => {
     const [missionResponse, dashboardResponse, portfolioResponse] = await Promise.all([
-      api<{ missions: Mission[]; coming_soon: typeof comingSoon; execution?: { enabled: boolean; reason: string } }>("/api/v1/arena/missions"),
+      api<{ missions: Mission[]; coming_soon: typeof comingSoon; execution?: { enabled: boolean; reason: string; mission_slugs?: string[] | null } }>("/api/v1/arena/missions"),
       api<Dashboard>("/api/v1/arena/dashboard"),
       api<{ entries: PortfolioEntry[] }>("/api/v1/arena/portfolio?limit=5"),
     ]);
@@ -195,7 +197,7 @@ export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug
   };
 
   const run = async (mode: "run" | "tests" | "submit" = "run") => {
-    if (!selected || !attempt || busy || execution?.enabled === false) return;
+    if (!selected || !attempt || busy || executionBlocked) return;
     setBusy(true); setNotice("");
     if (saver.current && !(await saver.current.flush())) { setBusy(false); return; }
     const revision = saver.current?.revision ?? attempt.revision;
@@ -286,7 +288,7 @@ export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug
       {selected && <Link href={`/arena/missions/${selected.slug}`}>Open dedicated workbench</Link>}
       <button aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>{focusMode ? "Show dashboard" : "Focus workbench"}</button>
     </div>
-    {execution?.enabled === false && <div className={styles.executionBanner} role="status"><ShieldCheck size={18} /><span>{execution.reason}</span></div>}
+    {executionBlocked && <div className={styles.executionBanner} role="status"><ShieldCheck size={18} /><span>{execution?.enabled ? "This mission is not enabled for controlled staging execution. Drafts remain available." : execution?.reason}</span></div>}
     <section className={styles.overview}>
       <div className={styles.hero}>
         <div><p className={styles.eyebrow}><span className={styles.pulse} /> ENGINEERING MISSION CONTROL</p><h1>Build the instincts.<br /><em>Earn the signal.</em></h1><p className={styles.intro}>Work through realistic data engineering scenarios. Your verified progress follows your account.</p></div>
@@ -324,7 +326,7 @@ export default function EngineeringArenaWorkspace({ initialSlug }: { initialSlug
             <details className={styles.schema} open><summary><Database size={14} /> Dataset · <code>{selected.tables ? `${selected.tables.length} tables` : selected.table}</code><ChevronDown size={13} /></summary>{(selected.tables ?? [{ table: selected.table ?? "", columns: selected.columns ?? [], rows: selected.rows ?? [] }]).map((source) => <div key={source.table}><h3>{source.table}</h3><div className={styles.schemaTable}><div className={styles.schemaHead}><span>FIELD</span><span>TYPE</span><span>DESCRIPTION</span></div>{source.columns.map((column) => <div className={styles.schemaRow} key={column.name}><code>{column.name}</code><span>{column.type}</span><span>{column.description}</span></div>)}</div><p className={styles.sampleCount}>{source.rows.length} synthetic example rows provided</p><div className={styles.resultTable} tabIndex={0} role="region" aria-label={`${source.table} public dataset`}><table><caption>Public dataset preview</caption><thead><tr>{source.columns.map(column => <th key={column.name}>{column.name}</th>)}</tr></thead><tbody>{source.rows.slice(0, 20).map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell === null ? "NULL" : String(cell)}</td>)}</tr>)}</tbody></table></div></div>)}<p className={styles.sampleCount}>Protected cases are also evaluated.</p></details>
           </section>
            <section className={styles.editorPanel} aria-label={configMission ? "JSON configuration editor" : "SQL challenge editor"}><div className={styles.editorTitle}><div><span className={styles.sqlTag}><Code2 size={13} /> {configMission ? "JSON" : "SQL"}</span><span className={styles.fileName}>{configMission ? "solution.json" : "solution.sql"}</span></div><span role="status" aria-live="polite" className={styles.autosave}>{attempt?.status === "IN_PROGRESS" ? saveState : attempt ? "Read only" : "Start an attempt"}</span></div><ArenaEditor value={sql} readOnly={busy || attempt?.status !== "IN_PROGRESS"} language={configMission ? "json" : "sql"} table={selected.table ?? selected.tables?.[0]?.table ?? ""} columns={selected.columns ?? selected.tables?.[0]?.columns ?? []} tables={selected.tables} onChange={editSql} onRun={() => void run()} /><div id="editor-help" className={styles.editorFoot}><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run public examples</span><span>{configMission ? "Synthetic configuration simulator" : "DuckDB · read only"}</span></div>
-            <div className={styles.actionRow}><button className={styles.runButton} onClick={() => void run("run")} disabled={busy || !attempt || !sql.trim() || execution?.enabled === false}><Play size={15} /> Run Code</button><button className={styles.hintButton} onClick={() => void run("tests")} disabled={busy || !attempt || !sql.trim() || execution?.enabled === false}>Run Tests</button><button className={styles.runButton} onClick={() => void run("submit")} disabled={busy || attempt?.status !== "IN_PROGRESS" || !sql.trim() || execution?.enabled === false}>Submit Solution</button></div>
+            <div className={styles.actionRow}><button className={styles.runButton} onClick={() => void run("run")} disabled={busy || !attempt || !sql.trim() || executionBlocked}><Play size={15} /> Run Code</button><button className={styles.hintButton} onClick={() => void run("tests")} disabled={busy || !attempt || !sql.trim() || executionBlocked}>Run Tests</button><button className={styles.runButton} onClick={() => void run("submit")} disabled={busy || attempt?.status !== "IN_PROGRESS" || !sql.trim() || executionBlocked}>Submit Solution</button></div>
              <div className={styles.actionRow}><button className={styles.hintButton} onClick={() => void requestHint()} disabled={busy || !attempt || attempt.hint_level >= 5}><Lightbulb size={15} /> Hint {attempt?.hint_level ? `${attempt.hint_level}/5` : ""}</button><button className={styles.hintButton} onClick={() => void requestMentor()} disabled={busy || mentorBusy || !attempt}><Sparkles size={15} /> {mentorBusy ? "Thinking…" : "Ask mentor"}</button>{attempt?.status === "IN_PROGRESS"&&<button className={styles.startButton} onClick={() => void surrender()} disabled={busy}>Surrender</button>}<button className={styles.startButton} onClick={() => void start()} disabled={busy || Boolean(attempt?.status === "IN_PROGRESS")}><CircleHelp size={14} /> {attempt?.status === "IN_PROGRESS" ? "Attempt active" : "New attempt"}</button></div>
             {busy && <p role="status">{jobId ? `Evaluation ${jobStatus.toLowerCase() || "pending"}…` : "Working…"}</p>}
             {jobId && <button onClick={async () => {

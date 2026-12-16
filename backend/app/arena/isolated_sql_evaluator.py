@@ -21,7 +21,8 @@ _slots = BoundedSemaphore(2)
 
 
 def _policy() -> SandboxPolicy:
-    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+    from app.arena.execution_policy import worker_execution_allowed
+    if not worker_execution_allowed(get_settings()):
         raise SandboxUnavailable("Arena Hard SQL execution is disabled in production.")
     image = os.getenv("ARENA_SQL_SANDBOX_IMAGE", "")
     profile = os.getenv("ARENA_SQL_SECCOMP_PROFILE", "")

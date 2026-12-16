@@ -2,9 +2,19 @@
 
 Executed locally and on isolated staging on 2026-12-16 against the working V4 branch. These are engineering checks and limited authenticated smoke acceptance, not independent security review or full workflow acceptance.
 
+## Controlled execution follow-up
+
+Preview `dpl_8T4tWMK69S7K6ednYGPJKCuFAuyS` enabled only two verified SQL missions for three dedicated test identities after a real learner-container isolation probe and worker readiness passed. The browser's actual Run Code, Run Tests and Submit Solution controls completed through the isolated worker and displayed genuine feedback. Correct submission score=100, XP=120, one immutable submission on replay; incorrect/syntax/empty scores=0. Cancellation and author/admin cross-owner job 404 checks passed. Observed browser job waits: run 18,999 ms, tests 14,540 ms, submit 22,930 ms. These few measurements are not sustained-load percentiles.
+
+Actual worker SIGKILL/restart: expired claim reclaimed, tries=2, real SQL timeout, zero submission evidence; 101,295 ms observed. Non-root/network/filesystem/capability/secret/cgroup isolation assertions passed. The staging branch no longer expires December 23; no paid renewal.
+
+The first new all-container full regression was interrupted after failures under host resource pressure; it is not a passing result. The clean serial rerun identified a settings-injection regression in the evaluator gate. Passing the evaluator's active settings into the shared policy fixed it. The final all-container suite passed **889 tests, with 1 skip and zero failures/errors**, in 732.396 seconds. All 12 previously skipped SQL/Parquet/container checks ran. The remaining skip is `test_configured_provider_returns_profile_plan`, an opt-in live AI-provider call; no paid provider call was made. The focused staging admission suite also passed all 10 cases. Frontend 85 tests and the build passed after the staging mission-control UI change.
+
+Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` built successfully and was assigned to the staging domain after the full regression passed. It includes mission-specific disabled controls for unapproved missions. Bounded load and authenticated post-deployment boundary checks are tracked separately below when executed.
+
 | Check | Result |
 | --- | --- |
-| Latest full backend regression | 880 collected; 867 passed, 13 opt-in skips; no failures/errors; 459 seconds |
+| Latest full backend regression | 890 collected; 889 passed, 1 live-provider opt-in skip; no failures/errors; 732.396 seconds |
 | Focused actual-container and regression matrix | 104 passed, no skips/failures |
 | Real timeout/concurrency/orphan operations plus V4 job regressions | 15 passed |
 | Post-comparison-fix private evaluator and worker operations | 7 passed, 1 real-container test skipped without opt-in environment |

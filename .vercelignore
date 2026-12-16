@@ -16,5 +16,7 @@ docs
 
 /storage/
 /backend/storage/
+/backend/arena_sandbox/docker-cli
 **/.ruff_cache
 **/.pytest_cache
+/.test-tmp/

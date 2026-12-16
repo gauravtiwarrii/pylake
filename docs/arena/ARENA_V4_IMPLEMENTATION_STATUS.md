@@ -2,9 +2,11 @@
 
 Updated 2026-12-16. Local candidate, not production-ready. Production remains unchanged and execution-disabled.
 
+Controlled staging update: the authorized Docker Desktop Linux worker now serves two verified SQL missions for three allowlisted test accounts. Real browser run/test/submit, grading, history, XP, cancellation, ownership, and SIGKILL/lease recovery passed. See ARENA_V4_STAGING_WORKER.md. The staging branch's December 23 expiration was removed on its verified free plan. Full author/admin publishing and catalog-wide execution acceptance remain incomplete.
+
 | Area | Implemented and locally verified | Remaining |
 | --- | --- | --- |
-| Execution | Durable intermediate/terminal states, lease fencing, cancellation propagation, 120-second job deadline, isolated legacy SQL | Dedicated reviewed Linux worker, process-kill/outage and sustained load acceptance |
+| Execution | Durable states, lease fencing, cancellation, 120-second deadline, isolated SQL, controlled staging browser execution and actual SIGKILL recovery | Dedicated reviewed production worker, daemon-outage and sustained load acceptance |
 | Grading privacy | Public allowlists, 102-mission inventory, browser bundle exact-reference scan, private digest-pinned SQL adapter | Fresh ranked assets for every mission, full type/property checks and authenticated leakage testing |
 | Sandbox | Real SQL/Parquet containers, cancellation and timeout cleanup, expired-container sweep, loopback health | Independent host/runtime review, cleanup-failure capacity recovery audit |
 | UI | Dedicated mission route, focus mode, public dataset preview, starter/saved-work labels, reset confirmation, undo/redo, history; authenticated desktop/mobile smoke | Further editor/workbench polish and full workflow visual acceptance |

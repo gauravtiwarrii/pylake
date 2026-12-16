@@ -23,3 +23,15 @@ ARENA_V4_TEST_REPORT.md for executed evidence and limitations.
 - [x] Deployed staging CSV upload/ingestion/download and cleanup pass against isolated private storage.
 - [x] Saved-work restoration, cross-account attempt denial, closed execution gates and mobile workbench geometry pass.
 - [ ] Complete grading/authoring lifecycle and cross-browser acceptance remain open.
+
+Controlled execution follow-up (2026-12-16):
+
+- [x] Removed the staging Neon branch's scheduled December 23 expiration after verifying the free plan; no paid renewal.
+- [x] Deployed the isolated controller to the authorized local Docker Desktop Linux engine; real learner isolation and readiness probes passed.
+- [x] Restricted staging admission to three dedicated test identities and two verified SQL missions, with a fresh worker heartbeat required.
+- [x] Real browser Run Code, Run Tests and Submit Solution completed through the worker; score, XP, immutable replay, cancellation and cross-owner denial verified.
+- [x] Actual worker SIGKILL/restart recovered an expired claim without a duplicate submission.
+- [x] Final all-container backend regression: 889 passed, 1 live-provider opt-in skip, zero failures/errors. All 12 prior container skips executed.
+- [ ] Bounded sustained load metrics are pending; earlier smoke timings do not substitute for this run.
+- [ ] Durable isolated author-validation workflow remains unimplemented; staging approval/publication stays disabled.
+- [ ] Local on-demand worker acceptance does not establish dedicated production hosting, independent review or production capacity.

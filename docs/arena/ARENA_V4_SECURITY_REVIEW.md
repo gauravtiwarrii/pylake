@@ -2,6 +2,14 @@
 
 2026-12-16. This document is not the required independent review.
 
+## Controlled staging execution evidence
+
+The separate staging Preview admits only three dedicated Clerk test identities and two verified SQL missions. Queue admission requires a recent ONLINE worker heartbeat. Direct API evaluation stays disabled; production is denied regardless of staging flags. Regression coverage includes disabled flags, unauthorized identities, stale heartbeats, unapproved missions, API-process execution and production denial.
+
+The trusted controller runs on the authorized local Docker Desktop Linux engine with staging-only database credentials. Real learner-container assertions verified non-root execution, no network, read-only root, no host socket or credentials, dropped capabilities, seccomp, no-new-privileges and cgroup limits. Actual worker termination and restart reclaimed the lease without creating a submission for the timed-out query.
+
+The trusted controller has Docker daemon administrative access through its socket. This is an explicit trust boundary, not a sandbox property of the controller. Learner containers receive no socket or host mounts. A dedicated reviewed execution host remains a production prerequisite. Author validation/publication remains closed until it has a durable isolated worker workflow.
+
 Fixed locally: expired lease finalization; cancellation propagation into the
 sandbox; terminal timeout classification; global capacity reservation during
 cancellation; bounded overall job lifetime; V4 orphan cleanup; mentor assistance

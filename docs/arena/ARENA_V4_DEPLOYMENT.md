@@ -75,7 +75,7 @@ monitoring ownership and user production approval remain mandatory.
 - Vercel project ID: `prj_Epf1RoenuagVyqOKT5aSBxnzAjXp`.
 - Verified Preview: `dpl_2HABXQzNPNqWanM3xHB6BfBerzZu`; authenticated storage and Arena smoke passed through the staging domain.
 - Neon project: `old-breeze-96513440`; schema-only branch `br-calm-wave-bb9lemtg`, named `arena-v4-staging-20261216`.
-- Branch expires **2026-12-23 18:00 UTC**. Extend only under an agreed staging retention policy; expiry removes this disposable environment.
+- The former **2026-12-23 18:00 UTC** branch expiration was removed on December 16 after verifying the free plan; no paid renewal. See ARENA_V4_STAGING_INFRASTRUCTURE.md for retention and quota limits.
 - Separate empty database/login `arena_v4_staging` migrated through 0027. Zero users verified before seeding three synthetic test profiles. The durable job queue is in this database.
 - Existing Clerk development instance verified; dedicated learner, author and admin test users and one staging organization created. No production Clerk identities changed. Current application author/reviewer permissions use the author allowlist; a separate global admin permission model is not implied.
 - Staging Preview variables were created from staging resources only. The original PyLake project shares several Preview/Production variable records; it was not used for this deployment.
