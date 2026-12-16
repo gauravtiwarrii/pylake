@@ -1,6 +1,11 @@
 # Arena V4 release checklist
 
-Latest blocker: Docker Desktop cannot start with C: nearly full. The local staging worker is offline, the current matrix contains 11 infrastructure failures, and the new disposable backup/restore check is unverified. Recover host capacity and rerun these checks before treating staging execution as available.
+2026-12-17 recovery: Docker starts, all original containers/volumes are preserved, live isolation passes, and fresh disposable PostgreSQL dump/restore passes for 57 tables plus immutable evidence guards. Approved cache pruning reclaimed 24.52 GB inside Docker; adequate C: headroom and disk migration remain unresolved. The staging controller is stopped during maintenance. The strict mission matrix passed 102 definitions with zero failures; this baseline does not close full ranked mission acceptance or establish current staging worker readiness.
+
+- [x] Fresh synthetic PostgreSQL backup/restore, exact rows and restored immutable evidence guards (2026-12-17).
+- [x] Original Docker inventory preservation and checksummed volume archives; existing local PostgreSQL archive restored into a new isolated volume with all 25 tables/rows matching.
+- [x] Full stopped Docker data-disk backup and Desktop settings; complete decompression SHA-256 matched the source (2026-12-17).
+- [ ] Stable 15–20 GiB host free space and supported Docker disk relocation after verified backup.
 
 - [ ] Independent security review of dedicated host, runtime, images and seccomp.
 - [ ] Approved dedicated Linux infrastructure and cost.

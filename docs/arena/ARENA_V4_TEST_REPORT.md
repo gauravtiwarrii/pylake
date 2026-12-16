@@ -2,7 +2,17 @@
 
 Executed locally and on isolated staging on 2026-12-16 against the working V4 branch. These are engineering checks and limited authenticated smoke acceptance, not independent security review or full workflow acceptance.
 
-## Latest verification interruption
+## Storage recovery verification — 2026-12-17
+
+Docker Desktop restarted with bounded WSL2 resources. Approved unused build-cache pruning reclaimed 24.52 GB inside Docker, but did not achieve the 15–20 GiB C: free-space target. All nine original container identities/images/mounts and 21 original volumes were verified against the backup inventory. All 21 volume archives have readable headers and freshly verified SHA-256 checksums. The existing PostgreSQL container passed health and catalog checks before its graceful maintenance shutdown. A full stopped Docker data-disk backup also passed decompression/SHA-256 verification: 33.433 GiB source, 17.171 GiB compressed, with Desktop settings retained. Final C: free was 10.36 GiB (net +2.605 GiB); D: free 8.20 GiB. Compaction requires separate approval/elevation; migration remains capacity-blocked. See [storage recovery evidence](ARENA_V4_STORAGE_RECOVERY.md).
+
+The fresh disposable PostgreSQL runner **passed**, using the digest-pinned existing dependency image and current read-only source mounts. It completed migrations, selected integrity/job/execution/competition tests (one opt-in sandbox check skipped), rollback/re-upgrade, historical evidence downgrade rejection and 0027 consent/appeal guards. Its custom-format dump restored successfully into a separate synthetic database: **57 tables**, exact canonical row contents, constraint/index/trigger counts, and append-only submission mutation rejection all passed.
+
+A separate recovery check restored the checksummed **existing local PostgreSQL volume archive** into a newly created volume and started PostgreSQL with `--network none`. All **25 public tables and exact canonical row contents matched** the original local database. The original volume was untouched. The disposable restored container was stopped and removed; its new volume remains retained under the user's no-volume-deletion rule. Other volume archives have checksum/header verification only. No production restore or data access occurred.
+
+The live learner-container isolation probe passed all assertions: non-root, seccomp, no-new-privileges, no effective capabilities, no credentials/socket, read-only root, network denied, and exact memory/CPU/PID limits. The strict mission matrix completed **102 definitions, zero failures**, replacing the prior 11-infrastructure-failure artifact. This checks reference/incorrect/empty/syntax/public-boundary behavior, not complete ranked edge-case acceptance; the matrix retains explicit unverified categories and publication blockers. The staging controller remains stopped during storage maintenance; production execution remains disabled.
+
+## Previous verification interruption (superseded only by checks above)
 
 After the successful regression/load runs below, Docker Desktop became unavailable and C: filled again (approximately 0.19 GiB free after moving disposable updater cache). Docker reports that it cannot start. The staging worker is therefore unavailable; admission requires a fresh heartbeat and fails closed after its expiry. No production deployment or database volume was changed.
 

@@ -1,6 +1,6 @@
 # Engineering Arena implementation status
 
-Latest interruption: host disk exhaustion prevents Docker Desktop startup. The local staging worker is unavailable; the stricter 102-mission matrix records 11 infrastructure failures. Disposable dump/restore verification was added but could not execute. Previously passing regression and load results below remain dated evidence, not current worker readiness.
+2026-12-17 recovery: Docker Desktop starts under bounded WSL2 resources. Approved cache pruning reclaimed 24.52 GB inside Docker; all nine original container identities/images/mounts and 21 original volumes are preserved. Fresh synthetic PostgreSQL dump/restore passed for 57 tables with exact rows, schema-object counts and restored append-only guards; the actual local database archive also restored into a new isolated volume with all 25 tables/rows matching. Live sandbox isolation passed. The strict mission matrix passed 102 definitions with zero failures. Host free-space target and supported disk migration remain unresolved. The staging controller stays stopped during storage maintenance. Previously passing regression/load results remain dated evidence, not current worker readiness. See ARENA_V4_STORAGE_RECOVERY.md.
 
 ## Controlled staging execution — 2026-12-16 follow-up
 

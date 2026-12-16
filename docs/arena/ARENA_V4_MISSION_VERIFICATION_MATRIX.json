@@ -2282,13 +2282,11 @@
       "slug": "arena-h072",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2309,13 +2307,11 @@
       "slug": "arena-h073",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2336,13 +2332,11 @@
       "slug": "arena-h074",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2363,13 +2357,11 @@
       "slug": "arena-h085",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2390,13 +2382,11 @@
       "slug": "arena-h086",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2417,13 +2407,11 @@
       "slug": "arena-h090",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2444,13 +2432,11 @@
       "slug": "arena-h097",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2471,13 +2457,11 @@
       "slug": "arena-h094",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2498,13 +2482,11 @@
       "slug": "arena-h084",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2525,13 +2507,11 @@
       "slug": "arena-h088",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
@@ -2552,13 +2532,11 @@
       "slug": "arena-h089",
       "evaluator_type": "isolated-sql-v1",
       "difficulty": "Data Engineer",
-      "reference_answer_passed": false,
+      "reference_answer_passed": true,
       "incorrect_answer_rejected": true,
       "empty_answer_rejected": true,
       "syntax_error_rejected": true,
-      "verification_errors": {
-        "reference": "ExecutionUnavailable"
-      },
+      "verification_errors": {},
       "public_protected_boundary": true,
       "ranked_publication_eligible": false,
       "ranked_publication_blockers": [
