@@ -57,6 +57,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except duckdb.InterruptException:
+        print(json.dumps({"error": "Query exceeded its execution deadline.", "code": "TIMED_OUT"}))
+        sys.exit(1)
     except Exception:
         # Never echo private input, SQL errors containing private values or paths.
         print(json.dumps({"error": "Query could not execute within the SQL and output limits. Check syntax, column names and result size."}))

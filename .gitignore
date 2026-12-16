@@ -25,3 +25,6 @@ frontend/.test-tmp/
 backend/.test-tmp/
 backend/.pytest-tmp-*/
 backend/.pytest-*.xml
+backend/.pytest-v4-*/
+
+.vercel/

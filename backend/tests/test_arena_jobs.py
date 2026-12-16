@@ -34,7 +34,7 @@ def test_job_submission_is_durable_idempotent_and_private(client):
     assert client.post(url + "/surrender").status_code == 409
     assert jobs.work_once(client.arena_factory)
     result = client.get("/api/v1/arena/jobs/" + job["id"]).json()
-    assert result["status"] == "SUCCEEDED"
+    assert result["status"] == "COMPLETED"
     assert result["result"]["passed"] is True
     assert client.get(url).json()["status"] == "COMPLETED"
     assert client.get("/api/v1/arena/dashboard").json()["xp"] == 100
@@ -101,7 +101,7 @@ def test_reclaimed_job_rejects_old_worker_result(client, monkeypatch):
     monkeypatch.setattr(jobs, "practice", reclaim)
     assert jobs.work_once(client.arena_factory)
     result = client.get("/api/v1/arena/jobs/" + job["id"]).json()
-    assert result["status"] == "SUCCEEDED"
+    assert result["status"] == "COMPLETED"
     assert result["result"]["feedback"] != "stale worker result"
     assert client.get(url + "/submissions").json()["submissions"] == []
     assert client.get("/api/v1/arena/dashboard").json()["xp"] == 0
@@ -152,7 +152,7 @@ def test_slow_evaluation_renews_lease_before_result(client, monkeypatch):
     monkeypatch.setattr(jobs, "practice", slow_practice)
     assert jobs.work_once(client.arena_factory)
     result = client.get("/api/v1/arena/jobs/" + job["id"]).json()
-    assert result["status"] == "SUCCEEDED"
+    assert result["status"] == "COMPLETED"
     assert result["result"]["feedback"] == "renewed evaluation"
 
 

@@ -16,6 +16,7 @@ import sqlglot
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.arena.catalog import get_mission
+from app.arena.execution_control import execution_cancelled
 from app.arena.declarative_medium import (
     EVALUATOR_TYPE as CONFIG_EVALUATOR_VERSION,
     ConfigPracticeOutcome, ConfigSubmissionInput, ConfigSubmissionOutcome,
@@ -50,6 +51,10 @@ from app.arena.isolated_sql_evaluator import (
     grade as grade_isolated_sql, practice as practice_isolated_sql,
 )
 from app.arena.protected_cases import generate_cases
+from app.arena.private_sql_evaluator import (
+    EVALUATOR_TYPE as PRIVATE_SQL_VERSION, grade as grade_private_sql,
+    practice as practice_private_sql,
+)
 from app.arena.versioning import EVALUATOR_VERSION
 from app.core.config import get_settings
 from app.engines.query_validator import SQLValidationError, validate_read_only_sql
@@ -60,6 +65,14 @@ class EvaluationError(ValueError):
 
 
 class ExecutionUnavailable(EvaluationError):
+    pass
+
+
+class ExecutionTimedOut(ExecutionUnavailable):
+    pass
+
+
+class ExecutionCancelled(ExecutionUnavailable):
     pass
 
 
@@ -149,8 +162,27 @@ def _practice_hard_scenario(mission: dict, answer: str, *, tests: bool) -> dict:
 
 
 def _execute(mission: dict, rows: list[list] | dict[str, list[list]], sql: str) -> tuple[list[str], list[list]]:
+    if execution_cancelled():
+        raise ExecutionCancelled("Arena execution was cancelled.")
     if get_settings().app_env.lower() not in {"local", "development", "test"}:
         raise ExecutionUnavailable("Arena execution is disabled until an isolated production worker is configured and reviewed.")
+    if os.getenv("ARENA_SQL_EXECUTION_MODE", "process") == "isolated":
+        from app.arena.isolated_sql_evaluator import _policy
+        from app.arena.isolated_runtime import run_sql
+        source = ({"tables": [{"table": table["table"], "columns": table["columns"]}
+                               for table in mission["tables"]]} if mission.get("tables") else
+                  {key: mission[key] for key in ("columns", "table")})
+        try:
+            result = run_sql(_policy(), {"mission": source, "rows": rows, "sql": sql})
+            return result["columns"], result["rows"]
+        except SandboxDeadline as error:
+            raise ExecutionTimedOut(str(error)) from error
+        except SandboxCancelled as error:
+            raise ExecutionCancelled(str(error)) from error
+        except SandboxUnavailable as error:
+            raise ExecutionUnavailable(str(error)) from error
+        except ValueError as error:
+            raise EvaluationError(str(error)) from error
     if not _slots.acquire(blocking=False):
         raise ExecutionUnavailable("Arena execution capacity is busy. Retry shortly.")
     try:
@@ -170,7 +202,11 @@ def _execute(mission: dict, rows: list[list] | dict[str, list[list]], sql: str) 
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
             except subprocess.TimeoutExpired as error:
-                raise EvaluationError("Query exceeded the 5 second worker deadline.") from error
+                raise ExecutionTimedOut("Query exceeded the 5 second worker deadline.") from error
+            if execution_cancelled():
+                raise ExecutionCancelled("Arena execution was cancelled.")
+            if process.returncode and process.stdout.strip() == '{"error": "Query exceeded its execution deadline.", "code": "TIMED_OUT"}':
+                raise ExecutionTimedOut("Query exceeded its execution deadline.")
             if process.returncode or len(process.stdout.encode()) > 262145:
                 raise EvaluationError("Query could not execute within the SQL and output limits. Check syntax, column names and result size.")
             try:
@@ -203,6 +239,7 @@ def _query(mission, sql):
 
 
 def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
+    _require_development_execution()
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
     if contract.evaluator_type == CONFIG_EVALUATOR_VERSION:
@@ -242,17 +279,26 @@ def practice(mission, sql, *, tests=False, evaluator_version=EVALUATOR_VERSION):
         try:
             result = practice_parquet(mission, sql, tests=tests)
             return contract.practice_schema.model_validate(result).model_dump()
-        except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
+        except SandboxDeadline as error:
+            raise ExecutionTimedOut(str(error)) from error
+        except SandboxCancelled as error:
+            raise ExecutionCancelled(str(error)) from error
+        except SandboxUnavailable as error:
             raise ExecutionUnavailable(str(error)) from error
         except ValidationError:
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
         except ValueError as error:
             raise EvaluationError(str(error)) from error
-    if contract.evaluator_type == ISOLATED_SQL_VERSION:
+    if contract.evaluator_type in {ISOLATED_SQL_VERSION, PRIVATE_SQL_VERSION}:
         try:
-            result = practice_isolated_sql(mission, sql, tests=tests)
+            adapter = practice_private_sql if contract.evaluator_type == PRIVATE_SQL_VERSION else practice_isolated_sql
+            result = adapter(mission, sql, tests=tests)
             return contract.practice_schema.model_validate(result).model_dump()
-        except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
+        except SandboxDeadline as error:
+            raise ExecutionTimedOut(str(error)) from error
+        except SandboxCancelled as error:
+            raise ExecutionCancelled(str(error)) from error
+        except SandboxUnavailable as error:
             raise ExecutionUnavailable(str(error)) from error
         except ValidationError:
             raise EvaluationError("The evaluator returned an invalid practice result.") from None
@@ -429,6 +475,11 @@ register_evaluator(EvaluatorContract(
         practice_schema=SqlPracticeOutcome,
         run=grade_isolated_sql,
 ))
+register_evaluator(EvaluatorContract(
+        evaluator_type=PRIVATE_SQL_VERSION, version=PRIVATE_SQL_VERSION,
+        input_schema=SqlSubmissionInput, outcome_schema=SqlSubmissionOutcome,
+        practice_schema=SqlPracticeOutcome, run=grade_private_sql,
+))
 
 
 def _require_development_execution() -> None:
@@ -467,6 +518,7 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
     mission = mission or get_mission(slug)
     if not mission:
         raise EvaluationError("Mission is unavailable.")
+    _require_development_execution()
     contract = _resolve_contract(mission, evaluator_version)
     sql = _validated_sql(contract, sql)
     if contract.evaluator_type in {CONFIG_EVALUATOR_VERSION, HARD_PIPELINE_VERSION, HARD_CAPSTONE_VERSION}:
@@ -476,7 +528,11 @@ def evaluate(slug: str, sql: str, *, seed: str | None = None, mission: dict | No
         result = contract.run(slug, sql, seed=seed, mission=mission)
     except EvaluationError:
         raise
-    except (SandboxUnavailable, SandboxDeadline, SandboxCancelled) as error:
+    except SandboxDeadline as error:
+        raise ExecutionTimedOut(str(error)) from error
+    except SandboxCancelled as error:
+        raise ExecutionCancelled(str(error)) from error
+    except SandboxUnavailable as error:
         raise ExecutionUnavailable(str(error)) from error
     except ValueError as error:
         raise EvaluationError(str(error)) from error

@@ -17,6 +17,7 @@ type Props = {
   readOnly: boolean;
   table: string;
   columns: { name: string; type: string; description: string }[];
+  tables?: { table: string; columns: { name: string; type: string; description: string }[] }[];
   language?: "sql" | "json";
   onChange: (value: string) => void;
   onRun: () => void;
@@ -57,13 +58,13 @@ export default function ArenaEditor(props: Props) {
           const word = model.getWordUntilPosition(position);
           const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber,
             startColumn: word.startColumn, endColumn: word.endColumn };
-          const { table, columns } = current.current;
-          return { suggestions: [
-            { label: table, insertText: table, kind: monaco.languages.CompletionItemKind.Struct, range },
-            ...columns.map(column => ({ label: column.name, insertText: column.name,
-              kind: monaco.languages.CompletionItemKind.Field, detail: column.type,
+          const { table, columns, tables } = current.current;
+          return { suggestions: (tables ?? [{ table, columns }]).flatMap(source => [
+            { label: source.table, insertText: source.table, kind: monaco.languages.CompletionItemKind.Struct, range },
+            ...source.columns.map(column => ({ label: `${source.table}.${column.name}`, insertText: column.name,
+              kind: monaco.languages.CompletionItemKind.Field, detail: `${source.table} · ${column.type}`,
               documentation: column.description, range })),
-          ] };
+          ]) };
         },
       }),
     ];
@@ -76,6 +77,8 @@ export default function ArenaEditor(props: Props) {
     <div className={styles.toolbar}>
       <span>{language === "json" ? "solution.json" : "solution.sql"}</span>
       <button type="button" onClick={() => setCommands(!commands)} aria-expanded={commands}>Commands</button>
+      <button type="button" disabled={props.readOnly} onClick={() => { editor.current?.trigger("arena", "undo", null); editor.current?.focus(); }}>Undo</button>
+      <button type="button" disabled={props.readOnly} onClick={() => { editor.current?.trigger("arena", "redo", null); editor.current?.focus(); }}>Redo</button>
       <button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Exit full screen" : "Full screen"}</button>
     </div>
     {commands && <div className={styles.commands} aria-label="Editor commands" onKeyDown={event => { if (event.key === "Escape") setCommands(false); }}>

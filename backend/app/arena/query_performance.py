@@ -193,6 +193,8 @@ def _development_only():
 def _measured_case(mission: dict, sql: str, seed: str) -> dict:
     from app.arena.evaluator import EvaluationError, ExecutionUnavailable
     _development_only()
+    if os.getenv("ARENA_SQL_EXECUTION_MODE") == "isolated":
+        raise ExecutionUnavailable("The performance evaluator needs its own reviewed isolated adapter.")
     if not _slots.acquire(blocking=False):
         raise ExecutionUnavailable("Arena performance worker capacity is busy. Retry shortly.")
     try:

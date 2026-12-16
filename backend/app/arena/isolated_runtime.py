@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from app.arena.execution_control import execution_cancelled
+
 
 class SandboxUnavailable(RuntimeError):
     """The execution boundary could not be established or cleaned up."""
@@ -83,6 +85,8 @@ def _command(policy: SandboxPolicy, name: str) -> list[str]:
     """No shell, bind mounts, inherited environment, host network, or credentials."""
     return [
         policy.docker_executable, "run", "--rm", "--name", name,
+        "--label=pylake.arena.managed=v4",
+        f"--label=pylake.arena.expires={int(time.time() + policy.timeout_seconds + 60)}",
         "--pull=never",
         "--interactive", "--network=none", "--read-only", "--user=65532:65532",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -98,7 +102,7 @@ def run_sql(
     policy: SandboxPolicy,
     payload: dict,
     *,
-    cancelled: Callable[[], bool] = lambda: False,
+    cancelled: Callable[[], bool] = execution_cancelled,
     audit: Callable[[str, str], None] = lambda _event, _id: None,
 ) -> dict:
     """Run a single synthetic SQL fixture in a disposable container.
@@ -107,6 +111,8 @@ def run_sql(
     payload, SQL, hidden rows, container stderr, and raw runtime errors are
     never logged or returned by this boundary.
     """
+    if cancelled():
+        raise SandboxCancelled("Arena execution was cancelled.")
     encoded = json.dumps(payload, allow_nan=False, default=str).encode("utf-8")
     if len(encoded) > policy.max_input_bytes:
         raise ValueError("Arena sandbox input exceeds its limit.")
@@ -189,11 +195,15 @@ def run_sql(
             raise SandboxUnavailable("Arena sandbox streams did not close.")
         if failure:
             raise failure
+        if cancelled():
+            raise SandboxCancelled("Arena execution was cancelled.")
         if process.returncode and not overflow.is_set() and not write_failed.is_set():
             try:
                 rejected = json.loads(output, parse_constant=_reject_json_constant)
             except (UnicodeDecodeError, ValueError):
                 rejected = None
+            if rejected == {"error": "Query exceeded its execution deadline.", "code": "TIMED_OUT"}:
+                raise SandboxDeadline("Query exceeded its execution deadline.")
             safe_errors = {
                 "Query could not execute within the SQL and output limits. Check syntax, column names and result size.",
                 "Parquet artifact could not be evaluated.",
@@ -264,3 +274,55 @@ def run_sql(
             raise SandboxUnavailable("Arena sandbox client could not be stopped.")
     audit("sandbox_complete", name)
     return result
+
+
+def sweep_expired(policy: SandboxPolicy) -> int:
+    """Recover expired V4 containers only, including after worker SIGKILL.
+
+    Use only on a dedicated daemon. Label expiry includes cleanup grace and
+    cannot be supplied by learner input. Daemon errors fail readiness closed.
+    """
+    with tempfile.TemporaryDirectory(prefix="pylake-arena-sweep-") as config:
+        env = {"PATH": os.environ.get("PATH", os.defpath), "DOCKER_CONFIG": config}
+        if os.name == "nt":
+            env.update({key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ})
+
+        def command(*args):
+            try:
+                result = subprocess.run(
+                    [policy.docker_executable, *args], env=env, stdin=subprocess.DEVNULL,
+                    capture_output=True, timeout=10, check=False,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+                if result.returncode:
+                    raise SandboxUnavailable("Arena orphan cleanup is unavailable.")
+                return result.stdout.decode('utf-8')
+            except (OSError, UnicodeError, subprocess.TimeoutExpired):
+                raise SandboxUnavailable("Arena orphan cleanup is unavailable.") from None
+
+        ids = command('ps', '-aq', '--filter', 'label=pylake.arena.managed=v4').split()
+        removed = 0
+        for container_id in ids:
+            if not re.fullmatch('[a-f0-9]{12,64}', container_id):
+                raise SandboxUnavailable("Arena orphan inventory is invalid.")
+            # A normal --rm exit can race inventory; verify absence on inspect failure.
+            try:
+                raw = command('inspect', '--format', '{{json .Config.Labels}}', container_id)
+            except SandboxUnavailable:
+                if container_id not in command('ps', '-aq', '--no-trunc', '--filter',
+                                                f'id={container_id}'):
+                    continue
+                raise
+            try:
+                labels = json.loads(raw)
+                expiry = int(labels['pylake.arena.expires'])
+                if labels['pylake.arena.managed'] != 'v4':
+                    raise ValueError()
+            except (TypeError, ValueError, KeyError):
+                raise SandboxUnavailable("Arena orphan labels are invalid.") from None
+            if expiry <= time.time():
+                command('rm', '--force', container_id)
+                if command('ps', '-aq', '--filter', f'id={container_id}').strip():
+                    raise SandboxUnavailable("Arena orphan cleanup could not be verified.")
+                removed += 1
+        return removed

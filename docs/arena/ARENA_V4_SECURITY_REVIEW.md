@@ -29,8 +29,7 @@ Open release risks:
 - Ranked mentor/editorial restrictions and fresh private mission publication
   are not complete. Do not market current practice competitions as secure ranked
   assessments. No sensitive grading assets were provisioned remotely.
-- Two real staging Clerk accounts, cross-browser acceptance and a fresh backup
-  restore test are outstanding. Local signed-token tests are not those journeys.
+- Three real staging Clerk accounts now pass browser authentication and catalog/author-role smoke tests. Full grading, cross-browser acceptance and a fresh backup restore test remain outstanding.
 
 Preserved controls include server ownership checks, author allowlist and
 independent author identity, revision binding, append-only evidence and unique
@@ -40,10 +39,16 @@ XP rewards. No historical mission version or production row was edited.
 
 | # | Severity | File | Lines | Vulnerability | Confidence |
 |---|----------|------|-------|---------------|------------|
-| 1 | 🟡 MEDIUM | `backend/app/arena/easy_missions.py:306`, `backend/app/arena/medium_missions.py:71`, `backend/app/arena/hard_sql_missions.py:46`, `backend/app/arena/catalog.py:139` | 306 / 71 / 46 / 139 | Public-source reference solutions and protected fixture logic are available to ranked-assessment attackers | 9/10 |
+| 1 | MEDIUM | `backend/app/arena/easy_missions.py:306`, `backend/app/arena/medium_missions.py:71`, `backend/app/arena/hard_sql_missions.py:46`, `backend/app/arena/catalog.py:139` | 306 / 71 / 46 / 139 | Public-source reference solutions and protected fixture logic are available to ranked-assessment attackers | 9/10 |
 
 The finding remains a practice-catalog risk, not a production claim. The 102-mission
 public serialization and exact browser-bundle audits pass: public objects contain
 no reference/protected keys, and no exact known reference of at least 24 characters
 was found in 57 built JavaScript/source-map files. The full independent external
 sandbox and ranked-assessment review remains uncompleted.
+
+## Authenticated staging follow-up
+
+Fixed the disabled-environment direct-submission validation path: it could record a zero-score failure before checking runtime availability. Admission now rejects staging/production requests before grading or replay. No sandbox execution or XP occurred in the observed case. Pending Clerk sessions remain rejected; the UI exposes the required task without granting protected access. Mobile clipping was corrected after authenticated screenshot review.
+
+Original production Vercel/Clerk/database configuration remains untouched. Staging uses a separate Vercel project, separate empty database/login/queue and dedicated test identities. The staging private object bucket passed direct adapter and authenticated deployed upload/download checks, including anonymous-read denial and synthetic cleanup. Independent sandbox review and ranked private assets remain release blockers.

@@ -241,6 +241,12 @@ def validate_definition(raw: dict) -> dict:
         or len(reference_sql) > 20_000
     ):
         raise ValueError("A bounded private reference SQL solution is required.")
+    starter = definition.get("starter_code", "-- Write your solution here.\n")
+    if not isinstance(starter, str) or not 1 <= len(starter) <= 20_000:
+        raise ValueError("Starter code must contain bounded scaffolding.")
+    if starter.strip() == reference_sql.strip():
+        raise ValueError("Starter code must not contain the reference solution.")
+    definition["starter_code"] = starter
     cases = definition.get("protected_cases")
     if not isinstance(cases, list) or not 2 <= len(cases) <= 20:
         raise ValueError(
@@ -542,6 +548,16 @@ def review_draft(
             raise HTTPException(
                 422, "Reference solution must pass the public and protected fixtures."
             )
+        try:
+            starter_result = evaluate(slug, definition["starter_code"],
+                seed=secrets.token_hex(32), mission=definition,
+                evaluator_version=EVALUATOR_VERSION)
+        except ExecutionUnavailable as error:
+            raise HTTPException(503, str(error)) from None
+        except EvaluationError:
+            starter_result = {"passed": False}
+        if starter_result["passed"]:
+            raise HTTPException(422, "Starter code already solves this mission; use incomplete scaffolding.")
         next_status = "APPROVED"
         kind = "DRAFT_APPROVED"
     else:

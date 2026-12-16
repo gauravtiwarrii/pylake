@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import EngineeringArenaPage from "./page";
+import EngineeringArenaWorkspace from "./arena-workspace";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
@@ -32,6 +33,42 @@ beforeEach(() => {
     }
     return { data: { mode: "run", score: null, passed: null, columns: ["payment_ref"], rows: [], criteria: {}, feedback: "Public example executed." } };
   });
+});
+
+it("labels completed work and keeps gated execution disabled", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  const completed = { ...draft, status: "COMPLETED", sql: "saved solution" };
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: [{ ...mission, latest_attempt: completed }], coming_soon: [], execution: { enabled: false, reason: "Execution awaits security acceptance." } } };
+    if (path.endsWith("/attempts/attempt-1")) return { data: completed };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  expect(await screen.findByText("Completed submission · your saved solution")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "SQL solution" })).toHaveValue("saved solution");
+  expect(screen.getByText("Execution awaits security acceptance.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Run Code" })).toBeDisabled();
+});
+
+it("a mission deep link does not restore an unrelated previous attempt", async () => {
+  sessionStorage.setItem("arena-last-attempt", "unrelated-attempt");
+  render(<EngineeringArenaWorkspace initialSlug={mission.slug} />);
+  expect(await screen.findByText("Starter preview")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Show dashboard" })).toHaveAttribute("aria-pressed", "true");
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/unrelated-attempt"))).toBe(false);
+  expect(screen.getByRole("link", { name: "Open dedicated workbench" })).toHaveAttribute("href", `/arena/missions/${mission.slug}`);
+});
+
+it("renders public dataset values and nulls", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: [{ ...mission, columns: [{ name: "reference", type: "VARCHAR", description: "Reference" }], rows: [["public-ref"], [null]] }], coming_soon: [] } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  const preview = await screen.findByRole("region", { name: "payments public dataset" });
+  expect(preview).toHaveTextContent("public-ref");
+  expect(preview).toHaveTextContent("NULL");
 });
 
 it("starts with an empty editor and distinguishes public execution from submission", async () => {

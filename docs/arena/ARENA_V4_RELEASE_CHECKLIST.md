@@ -19,4 +19,7 @@ ARENA_V4_TEST_REPORT.md for executed evidence and limitations.
 - [x] PostgreSQL migration, rollback/re-upgrade and evidence-trigger verification passed on a fresh disposable PostgreSQL instance.
 - [x] Live SQL and Parquet container isolation matrices passed.
 - [ ] Independent external security review remains open.
-- [ ] Authenticated Clerk learner/author/admin staging journeys remain blocked.
+- [x] Authenticated Clerk learner/author/admin catalog and role smoke checks pass.
+- [x] Deployed staging CSV upload/ingestion/download and cleanup pass against isolated private storage.
+- [x] Saved-work restoration, cross-account attempt denial, closed execution gates and mobile workbench geometry pass.
+- [ ] Complete grading/authoring lifecycle and cross-browser acceptance remain open.
