@@ -226,7 +226,8 @@ def test_client_kill_error_still_removes_container_and_fails_closed(policy):
     with patch("app.arena.isolated_runtime.subprocess.Popen", return_value=process), \
          patch("app.arena.isolated_runtime.subprocess.run", return_value=removed) as cleanup:
         with pytest.raises(SandboxUnavailable, match="client could not be stopped") as error:
-            run_sql(policy, {"sql": "SELECT 1"}, cancelled=lambda: True,
+            checks = iter([False, True])
+            run_sql(policy, {"sql": "SELECT 1"}, cancelled=lambda: next(checks, True),
                     audit=lambda *event: events.append(event))
     assert "private" not in str(error.value)
     cleanup.assert_called_once()
@@ -237,7 +238,8 @@ def test_client_kill_error_still_removes_container_and_fails_closed(policy):
 
 def test_cancellation_and_deadline_kill_container_client(policy):
     cleanup_ok = subprocess.CompletedProcess([], 0, b"", b"")
-    for callback, error in ((lambda: True, SandboxCancelled), (lambda: False, SandboxDeadline)):
+    checks = iter([False, True])
+    for callback, error in ((lambda: next(checks, True), SandboxCancelled), (lambda: False, SandboxDeadline)):
         process = _RunningProcess()
         policy_for_case = SandboxPolicy(image=policy.image, seccomp_profile=policy.seccomp_profile,
                                         timeout_seconds=0.01)

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.arena.catalog import COMING_SOON, MISSIONS, public_mission
+from app.arena.job_states import ACTIVE
 from app.arena.evaluator import EvaluationError, ExecutionUnavailable, evaluate, practice
 from app.arena.models import (
     ArenaAttempt, ArenaEvaluationJob, ArenaMissionSelection, ArenaMissionVersion, ArenaSubmission,
@@ -16,6 +17,7 @@ from app.arena.models import (
 )
 from app.arena.versioning import fingerprint, mission_version
 from app.core.db import get_db
+from app.core.config import get_settings
 from app.core.rate_limit import check_database_rate_limit
 from app.models.entities import User, utcnow
 
@@ -68,7 +70,7 @@ def _owned_attempt(db: Session, user: User, attempt_id: UUID) -> ArenaAttempt:
 
 
 def _ensure_idle(db, attempt_id):
-    if db.query(ArenaEvaluationJob.id).filter(ArenaEvaluationJob.attempt_id == attempt_id, ArenaEvaluationJob.status.in_(("QUEUED", "RUNNING"))).first():
+    if db.query(ArenaEvaluationJob.id).filter(ArenaEvaluationJob.attempt_id == attempt_id, ArenaEvaluationJob.status.in_(ACTIVE)).first():
         raise HTTPException(409, "An evaluation is pending. Wait for it or cancel it before changing this attempt.")
 
 
@@ -156,7 +158,13 @@ def missions(db: Session = Depends(get_db), user: User = Depends(get_current_use
         public["latest_attempt"] = _attempt_payload(recent) if recent else None
         published.append(public)
     db.commit()
-    return {"missions": published, "coming_soon": COMING_SOON}
+    from app.arena.execution_policy import queue_execution_allowed, staging_enabled
+    enabled = queue_execution_allowed(db, user)
+    return {"missions": published, "coming_soon": COMING_SOON,
+            "execution": {"enabled": enabled,
+                          "mission_slugs": [slug.strip() for slug in get_settings().arena_staging_mission_slugs.split(',') if slug.strip()] if staging_enabled() else None,
+                          "reason": "Execution is available for verified missions through the isolated worker." if enabled else
+                          "Execution is disabled pending isolated worker deployment and security acceptance. Drafts and history remain available."}}
 
 
 @router.get("/dashboard")
@@ -248,7 +256,18 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
             ArenaAttempt.user_id == user.id, ArenaSubmission.assisted.is_(True),
             ArenaSubmission.result["passed"].as_boolean().is_(True)).count(),
         "recommendation": next((public_mission(item) for item in available if item["slug"] not in {e.mission_slug for e in earned}), None),
+        "daily_challenge": daily_challenge(available),
     }
+
+
+def daily_challenge(available):
+    """UTC rotation of practice missions; no new reward or assessment claim."""
+    if not available:
+        return None
+    candidates = sorted(available, key=lambda item: item['slug'])
+    today = utcnow().date()
+    return {"date": today.isoformat(), "timezone": "UTC", "bonus_xp": 0,
+            "mission": public_mission(candidates[today.toordinal() % len(candidates)])}
 
 
 @router.get("/portfolio")
@@ -323,7 +342,7 @@ def get_attempt(attempt_id: UUID, db: Session = Depends(get_db), user: User = De
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version)
     db.commit()
     pending = db.query(ArenaEvaluationJob).filter(ArenaEvaluationJob.attempt_id == attempt.id,
-        ArenaEvaluationJob.status.in_(("QUEUED", "RUNNING"))).first()
+        ArenaEvaluationJob.status.in_(ACTIVE)).first()
     return {**_attempt_payload(attempt), "mission": public_mission(definition.definition),
             "pending_job_id": pending.id if pending else None}
 
@@ -357,6 +376,8 @@ def save_attempt(attempt_id: UUID, payload: SaveAttempt, db: Session = Depends(g
 def submit_attempt(attempt_id: UUID, payload: SubmitAttempt | None = None,
                    db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _owned_attempt(db, user, attempt_id)
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+        raise HTTPException(503, "Arena evaluation requires a reviewed production sandbox.")
     check_database_rate_limit(db, str(user.id), "arena_execution", attempts=30)
     attempt = _lock_attempt(db, user, attempt_id)
     _ensure_idle(db, attempt.id)
@@ -394,6 +415,10 @@ def complete_submission(db, user, attempt, definition, seed, result):
     assisted = db.query(ArenaAttempt.id).filter(ArenaAttempt.user_id == user.id,
         ArenaAttempt.mission_slug == attempt.mission_slug,
         (ArenaAttempt.hint_level > 0) | (ArenaAttempt.status == "SURRENDERED")).first() is not None
+    assisted = assisted or db.query(ArenaAuditEvent.id).join(ArenaAttempt).filter(
+        ArenaAttempt.user_id == user.id, ArenaAttempt.mission_slug == attempt.mission_slug,
+        ArenaAuditEvent.kind == "MENTOR_REQUESTED",
+    ).first() is not None
     xp_awarded = 0
     if result["passed"]:
         reward = db.query(ArenaXPTransaction).filter_by(

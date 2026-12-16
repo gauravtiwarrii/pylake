@@ -1,6 +1,50 @@
 # Engineering Arena implementation status
 
-## Production schema recovery — 2026-12-06
+2026-12-17 recovery: Docker Desktop starts under bounded WSL2 resources. Approved cache pruning reclaimed 24.52 GB inside Docker; all nine original container identities/images/mounts and 21 original volumes are preserved. Fresh synthetic PostgreSQL dump/restore passed for 57 tables with exact rows, schema-object counts and restored append-only guards; the actual local database archive also restored into a new isolated volume with all 25 tables/rows matching. Live sandbox isolation passed. The strict mission matrix passed 102 definitions with zero failures. Host free-space target and supported disk migration remain unresolved. The staging controller stays stopped during storage maintenance. Previously passing regression/load results remain dated evidence, not current worker readiness. See ARENA_V4_STORAGE_RECOVERY.md.
+
+## Controlled staging execution — 2026-12-16 follow-up
+
+The separate staging Preview now runs two verified SQL missions for the three dedicated test identities through an isolated local Linux worker. Real browser Run Code, Run Tests and Submit Solution, persisted scores/XP, replay, cancellation and cross-account denial passed. Actual worker SIGKILL/restart reclaimed an expired lease without duplicate submission evidence. The staging Neon branch's December 23 expiration was removed on the verified free plan.
+
+Production remains untouched and execution-disabled. Final all-container regression passed 889 tests with one live-provider skip and zero failures. Bounded two-client load completed 30/30 public runs without failures at 3.93 jobs/minute; end-to-end p95 was 32.978 seconds. Author validation/publication requires a durable worker workflow and stays disabled. Full 102-mission edge-case acceptance, independent security review, dedicated hosting and backup/restore acceptance remain release gates. See the V4 test report for current evidence; the checkpoints below are historical.
+
+## V4 local candidate â€” 2026-12-16
+
+### 2026-12-16 local recovery checkpoint
+
+- Docker Desktop Linux engine was diagnosed and started successfully. WSL2
+  reports Ubuntu and docker-desktop distributions; the Docker context
+  `desktop-linux` is responsive.
+- Current full backend regression passed: 868 tests collected, 858 passed and
+  10 skipped, with no failures/errors.
+- Frontend regression passed: 83 tests across 27 files.
+- Frontend production build, TypeScript, and route generation passed.
+- Live SQL sandbox matrix passed 3 tests using the digest-pinned
+  `pylake-arena-sql-v4@sha256:17a7048ebe28d73867f126f477fdeab9be9a97c71777e3229d9f6e56546a6d5b`
+  image and the reviewed Moby seccomp profile.
+- Live m060/Parquet matrix passed 16 tests using the digest-pinned
+  `pylake-arena-parquet-dev@sha256:cbbdd6a1c323ff123b07870dbca105aedcdef021506ee6775db83172783530fd`
+  image and the same reviewed profile.
+- Disposable PostgreSQL verification passed after the host exhausted C:
+  storage was diagnosed. Temporary installer/download directories were moved
+  reversibly to D:, Docker was stopped and restarted, and the test image built
+  successfully. Alembic upgraded an empty disposable database through 0027;
+  rollback/re-upgrade and the 0027 Passport/appeal immutability guards passed.
+- The secret-safe mission matrix covers all 102 built-in mission definitions:
+  reference replay, incorrect answer, empty answer and syntax-error cases
+  have 0 matrix failures.
+- Exact-reference browser-bundle audit passed after production build.
+- Opt-in SQL/Parquet container suites passed 43 tests.
+- Superseding staging evidence: the existing Clerk development key is valid. Three dedicated test identities, staging organization and separate empty Neon database are configured. Real browser catalog and role smoke checks pass; full execution acceptance remains gated.
+
+See [V4 implementation status](ARENA_V4_IMPLEMENTATION_STATUS.md) and
+[V4 test report](ARENA_V4_TEST_REPORT.md). Execution fencing, isolated SQL,
+private grading candidate and workbench improvements are implemented locally.
+A separate staging project/database is being configured. Production remains
+unchanged and execution-disabled; full V4 and authenticated acceptance are incomplete.
+
+
+## Production schema recovery â€” 2026-12-06
 
 After the merged `main` deployment, the public catalog returned HTTP 500 while
 health returned 200. Read-only inspection of the Vercel marketplace Neon
@@ -27,7 +71,7 @@ availability, **not** the production execution release gate. The independent
 worker/security review and authenticated Clerk browser acceptance remain open;
 production evaluation remains disabled.
 
-## Arena V3 lab release audit — 2026-12-06
+## Arena V3 lab release audit â€” 2026-12-06
 
 Explicit lab release now records `CLEANUP_FAILED` if the physical cleanup
 adapter raises, returns a safe `LabCleanupFailed` error, and retains the active
@@ -38,7 +82,7 @@ source-pinned full backend regression passed: 849 collected, 841 passed,
 eight skipped, zero failures. This does not provide a production worker or
 satisfy the independent sandbox review gate.
 
-## Arena V3 sandbox cleanup hardening — 2026-12-06
+## Arena V3 sandbox cleanup hardening â€” 2026-12-06
 
 The isolated Docker runtime now attempts forced container removal even when
 stopping the Docker client raises an OS error. It fails closed in that case.
@@ -63,7 +107,7 @@ Its exact daemon cause remains unknown, and one successful retry does not
 close the production reliability review. Production execution remains gated
 on independent worker/security review and authorized Clerk browser acceptance.
 
-## Arena V3 100-mission development checkpoint — 2026-12-06
+## Arena V3 100-mission development checkpoint â€” 2026-12-06
 
 The development catalog now contains **100/100 new roadmap missions** (30 Easy,
 40 Medium, 30 Hard) plus the two preserved V1 missions. The 13 final Hard
@@ -119,7 +163,7 @@ Next: investigate the combined-load Docker cleanup timeout, obtain an
 independent sandbox review and authorized Clerk browser acceptance, then
 re-evaluate the production release gates.
 
-## Arena V3 continuation — 2026-12-06
+## Arena V3 continuation â€” 2026-12-06
 
 The development catalog contains **87/100 new missions**: all 30 Easy and 40
 Medium, six Hard bounded JSON simulations (h076, h077, h078, h080, h087,
@@ -165,7 +209,7 @@ Next eligible work: implement the remaining 13 Hard missions and their safe
 evaluator families, review the dedicated worker and lab broker for production,
 then complete real Clerk browser acceptance and operational release gates.
 
-## Verified competition and career continuation — 2026-12-06
+## Verified competition and career continuation â€” 2026-12-06
 
 The development catalog remains at **69/70 Easy and Medium additions** (30
 Easy, 39 Medium). The remaining m060 Parquet mission has a candidate isolated
@@ -211,7 +255,7 @@ matrix; independently review the worker isolation before Hard missions or
 production execution. Authenticated Clerk browser and PostgreSQL checks must
 run in authorized environments.
 
-## Phase 2 mission content and Phase 3 groundwork — 2026-12-05
+## Phase 2 mission content and Phase 3 groundwork â€” 2026-12-05
 
 From baseline `9e24b06`, the development catalog now contains 30 Easy and 39
 Medium additions, plus the two unchanged V1 missions (71 runnable development
@@ -284,7 +328,7 @@ Authenticated Clerk browser acceptance is also pending. Next: add the isolated
 Parquet artifact evaluator when its worker can be verified; production Hard
 labs wait on the reviewed isolation boundary.
 
-## Phase 1 authoring continuation — 2026-12-05
+## Phase 1 authoring continuation â€” 2026-12-05
 
 Added `/arena/authoring`, backed by the allowlisted authoring API, with a
 working definition editor, own drafts, independent review queue, explicit
@@ -334,7 +378,7 @@ deployment were not performed. The next eligible milestone is the remaining
 Phase 2 evaluator/outcome contract and verified Easy/Medium mission content,
 starting with `arena-e001` after its reference and adversarial matrix passes.
 
-## Phase A continuation — 2026-12-05
+## Phase A continuation â€” 2026-12-05
 
 The workbench now uses durable evaluation jobs and the Monaco SQL editor. Queue
 admission, owner-scoped polling/cancellation, retry leases and stale-worker fencing
@@ -357,7 +401,7 @@ production build and authenticated visual/browser acceptance were not rerun here
 Persistent mission publishing and the remaining Phase A gates are still outstanding.
 Earlier sections below are historical snapshots and may describe superseded behavior.
 
-## Release verification — 2026-12-04
+## Release verification â€” 2026-12-04
 
 - Local backend regression: 197 passed, 1 skipped. Ruff undefined-name check passed.
 - Frontend: 57 tests passed; lint passed with one existing pipeline graph warning; TypeScript and Next production build passed. Arena test isolation was fixed with per-test cleanup.
@@ -365,7 +409,7 @@ Earlier sections below are historical snapshots and may describe superseded beha
 - Existing production at `https://pylake.hellogaurav.me`: home, Academy, Arena, and API health returned 200; anonymous Arena missions returned 401. These are read-only smoke checks of the currently deployed version, not validation of this branch in production.
 - Arena V2 remains blocked from production assessment deployment by the gates in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## V2 audit and implementation manifest — 2026-12-04
+## V2 audit and implementation manifest â€” 2026-12-04
 
 **Milestone 1 is incomplete. Do not treat Arena as a verified or production-grade assessment.**
 
@@ -392,7 +436,7 @@ Changes in this slice: remove complete starter solutions, reject edits to comple
 
 Updated: 2026-12-03
 
-## Phase 1 — Arena Foundation
+## Phase 1 â€” Arena Foundation
 
 ### Implemented in this slice
 
@@ -413,13 +457,13 @@ Updated: 2026-12-03
 
 ### Verification
 
-- `backend: .venv\\Scripts\\python.exe -m pytest -q --basetemp .pytest-tmp-arena-final -p no:cacheprovider` — passed; three existing tests were skipped.
-- `backend: .venv\\Scripts\\python.exe -m pytest -q tests/test_arena_evaluation.py --basetemp .pytest-tmp-arena-api -p no:cacheprovider` — passed (8 tests), including authenticated lifecycle, reward idempotency, hint gating, and user isolation.
-- `backend: Alembic upgrade head` against a fresh in-memory SQLite database — passed through `20261203_0019`.
-- `frontend: npm.cmd run typecheck` — passed.
-- `frontend: npm.cmd run build` — passed; `/arena` is included as a dynamic route.
-- `frontend: npm.cmd run lint` — passed with zero errors. One pre-existing warning remains in `components/pipelines/pipeline-graph.tsx`.
-- `git diff --check` — passed.
+- `backend: .venv\\Scripts\\python.exe -m pytest -q --basetemp .pytest-tmp-arena-final -p no:cacheprovider` â€” passed; three existing tests were skipped.
+- `backend: .venv\\Scripts\\python.exe -m pytest -q tests/test_arena_evaluation.py --basetemp .pytest-tmp-arena-api -p no:cacheprovider` â€” passed (8 tests), including authenticated lifecycle, reward idempotency, hint gating, and user isolation.
+- `backend: Alembic upgrade head` against a fresh in-memory SQLite database â€” passed through `20261203_0019`.
+- `frontend: npm.cmd run typecheck` â€” passed.
+- `frontend: npm.cmd run build` â€” passed; `/arena` is included as a dynamic route.
+- `frontend: npm.cmd run lint` â€” passed with zero errors. One pre-existing warning remains in `components/pipelines/pipeline-graph.tsx`.
+- `git diff --check` â€” passed.
 
 ### Known limitations and next work
 

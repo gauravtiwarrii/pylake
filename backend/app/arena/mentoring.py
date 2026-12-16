@@ -18,7 +18,7 @@ from app.ai.engine import run_structured_task
 from app.api.dependencies import get_current_user
 from app.api.v1.workspaces import membership
 from app.arena.catalog import public_mission
-from app.arena.models import ArenaAttempt
+from app.arena.router import _lock_attempt, _ensure_idle, _audit
 from app.arena.versioning import mission_version
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -77,10 +77,11 @@ def mentor(
     db: DB,
     user: Learner,
 ):
-    attempt = db.query(ArenaAttempt).filter_by(id=attempt_id, user_id=user.id).first()
-    if attempt is None:
-        raise HTTPException(404, "Arena attempt not found.")
-    check_database_rate_limit(db, str(user.id), "arena_mentor", attempts=20)
+    attempt = _lock_attempt(db, user, attempt_id)
+    _ensure_idle(db, attempt.id)
+    check_database_rate_limit(db, str(user.id), "arena_mentor", attempts=20, commit=False)
+    _audit(db, attempt, "MENTOR_REQUESTED", mode=payload.mode)
+    db.commit()
     definition = mission_version(db, attempt.mission_slug, attempt.mission_version).definition
     published = public_mission(definition)
     course, lesson = _academy_lesson(published["category"])
@@ -96,7 +97,7 @@ def mentor(
              "question": "Which published requirement would you verify first?", "academy": academy}
     # Arena AI mentoring has no production approval yet; the published lesson
     # guide remains available without sending any context to a provider.
-    if get_settings().app_env == "production":
+    if get_settings().app_env.lower() not in {"local", "development", "test"}:
         return guide
     enrollment = db.query(Enrollment).filter_by(
         user_id=user.id, course=course["slug"], version=course["version"]

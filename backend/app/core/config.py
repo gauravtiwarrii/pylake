@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     clerk_jwks_url: str = ""
     clerk_authorized_party: str = ""
     arena_author_ids: str = ""
+    arena_staging_execution_enabled: bool = False
+    arena_staging_test_account_ids: str = ""
+    arena_staging_mission_slugs: str = ""
 
     ai_provider: str = "disabled"
     ai_base_url: str = ""

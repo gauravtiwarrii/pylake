@@ -20,7 +20,7 @@ def main():
     def alembic(*args):
         subprocess.run([sys.executable, "-m", "alembic", *args], check=True)
     alembic("upgrade", "head")
-    subprocess.run([sys.executable, "-m", "pytest", "tests/test_arena_integrity.py", "tests/test_arena_jobs.py", "tests/test_arena_competitions.py", "-q", "--tb=short", "-p", "no:cacheprovider"], check=True)
+    subprocess.run([sys.executable, "-m", "pytest", "tests/test_arena_integrity.py", "tests/test_arena_jobs.py", "tests/test_arena_v4_execution.py", "tests/test_arena_competitions.py", "-q", "--tb=short", "-p", "no:cacheprovider"], check=True)
     # Exercise rollback on the still-empty migrated schema. Append-only
     # evidence intentionally prevents downgrades once historical rows exist.
     alembic("downgrade", "20261204_0020")

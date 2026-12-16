@@ -1,0 +1,2557 @@
+{
+  "mission_count": 102,
+  "scope": "Secret-safe booleans and publication metadata; no answers or fixtures.",
+  "mission_status": "mixed_development_and_publication_records",
+  "records": [
+    {
+      "slug": "customer-retention-sql",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published"
+    },
+    {
+      "slug": "payment-duplicate-audit",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published"
+    },
+    {
+      "slug": "arena-e001",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e002",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e003",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e004",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e005",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e006",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e007",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e008",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e009",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e010",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e011",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e012",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e013",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e014",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e015",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e016",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e017",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e018",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e019",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e020",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e021",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e022",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e023",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e024",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e025",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e026",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e027",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e028",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e029",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-e030",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Junior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m031",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m032",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m033",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m034",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m035",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m036",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m037",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m038",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m039",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m040",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m041",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m042",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m043",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m044",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m046",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m047",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m048",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m049",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m050",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m051",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m052",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m053",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m054",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m055",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m056",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m057",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m062",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m063",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m064",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m067",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m068",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m069",
+      "evaluator_type": "sql-result-v2",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m045",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m058",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m059",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m061",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m065",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m066",
+      "evaluator_type": "pipeline-config-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m070",
+      "evaluator_type": "query-performance-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-m060",
+      "evaluator_type": "parquet-artifact-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h076",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h077",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h078",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h080",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h087",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h091",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h079",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h081",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h082",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h083",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h092",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h093",
+      "evaluator_type": "hard-pipeline-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h071",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h075",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h095",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h096",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h098",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h099",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h100",
+      "evaluator_type": "hard-capstone-v1",
+      "difficulty": "Senior Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h072",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h073",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h074",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h085",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h086",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h090",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h097",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h094",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h084",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h088",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    },
+    {
+      "slug": "arena-h089",
+      "evaluator_type": "isolated-sql-v1",
+      "difficulty": "Data Engineer",
+      "reference_answer_passed": true,
+      "incorrect_answer_rejected": true,
+      "empty_answer_rejected": true,
+      "syntax_error_rejected": true,
+      "verification_errors": {},
+      "public_protected_boundary": true,
+      "ranked_publication_eligible": false,
+      "ranked_publication_blockers": [
+        "fresh private assessment assets and independent security review required"
+      ],
+      "not_verified_by_this_matrix": [
+        "authenticated execution",
+        "dedicated hardcoded-sample and partial-solution attacks",
+        "independent hidden dataset variations",
+        "large datasets",
+        "timeouts",
+        "all schema/type mismatches",
+        "all null/duplicate edge cases"
+      ],
+      "publication_status": "published_development"
+    }
+  ]
+}

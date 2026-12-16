@@ -7,6 +7,7 @@ passed live-container verification. No artifact work runs in the API process.
 from __future__ import annotations
 
 import os
+from time import monotonic
 from pathlib import Path
 from typing import Literal
 
@@ -100,6 +101,7 @@ def _public_result(check: ArtifactCheck) -> tuple[list[str], list[list]]:
 
 
 def practice(_mission: dict, sql: str, *, tests: bool) -> dict:
+    started = monotonic()
     plan = parse_plan(sql)
     policy = _policy()
     check = _decode_check(run_sql(policy, {"plan": plan.model_dump(), "rows": PUBLIC_ROWS}))
@@ -113,7 +115,7 @@ def practice(_mission: dict, sql: str, *, tests: bool) -> dict:
                     "Public Parquet artifact created. Submit for protected validation.",
         "criteria": {"schema_ok": check.schema_ok, "rows_ok": check.rows_ok,
                      "statistics_ok": check.stats_ok} if tests else {},
-        "columns": columns, "rows": rows, "runtime_ms": 0, "xp_awarded": 0,
+        "columns": columns, "rows": rows, "runtime_ms": round((monotonic() - started) * 1000), "xp_awarded": 0,
     }).model_dump()
 
 

@@ -1,0 +1,11 @@
+FROM pylake-arena-test@sha256:9276899cecb98931b79e534cf4da38d10b3be93990c57c3fc4fc507d241e195e
+# Extract this verified CLI from docker:27-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c.
+# A local COPY avoids the damaged cross-stage snapshot left by disk exhaustion.
+COPY --chmod=755 arena_sandbox/docker-cli /usr/local/bin/docker
+RUN python -c "import hashlib; assert hashlib.sha256(open('/usr/local/bin/docker','rb').read()).hexdigest() == '242c7a8de606afba2acada7c7af00d77f92c3601678b2f3a60911b49a892c722'" && docker --version
+COPY app /app/app
+COPY arena_sandbox/seccomp-moby-docker-v29.9.3.json /app/seccomp.json
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_ENV=staging ARENA_WORKER_PROCESS=1 ARENA_SQL_EXECUTION_MODE=isolated
+USER 65532:65532
+HEALTHCHECK --interval=20s --timeout=5s --start-period=45s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9091/readyz', timeout=3)"
+CMD ["python", "-m", "app.arena.worker"]

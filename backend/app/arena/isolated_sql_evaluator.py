@@ -7,6 +7,7 @@ executes learner SQL. Production stays disabled pending independent review.
 from __future__ import annotations
 
 import os
+from time import monotonic
 import secrets
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -20,7 +21,8 @@ _slots = BoundedSemaphore(2)
 
 
 def _policy() -> SandboxPolicy:
-    if get_settings().app_env.lower() not in {"local", "development", "test"}:
+    from app.arena.execution_policy import worker_execution_allowed
+    if not worker_execution_allowed(get_settings()):
         raise SandboxUnavailable("Arena Hard SQL execution is disabled in production.")
     image = os.getenv("ARENA_SQL_SANDBOX_IMAGE", "")
     profile = os.getenv("ARENA_SQL_SECCOMP_PROFILE", "")
@@ -48,6 +50,7 @@ def _run(policy: SandboxPolicy, mission: dict, rows: dict[str, list[list]], sql:
 def practice(mission: dict, sql: str, *, tests: bool) -> dict:
     from app.arena.evaluator import _query
 
+    started = monotonic()
     query = _query(mission, sql)
     rows = {table["table"]: table["rows"] for table in mission["tables"]}
     columns, values = _run(_policy(), mission, rows, query)
@@ -60,7 +63,7 @@ def practice(mission: dict, sql: str, *, tests: bool) -> dict:
                      "Public practice checks failed. Review the business rules and output order.")
                     if tests else "Public example executed. Submit for protected validation.",
         "criteria": {"public_example": passed, "output_contract": contract} if tests else {},
-        "columns": columns, "rows": values[:200], "runtime_ms": 0, "xp_awarded": 0,
+        "columns": columns, "rows": values[:200], "runtime_ms": round((monotonic() - started) * 1000), "xp_awarded": 0,
     }
 
 

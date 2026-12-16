@@ -141,8 +141,14 @@ def public_mission(mission: dict) -> dict:
     allowed = {"slug", "version", "title", "category", "difficulty", "difficulty_rank",
                "estimated_minutes", "xp_reward", "summary", "business_context",
                "problem_statement", "requirements", "acceptance_criteria",
-               "resource_constraints", "table", "columns", "rows", "tables", "starter_code", "xp_policy", "evaluator_type"}
-    return {key: deepcopy(value) for key, value in mission.items() if key in allowed}
+               "resource_constraints", "table", "columns", "rows", "tables", "starter_code", "xp_policy", "evaluator_type",
+               "public_cases", "output_ordered", "numeric_tolerance"}
+    result = {key: deepcopy(value) for key, value in mission.items() if key in allowed}
+    if "public_cases" in result:
+        result["public_cases"] = [{key: deepcopy(value) for key, value in case.items()
+                                   if key in {"rows", "expected_rows"}}
+                                  for case in result["public_cases"] if isinstance(case, dict)]
+    return result
 
 
 def get_mission(slug: str) -> dict | None:

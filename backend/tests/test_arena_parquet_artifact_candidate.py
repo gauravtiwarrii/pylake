@@ -219,8 +219,9 @@ def test_actual_container_cancellation_timeout_and_cleanup(real_container_policy
     def capture_events(sink):
         return lambda event, name: sink.append((event, name))
 
+    checks = iter([False, True])
     for exception, changed_policy, cancelled in (
-        (SandboxCancelled, policy, lambda: True),
+        (SandboxCancelled, policy, lambda: next(checks, True)),
         (SandboxDeadline, SandboxPolicy(
             image=policy.image, seccomp_profile=policy.seccomp_profile, timeout_seconds=0.001
         ), lambda: False),

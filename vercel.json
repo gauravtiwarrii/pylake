@@ -23,5 +23,10 @@
         "service": "frontend"
       }
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "arena-v4-execution-hardening": false
+    }
+  }
 }
