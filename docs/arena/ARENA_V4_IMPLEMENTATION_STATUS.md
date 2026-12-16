@@ -2,6 +2,8 @@
 
 Updated 2026-12-16. Local candidate, not production-ready. Production remains unchanged and execution-disabled.
 
+Latest state: Docker Desktop cannot start after C: disk exhaustion; local worker execution is currently unavailable. The stricter matrix retains 11 infrastructure failures and the new disposable restore check has not run successfully. Combined matrix/policy regressions pass 15 tests. Recover host capacity before resuming container acceptance. The successful execution/load evidence below predates this interruption.
+
 Controlled staging update: the authorized Docker Desktop Linux worker now serves two verified SQL missions for three allowlisted test accounts. Real browser run/test/submit, grading, history, XP, cancellation, ownership, and SIGKILL/lease recovery passed. See ARENA_V4_STAGING_WORKER.md. The staging branch's December 23 expiration was removed on its verified free plan. Full author/admin publishing and catalog-wide execution acceptance remain incomplete.
 
 | Area | Implemented and locally verified | Remaining |

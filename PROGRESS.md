@@ -41,7 +41,20 @@ All 12 previously skipped container tests ran. Ten focused staging policy cases
 also passed. The new Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` is assigned to the
 staging domain. Authenticated checks passed for private-key exclusion from all
 102 catalog entries, disabled controls on unapproved missions and learner
-authoring denial. Bounded two-client load testing is in progress.
+authoring denial. Bounded two-client load completed 30/30 public runs with zero
+job/client failures over 7.63 minutes: 3.93 jobs/minute, end-to-end p95 32.978s,
+execution p95 6.8s, maximum sampled controller memory 98.79 MiB. These limited
+measurements do not establish production capacity; see the load test report.
+
+Follow-up: hardened the matrix so infrastructure exceptions cannot count as
+successful rejection; the combined matrix/staging-policy suite passes 15 tests.
+The rerun retained 11 unavailable runtime failures after Docker/C: disk exhaustion.
+Added a disposable PostgreSQL dump/restore check for exact rows, constraints,
+indexes, triggers and immutable evidence, but execution is blocked by Docker
+startup/disk I/O failure. The runner can reuse a pinned dependency image with
+current source read-only. Local worker readiness is currently unavailable;
+host capacity intervention was requested. Database volumes and production
+resources were not modified.
 
 Details: [V4 status](docs/arena/ARENA_V4_IMPLEMENTATION_STATUS.md),
 [test report](docs/arena/ARENA_V4_TEST_REPORT.md),

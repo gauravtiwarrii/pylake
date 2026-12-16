@@ -11,6 +11,8 @@ creates a random disposable PostgreSQL container/network, runs migrations and
 concurrency/evidence checks, then removes its own resources. It opens no host
 database port and does not read an existing production database URL.
 
+The runner now also attempts a custom-format dump/restore into a second disposable database, comparing exact public-table contents and checking restored constraints, indexes, triggers and submission immutability. This addition is **not yet validated** because disk exhaustion prevented the test image build. To avoid rebuilding dependencies, pass `--image pylake-arena-test@sha256:9276899cecb98931b79e534cf4da38d10b3be93990c57c3fc4fc507d241e195e`; current app/test/migration sources are mounted read-only and `.env` files are not mounted. Recover Docker host capacity first. This synthetic check does not replace a fresh staging backup/restore test.
+
 Build SQL from `backend/` with a reviewed digest-pinned Python base:
 
 ```powershell
@@ -73,7 +75,7 @@ monitoring ownership and user production approval remain mandatory.
 
 - URL: https://staging-pylake.hellogaurav.me (separate Vercel project `pylake-arena-staging`).
 - Vercel project ID: `prj_Epf1RoenuagVyqOKT5aSBxnzAjXp`.
-- Verified Preview: `dpl_2HABXQzNPNqWanM3xHB6BfBerzZu`; authenticated storage and Arena smoke passed through the staging domain.
+- Current Preview: `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL`; controlled execution and authenticated boundary checks are documented in the V4 test report. The earlier `dpl_2HABXQzNPNqWanM3xHB6BfBerzZu` passed storage and disabled-execution smoke acceptance.
 - Neon project: `old-breeze-96513440`; schema-only branch `br-calm-wave-bb9lemtg`, named `arena-v4-staging-20261216`.
 - The former **2026-12-23 18:00 UTC** branch expiration was removed on December 16 after verifying the free plan; no paid renewal. See ARENA_V4_STAGING_INFRASTRUCTURE.md for retention and quota limits.
 - Separate empty database/login `arena_v4_staging` migrated through 0027. Zero users verified before seeding three synthetic test profiles. The durable job queue is in this database.
@@ -87,3 +89,5 @@ monitoring ownership and user production approval remain mandatory.
 For future staging releases, use the explicit staging project ID and `--environment preview`, inspect readiness, then assign only `staging-pylake.hellogaurav.me`. Never promote this branch on the original PyLake production project. The branch has Git automatic deployment disabled in vercel.json to prevent unsafe inherited Preview variables in the original project.
 
 Authenticated smoke tests: from frontend, run `node scripts/arena-staging-acceptance.mjs` with `CLERK_SECRET_KEY` injected securely and `ARENA_TEST_ACCOUNTS_FILE` pointing to an ignored JSON map of learner/author/admin IDs and organization IDs. No secrets are command-line arguments. The script uses Clerk's supported short-lived test sign-in tickets and real API responses. It intentionally expects execution to remain disabled and cannot certify grading or worker readiness.
+
+For the current controlled-execution Preview (`dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL`), use `arena-staging-execution.mjs`, `arena-staging-boundaries.mjs`, and the bounded `arena-staging-load.mjs` instead of the disabled-execution baseline. The shared client reads dedicated identities from ignored `backend/.test-tmp/staging-users.json` and requires an injected Clerk test secret. `arena-staging-recovery.mjs` deliberately kills and restarts the named local staging worker; run it only during an acceptance window with no unrelated queued work. See ARENA_V4_STAGING_WORKER.md for isolation, admission and rollback details.

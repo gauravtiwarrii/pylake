@@ -1,5 +1,7 @@
 # Arena V4 release checklist
 
+Latest blocker: Docker Desktop cannot start with C: nearly full. The local staging worker is offline, the current matrix contains 11 infrastructure failures, and the new disposable backup/restore check is unverified. Recover host capacity and rerun these checks before treating staging execution as available.
+
 - [ ] Independent security review of dedicated host, runtime, images and seccomp.
 - [ ] Approved dedicated Linux infrastructure and cost.
 - [ ] Fresh private assessment variants and private asset delivery/recovery.
@@ -32,6 +34,7 @@ Controlled execution follow-up (2026-12-16):
 - [x] Real browser Run Code, Run Tests and Submit Solution completed through the worker; score, XP, immutable replay, cancellation and cross-owner denial verified.
 - [x] Actual worker SIGKILL/restart recovered an expired claim without a duplicate submission.
 - [x] Final all-container backend regression: 889 passed, 1 live-provider opt-in skip, zero failures/errors. All 12 prior container skips executed.
-- [ ] Bounded sustained load metrics are pending; earlier smoke timings do not substitute for this run.
+- [x] Bounded two-client load: 30/30 public runs, zero failures, 3.93 jobs/minute; latency percentiles and controller resources recorded.
+- [ ] Production capacity, hidden-test/submission soak and latency targets remain unverified; staging end-to-end p95 was 32.978 seconds.
 - [ ] Durable isolated author-validation workflow remains unimplemented; staging approval/publication stays disabled.
 - [ ] Local on-demand worker acceptance does not establish dedicated production hosting, independent review or production capacity.

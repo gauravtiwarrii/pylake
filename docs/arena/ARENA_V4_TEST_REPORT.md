@@ -2,6 +2,14 @@
 
 Executed locally and on isolated staging on 2026-12-16 against the working V4 branch. These are engineering checks and limited authenticated smoke acceptance, not independent security review or full workflow acceptance.
 
+## Latest verification interruption
+
+After the successful regression/load runs below, Docker Desktop became unavailable and C: filled again (approximately 0.19 GiB free after moving disposable updater cache). Docker reports that it cannot start. The staging worker is therefore unavailable; admission requires a fresh heartbeat and fails closed after its expiry. No production deployment or database volume was changed.
+
+The stricter mission-matrix rerun recorded **11 infrastructure failures** (`ExecutionUnavailable` on reference checks) among 102 definitions. The current JSON preserves these failures; earlier zero-failure runs do not replace them. Five focused matrix tests verify that unavailable runtimes, timeouts and unexpected exceptions cannot count as correct answer rejection. Error output includes exception class names only. The combined matrix/staging-policy focused suite passed all 15 tests.
+
+A new disposable PostgreSQL dump/restore check was implemented but **has not passed**: the first run could not connect to Docker, and the second test-image build failed with disk-related I/O errors before the restore phase. The runner now supports reusing an existing digest-pinned dependency image with current source mounted read-only, avoiding a fresh dependency build. Python compilation passed; real restore assertions remain pending. Existing successful migration/concurrency evidence below does not constitute a successful backup restore.
+
 ## Controlled execution follow-up
 
 Preview `dpl_8T4tWMK69S7K6ednYGPJKCuFAuyS` enabled only two verified SQL missions for three dedicated test identities after a real learner-container isolation probe and worker readiness passed. The browser's actual Run Code, Run Tests and Submit Solution controls completed through the isolated worker and displayed genuine feedback. Correct submission score=100, XP=120, one immutable submission on replay; incorrect/syntax/empty scores=0. Cancellation and author/admin cross-owner job 404 checks passed. Observed browser job waits: run 18,999 ms, tests 14,540 ms, submit 22,930 ms. These few measurements are not sustained-load percentiles.
@@ -10,7 +18,9 @@ Actual worker SIGKILL/restart: expired claim reclaimed, tries=2, real SQL timeou
 
 The first new all-container full regression was interrupted after failures under host resource pressure; it is not a passing result. The clean serial rerun identified a settings-injection regression in the evaluator gate. Passing the evaluator's active settings into the shared policy fixed it. The final all-container suite passed **889 tests, with 1 skip and zero failures/errors**, in 732.396 seconds. All 12 previously skipped SQL/Parquet/container checks ran. The remaining skip is `test_configured_provider_returns_profile_plan`, an opt-in live AI-provider call; no paid provider call was made. The focused staging admission suite also passed all 10 cases. Frontend 85 tests and the build passed after the staging mission-control UI change.
 
-Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` built successfully and was assigned to the staging domain after the full regression passed. It includes mission-specific disabled controls for unapproved missions. Bounded load and authenticated post-deployment boundary checks are tracked separately below when executed.
+Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` built successfully and was assigned to the staging domain after the full regression passed. Authenticated post-deployment checks passed for private-key exclusion from all 102 catalog entries, disabled execution buttons on an unapproved mission and learner authoring denial.
+
+Bounded load passed 30/30 public-run jobs with two real authenticated clients, zero job/client failures, 457,951 ms total duration and 3.93 jobs/minute. End-to-end p95/p99 were 32,978/33,865 ms; execution p95/p99 were 6,800/8,011 ms. Forty-six controller resource samples had no collection errors. See ARENA_V4_LOAD_TEST_REPORT.md for methodology, full percentiles and limitations; this does not establish production capacity.
 
 | Check | Result |
 | --- | --- |
@@ -29,7 +39,7 @@ Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` built successfully and was assigned t
 | 102-mission secret-safe grading matrix | 0 matrix failures across reference, incorrect, empty and syntax cases |
 | Opt-in SQL/Parquet container suites | 43 passed |
 | Browser exact-reference bundle scan | Passed; no exact known reference of at least 24 characters found |
-| Authenticated Clerk browser smoke | Three real staging Clerk sessions: catalog 102, learner authoring denied, author/reviewer allowed, private catalog keys absent; execution disabled |
+| Initial authenticated Clerk browser smoke | Three real staging Clerk sessions: catalog 102, learner authoring denied, author/reviewer allowed, private catalog keys absent; execution was disabled for this baseline |
 | Authenticated saved work and ownership | Attempt creation 201, save 200, restored SQL verified; author/admin access to learner attempt 404 |
 | Authenticated execution gates | Queue and direct submission return 503; learner XP remains zero |
 | Mobile browser geometry | No document overflow at 390px; dedicated workbench action stays in viewport |
@@ -42,7 +52,7 @@ Preview `dpl_9sd1xDrRua3Rh9XLkh43Pu6JLCsL` built successfully and was assigned t
 | Built browser assets | 57 JavaScript/source-map files; no exact known built-in references of at least 24 characters |
 | Final backend with containers enabled | Passed; only the opt-in live AI provider smoke remains skipped |
 
-The latest full regression began before the final iterative matching change; the separate focused run covers that change and its new duplicate-heavy test. The 13 full-run skips require explicitly configured real containers or a live AI provider; separately recorded container runs remain distinct evidence. The browser scan does not prove semantic non-leakage, protection of historically published solutions, or absence from every authenticated API path.
+The final 890-test collection includes the iterative matching change and its duplicate-heavy regression, together with all available real-container opt-ins. Only the live AI-provider smoke remains skipped. The browser scan does not prove semantic non-leakage, protection of historically published solutions, or absence from every authenticated API path.
 
 Earlier failed checks were retained as diagnostics: a cancellation fixture needed a preflight-to-inflight transition; a stress query hit the memory limit before its timer. The replacement bounded-memory query reached the real interrupt deadline and cleanup passed. Neither earlier failure was counted as passing acceptance.
 

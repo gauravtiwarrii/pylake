@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.arena.catalog import MISSIONS
+from app.arena.catalog import MISSIONS, public_mission
 from app.arena import evaluator
 
 
@@ -44,6 +44,20 @@ def wrong_answer(mission: dict) -> str:
 def result_for(mission: dict) -> dict:
     slug = mission["slug"]
     evaluator_type = mission.get("evaluator_type", "sql-result-v2")
+    errors = {}
+
+    def rejected(label, content):
+        try:
+            result = evaluator.evaluate(slug, content, seed="matrix-fixed",
+                                        mission=mission, evaluator_version=evaluator_type)
+            return result.get("passed") is False
+        except evaluator.ExecutionUnavailable as error:
+            errors[label] = type(error).__name__
+        except evaluator.EvaluationError:
+            return True
+        except Exception as error:
+            errors[label] = type(error).__name__
+        return False
     try:
         answer = answer_for(mission)
         correct = evaluator.evaluate(
@@ -54,49 +68,39 @@ def result_for(mission: dict) -> dict:
             evaluator_version=evaluator_type,
         )
     except Exception as error:
+        errors["reference"] = type(error).__name__
         correct = {"passed": False, "error": type(error).__name__}
-    try:
-        incorrect = evaluator.evaluate(
-            slug,
-            wrong_answer(mission),
-            seed="matrix-fixed",
-            mission=mission,
-            evaluator_version=evaluator_type,
-        )
-    except Exception as error:
-        incorrect = {"passed": False, "error": type(error).__name__}
-    try:
-        evaluator.evaluate(
-            slug,
-            "",
-            seed="matrix-fixed",
-            mission=mission,
-            evaluator_version=evaluator_type,
-        )
-        empty_passed = True
-    except Exception:
-        empty_passed = False
-    try:
-        evaluator.evaluate(
-            slug,
-            "SELEC 1",
-            seed="matrix-fixed",
-            mission=mission,
-            evaluator_version=evaluator_type,
-        )
-        syntax_passed = True
-    except Exception:
-        syntax_passed = False
+    incorrect_rejected = rejected("incorrect", wrong_answer(mission))
+    empty_rejected = rejected("empty", "")
+    syntax_rejected = rejected("syntax", "SELEC 1")
     return {
         "slug": slug,
         "evaluator_type": evaluator_type,
         "difficulty": mission["difficulty"],
         "reference_answer_passed": bool(correct.get("passed") is True),
-        "incorrect_answer_rejected": bool(incorrect.get("passed") is not True),
-        "empty_answer_rejected": not empty_passed,
-        "syntax_error_rejected": not syntax_passed,
-        "public_protected_boundary": True,
+        "incorrect_answer_rejected": incorrect_rejected,
+        "empty_answer_rejected": empty_rejected,
+        "syntax_error_rejected": syntax_rejected,
+        "verification_errors": errors,
+        "public_protected_boundary": not contains_private_key(public_mission(mission)),
+        "ranked_publication_eligible": False,
+        "ranked_publication_blockers": ["fresh private assessment assets and independent security review required"],
+        "not_verified_by_this_matrix": [
+            "authenticated execution", "dedicated hardcoded-sample and partial-solution attacks",
+            "independent hidden dataset variations", "large datasets", "timeouts",
+            "all schema/type mismatches", "all null/duplicate edge cases",
+        ],
     }
+
+
+def contains_private_key(value):
+    forbidden = {'reference_sql', 'reference_config', 'reference_plan', 'protected_cases',
+                 'grading_asset_sha256', 'evaluation_seed', 'hint_levels'}
+    if isinstance(value, dict):
+        return any(key in forbidden or contains_private_key(child) for key, child in value.items())
+    if isinstance(value, list):
+        return any(contains_private_key(child) for child in value)
+    return False
 
 
 def publication_status(manifest: dict, slug: str) -> str:
@@ -121,6 +125,8 @@ def main() -> None:
         record = result_for(mission)
         record["publication_status"] = publication_status(manifest, mission["slug"])
         records.append(record)
+        if len(records) % 10 == 0:
+            print(f"Checked {len(records)}/{len(MISSIONS)} mission definitions.", flush=True)
     report = {
         "mission_count": len(records),
         "scope": "Secret-safe booleans and publication metadata; no answers or fixtures.",
@@ -136,6 +142,7 @@ def main() -> None:
             and record["incorrect_answer_rejected"]
             and record["empty_answer_rejected"]
             and record["syntax_error_rejected"]
+            and record["public_protected_boundary"]
         )
     ]
     print(
