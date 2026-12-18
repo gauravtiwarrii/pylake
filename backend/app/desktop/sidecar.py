@@ -195,6 +195,7 @@ def create_app(root: Path, token: str) -> FastAPI:
         output_dir = directory / "datasets"
         output_dir.mkdir(exist_ok=True)
         output = output_dir / f"{dataset_id}.parquet"
+        pending_output = output_dir / f".{dataset_id}.partial"
         fd, staged_name = tempfile.mkstemp(prefix="import-", suffix=suffix, dir=directory)
         os.close(fd)
         staged = Path(staged_name)
@@ -217,9 +218,10 @@ def create_app(root: Path, token: str) -> FastAPI:
                 schema = inspect_file(staged, file_format)
                 if suffix == ".csv":
                     separator = detect_delimiter(signature)
-                    pl.scan_csv(staged, separator=separator).sink_parquet(output, compression="snappy")
+                    pl.scan_csv(staged, separator=separator).sink_parquet(pending_output, compression="snappy")
                 else:
-                    shutil.copyfile(staged, output)
+                    shutil.copyfile(staged, pending_output)
+                os.replace(pending_output, output)
             except (ValueError, OSError, pl.exceptions.PolarsError) as error:
                 raise HTTPException(400, "Unable to import dataset") from error
             # The catalog row is published only after the Parquet object exists.
@@ -231,6 +233,7 @@ def create_app(root: Path, token: str) -> FastAPI:
                     raise HTTPException(409, "A dataset with this name already exists") from error
             return {"id": dataset_id, "name": Path(name).stem, "source_format": file_format, "schema": schema}
         except Exception:
+            pending_output.unlink(missing_ok=True)
             output.unlink(missing_ok=True)
             raise
         finally:

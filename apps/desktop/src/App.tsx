@@ -13,9 +13,20 @@ const sections: Section[] = ["Home", "Workspaces", "Data Explorer", "Lakehouse",
 const available = new Set<Section>(["Home", "Workspaces", "Data Explorer", "SQL Studio", "Settings"]);
 const preference = (key: string, fallback: string) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+function readTabs(): Tab[] {
+  try {
+    const value: unknown = JSON.parse(preference("pylake.desktop.sql.tabs", "[]"));
+    if (Array.isArray(value) && value.length && value.length <= 20 && value.every(item => typeof item.id === "number" && typeof item.name === "string" && typeof item.sql === "string")) return value;
+  } catch { /* use starter query */ }
+  return [{ id: 1, name: "Query 1", sql: "SELECT * FROM orders LIMIT 100;" }];
+}
 
 function Table({ result }: { result: Result }) {
-  return <div className="table-wrap" role="region" aria-label="Query results" tabIndex={0}><table><thead><tr>{result.columns.map(column => <th key={column.name} title={column.type}>{column.name}<small>{column.type}</small></th>)}</tr></thead><tbody>{result.rows.map((row, index) => <tr key={index}>{result.columns.map(column => <td key={column.name}>{row[column.name] == null ? <em>NULL</em> : String(row[column.name])}</td>)}</tr>)}</tbody></table></div>;
+  const [scrollTop, setScrollTop] = useState(0);
+  const rowHeight = 38;
+  const start = Math.max(0, Math.floor(scrollTop / rowHeight) - 5);
+  const end = Math.min(result.rows.length, start + 24);
+  return <div className="table-wrap" role="region" aria-label="Query results" tabIndex={0} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}><table><thead><tr>{result.columns.map(column => <th key={column.name} title={column.type}>{column.name}<small>{column.type}</small></th>)}</tr></thead><tbody><tr aria-hidden="true"><td colSpan={result.columns.length} style={{ height: start * rowHeight, padding: 0, border: 0 }} /></tr>{result.rows.slice(start, end).map((row, offset) => <tr key={start + offset}>{result.columns.map(column => <td key={column.name}>{row[column.name] == null ? <em>NULL</em> : String(row[column.name])}</td>)}</tr>)}<tr aria-hidden="true"><td colSpan={result.columns.length} style={{ height: (result.rows.length - end) * rowHeight, padding: 0, border: 0 }} /></tr></tbody></table></div>;
 }
 
 export function App() {
@@ -31,8 +42,10 @@ export function App() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [datasetId, setDatasetId] = useState("");
   const [preview, setPreview] = useState<Result | null>(null);
-  const [tabs, setTabs] = useState<Tab[]>([{ id: 1, name: "Query 1", sql: "SELECT * FROM orders LIMIT 100;" }]);
-  const [tabId, setTabId] = useState(1);
+  const [tabs, setTabs] = useState<Tab[]>(readTabs);
+  const [tabId, setTabId] = useState(() => readTabs()[0].id);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [lastExecutedSql, setLastExecutedSql] = useState("");
   const [history, setHistory] = useState<History[]>([]);
@@ -43,6 +56,15 @@ export function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("pylake.desktop.theme", theme); } catch { /* optional */ } }, [theme]);
   useEffect(() => { try { localStorage.setItem("pylake.desktop.workspace", workspaceId); } catch { /* optional */ } }, [workspaceId]);
+  useEffect(() => { try { localStorage.setItem("pylake.desktop.sql.tabs", JSON.stringify(tabs)); } catch { /* optional */ } }, [tabs]);
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPaletteOpen(true); }
+      if (event.key === "Escape") setPaletteOpen(false);
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, []);
   useEffect(() => {
     let active = true;
     const check = async () => {
@@ -115,6 +137,7 @@ export function App() {
   const schema = selected ? JSON.parse(selected.schema_json) as { columns: { name: string; type: string; nullable: boolean }[]; row_count: number } : null;
 
   return <div className="desktop"><a className="skip" href="#main">Skip to content</a>
+    {paletteOpen && <div className="palette-backdrop" onClick={() => setPaletteOpen(false)}><div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onClick={event => event.stopPropagation()}><input autoFocus aria-label="Search commands" placeholder="Go to…" value={paletteQuery} onChange={event => setPaletteQuery(event.target.value)}/><div>{sections.filter(item => item.toLowerCase().includes(paletteQuery.toLowerCase())).map(item => <button key={item} onClick={() => { setSection(item); setPaletteOpen(false); setPaletteQuery(""); }}>{item}</button>)}</div></div></div>}
     <aside className={collapsed ? "sidebar collapsed" : "sidebar"} aria-label="Main navigation">
       <div className="brand"><svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><path d="M20 2 37 13 20 38 3 13Z" fill="#5F548B"/><path d="m20 2 5 11H3Z" fill="#D4CFFC"/><path d="m20 2 17 11H25Z" fill="#9082C3"/><path d="m3 13 12 2 5 23Z" fill="#8276BB"/><path d="m15 15 10-2-5 25Z" fill="#B5A7F3"/><path d="m25 13 12 0-17 25Z" fill="#51456F"/></svg>{!collapsed && <strong>PyLake <span>Desktop</span></strong>}</div>
       <nav>{sections.map(item => <button key={item} type="button" className={section === item ? "active" : ""} onClick={() => { setSection(item); setError(""); }} title={collapsed ? item : undefined} aria-current={section === item ? "page" : undefined}><span className="nav-dot" aria-hidden="true"/>{!collapsed && item}</button>)}</nav>

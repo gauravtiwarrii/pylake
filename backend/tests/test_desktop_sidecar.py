@@ -77,3 +77,22 @@ def test_rejects_traversal_and_duplicate_names(tmp_path: Path):
                        files={"file": ("../escape.csv", b"id\n1\n", "text/csv")}).status_code == 400
     assert client.post(url, headers=headers,
                        files={"file": ("bad.parquet", b"not parquet", "application/octet-stream")}).status_code == 400
+    assert client.post(url, headers=headers,
+                       files={"file": ("archive.zip", b"PK\x03\x04", "application/zip")}).status_code == 415
+
+
+def test_bounded_large_import_and_export(tmp_path: Path):
+    client = TestClient(create_app(tmp_path, "s" * 40))
+    headers = {"X-PyLake-Session": "s" * 40}
+    workspace_id = client.post("/workspaces", headers=headers, json={"name": "Large lab"}).json()["id"]
+    rows = b"id,amount\n" + b"".join(f"{index},{index % 7}\n".encode() for index in range(100_000))
+    imported = client.post(f"/workspaces/{workspace_id}/datasets", headers=headers,
+                           files={"file": ("large.csv", rows, "text/csv")})
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["schema"]["row_count"] == 100_000
+    result = client.post(f"/workspaces/{workspace_id}/sql", headers=headers,
+                         json={"sql": "SELECT count(*) AS n FROM large"})
+    assert result.json()["rows"] == [{"n": 100_000}]
+    export = client.post(f"/workspaces/{workspace_id}/sql/export", headers=headers,
+                         json={"sql": "SELECT * FROM large", "format": "csv"})
+    assert export.status_code == 409

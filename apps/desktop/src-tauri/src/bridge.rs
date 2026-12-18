@@ -10,7 +10,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::{Manager, State};
+use tauri::State;
 
 #[derive(Default)]
 struct Status { port: Option<u16>, token: String, error: Option<String> }
