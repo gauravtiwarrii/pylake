@@ -176,3 +176,72 @@ jobs:
           }
           if (Test-Path -LiteralPath $binary.FullName) { throw 'Uninstall left the desktop executable installed' }
           if (-not (Test-Path -LiteralPath $catalog) -or -not (Test-Path -LiteralPath $sentinel)) { throw 'Uninstall deleted user data' }
+
+  installed-visual:
+    needs: windows-candidate
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: candidate
+      - name: Capture installed PyLake Desktop window
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WindowRect { [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr handle, out Rect rect); }'
+          $installer = Get-Item -LiteralPath candidate/nsis/PyLake-Desktop-Setup.exe
+          $manifest = Get-Content candidate/release-manifest.json -Raw | ConvertFrom-Json
+          $record = $manifest | Where-Object { $_.file_name -eq $installer.Name } | Select-Object -First 1
+          if (-not $record -or $installer.Length -ne $record.file_size -or (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash -ne $record.sha256) {
+            throw 'Downloaded setup does not match the candidate manifest'
+          }
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopVisual'
+          $app = $null
+          try {
+            $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
+            if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+            $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
+            if (-not $binary) { throw 'Installed desktop executable missing' }
+            $app = Start-Process -FilePath $binary.FullName -PassThru
+            $rect = New-Object WindowRect+Rect
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop exited: $($app.ExitCode)" }
+              $sidecar = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1
+              if ($sidecar -and $app.MainWindowHandle -ne [IntPtr]::Zero -and [WindowRect]::GetWindowRect($app.MainWindowHandle, [ref]$rect)) {
+                if ($rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top) { $ready = $true; break }
+              }
+            }
+            if (-not $ready) { throw 'Installed app did not expose a visible window and sidecar' }
+            Start-Sleep -Seconds 3
+            $width = $rect.Right - $rect.Left
+            $height = $rect.Bottom - $rect.Top
+            $bitmap = [System.Drawing.Bitmap]::new($width, $height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+              $bitmap.Save((Join-Path $env:GITHUB_WORKSPACE 'desktop-installed.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+            }
+            Write-Output "Captured installed window ${width}x${height} with sidecar PID $($sidecar.ProcessId)"
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uninstaller) { Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -WindowStyle Hidden }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pylake-desktop-installed-window
+          path: desktop-installed.png
+          if-no-files-found: ignore
