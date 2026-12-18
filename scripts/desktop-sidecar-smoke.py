@@ -72,7 +72,12 @@ def main(executable: Path | None) -> None:
                 base + f"/workspaces/{workspace_id}/datasets", data=payload,
                 headers={**headers, "Content-Type": f"multipart/form-data; boundary={boundary}"}, method="POST")
             with urllib.request.urlopen(upload, timeout=30) as response:
-                assert json.load(response)["schema"]["row_count"] == 2
+                dataset = json.load(response)
+                assert dataset["schema"]["row_count"] == 2
+            preview = urllib.request.Request(
+                base + f"/workspaces/{workspace_id}/datasets/{dataset['id']}/preview", headers=headers)
+            with urllib.request.urlopen(preview, timeout=30) as response:
+                assert json.load(response)["returned_rows"] == 2
             query = urllib.request.Request(
                 base + f"/workspaces/{workspace_id}/sql", data=json.dumps({"sql": "SELECT sum(amount) AS total FROM orders"}).encode(),
                 headers={**headers, "Content-Type": "application/json"}, method="POST")
@@ -81,6 +86,17 @@ def main(executable: Path | None) -> None:
                     assert json.load(response)["rows"] == [{"total": 30}]
             except urllib.error.HTTPError as error:
                 raise AssertionError(f"Packaged SQL failed: {error.read()[:500]!r}") from error
+            for format in ("csv", "parquet"):
+                export = urllib.request.Request(
+                    base + f"/workspaces/{workspace_id}/sql/export",
+                    data=json.dumps({"sql": "SELECT sum(amount) AS total FROM orders", "format": format}).encode(),
+                    headers={**headers, "Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(export, timeout=30) as response:
+                    data = response.read()
+                    assert b"30" in data if format == "csv" else data.startswith(b"PAR1") and data.endswith(b"PAR1")
+            history = urllib.request.Request(base + f"/workspaces/{workspace_id}/sql/history", headers=headers)
+            with urllib.request.urlopen(history, timeout=10) as response:
+                assert json.load(response)[0]["sql_text"] == "SELECT sum(amount) AS total FROM orders"
         finally:
             stop(process)
 
