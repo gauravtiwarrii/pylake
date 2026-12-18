@@ -96,3 +96,30 @@ def test_bounded_large_import_and_export(tmp_path: Path):
     export = client.post(f"/workspaces/{workspace_id}/sql/export", headers=headers,
                          json={"sql": "SELECT * FROM large", "format": "csv"})
     assert export.status_code == 409
+
+
+def test_workspace_isolation_and_restricted_sql(tmp_path: Path):
+    client = TestClient(create_app(tmp_path, "a" * 40))
+    headers = {"X-PyLake-Session": "a" * 40}
+    first = client.post("/workspaces", headers=headers, json={"name": "First"}).json()["id"]
+    second = client.post("/workspaces", headers=headers, json={"name": "Second"}).json()["id"]
+    imported = client.post(
+        f"/workspaces/{first}/datasets", headers=headers,
+        files={"file": ("private.csv", b"id,value\n1,secret\n", "text/csv")},
+    )
+    assert imported.status_code == 201, imported.text
+    dataset_id = imported.json()["id"]
+
+    assert client.get(f"/workspaces/{second}/datasets/{dataset_id}/preview", headers=headers).status_code == 404
+    assert client.post(f"/workspaces/{second}/sql", headers=headers,
+                       json={"sql": "SELECT * FROM private"}).status_code == 400
+    for sql in (
+        "DELETE FROM private",
+        "COPY private TO 'outside.csv'",
+        "ATTACH 'outside.db' AS other",
+        "SELECT * FROM read_csv('outside.csv')",
+    ):
+        response = client.post(f"/workspaces/{first}/sql", headers=headers, json={"sql": sql})
+        assert response.status_code == 400, (sql, response.text)
+    assert client.get(f"/workspaces/{first}/datasets/{dataset_id}/preview",
+                      headers={"X-PyLake-Session": "wrong"}).status_code == 401
