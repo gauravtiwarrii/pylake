@@ -75,3 +75,53 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi
             apps/desktop/src-tauri/target/release/bundle/SHA256SUMS.txt
           if-no-files-found: error
+
+  installed-smoke:
+    needs: windows-candidate
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: candidate
+      - name: Install, launch, and uninstall candidate
+        run: |
+          $installer = Get-ChildItem candidate/nsis -Filter '*setup.exe' -File | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS candidate missing' }
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopSmoke'
+          $app = $null
+          try {
+            $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
+            if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+            $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
+            if (-not $binary) { throw 'Installed desktop executable missing' }
+            $app = Start-Process -FilePath $binary.FullName -PassThru -WindowStyle Hidden
+            $sidecar = $null
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              Start-Sleep -Seconds 1
+              if ($app.HasExited) { throw "Desktop exited early: $($app.ExitCode)" }
+              $sidecar = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1
+              if ($sidecar) { break }
+            }
+            if (-not $sidecar) { throw 'Installed desktop did not start its sidecar' }
+            Stop-Process -Id $app.Id -Force
+            $app = $null
+            Start-Sleep -Seconds 5
+            if (Get-Process -Id $sidecar.ProcessId -ErrorAction SilentlyContinue) { throw 'Sidecar survived parent termination' }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File | Select-Object -First 1
+            if (-not $uninstaller) { throw 'Installed uninstaller missing' }
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uninstaller) {
+              $removed = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+              if ($removed.ExitCode -ne 0) { throw "Uninstall failed: $($removed.ExitCode)" }
+            }
+          }
+          if (Test-Path -LiteralPath $binary.FullName) { throw 'Uninstall left the desktop executable installed' }
