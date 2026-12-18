@@ -1,0 +1,9 @@
+# Desktop security model
+
+Local mode has no account requirement. The native process is the trust anchor. The frontend receives only allowlisted commands; it cannot spawn programs or read arbitrary paths. The Python sidecar binds exclusively to `127.0.0.1`, rejects missing/invalid per-launch credentials, and is terminated when the native process exits. Requests must have bounded bodies and timeouts. The secret is generated at launch and is never persisted or logged. Rust should proxy operations so the renderer never receives it.
+
+Imported files are untrusted. Validate type by content as well as extension, cap compressed and expanded sizes, stream to a temporary file, and atomically publish after inspection. Resolve and check canonical paths under the workspace root. Archive imports require explicit traversal and symlink checks before extraction. SQL uses the existing read-only validator and a restricted DuckDB connection with external access disabled, memory and time limits, and workspace-scoped table registration. Notebook code must run in a separate constrained worker with explicit trust prompts.
+
+Cloud credentials belong in OS-backed secure storage, never in Vite variables, local catalog rows, or logs. External AI requests that include local data require a per-action permission prompt. Sync is opt-in, records checksums and versions, and pauses on conflicts. Official Arena secrets and evaluators remain server-side. Tauri capabilities and CSP should be reviewed with each added plugin. Update signing is a release gate; unsigned automatic updates are disabled.
+
+Security verification still required: sidecar authentication and origin tests, path traversal and archive tests, query/resource-limit tests, notebook isolation tests, dependency scan, and installed-app penetration review.
