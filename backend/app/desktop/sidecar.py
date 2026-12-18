@@ -5,9 +5,14 @@ to a renderer or a non-loopback network interface.
 """
 
 import hmac
+import io
 import json
 import os
 import shutil
+import socket
+import sys
+import threading
+import time
 import sqlite3
 import tempfile
 import uuid
@@ -17,6 +22,7 @@ from pathlib import Path
 import polars as pl
 import uvicorn
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.engines.duckdb_engine import DuckDBExecutionError, execute_sql
@@ -32,6 +38,10 @@ class WorkspaceCreate(BaseModel):
 
 class SQLRequest(BaseModel):
     sql: str = Field(min_length=1, max_length=100_000)
+
+
+class SQLExportRequest(SQLRequest):
+    format: str
 
 
 class LocalStore:
@@ -51,6 +61,11 @@ class LocalStore:
                     name TEXT NOT NULL, path TEXT NOT NULL, source_format TEXT NOT NULL,
                     schema_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE(workspace_id, name)
+                );
+                CREATE TABLE IF NOT EXISTS query_history (
+                    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+                    sql_text TEXT NOT NULL, rows_returned INTEGER NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
             """)
 
@@ -85,6 +100,18 @@ def create_app(root: Path, token: str) -> FastAPI:
     store = LocalStore(root)
     app = FastAPI(title="PyLake Desktop local API", docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.middleware("http")
+    async def reject_oversized_import(request: Request, call_next):
+        if request.method == "POST" and request.url.path.endswith("/datasets"):
+            length = request.headers.get("content-length")
+            if not length or not length.isdecimal():
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail": "Import size is required"}, status_code=411)
+            if int(length) > MAX_IMPORT + 1024 * 1024:
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail": "Import exceeds 100 MiB"}, status_code=413)
+        return await call_next(request)
+
     async def authenticate(request: Request, x_pylake_session: str | None = Header(default=None)):
         # Native IPC is the only intended client. Reject browser-originated calls.
         if request.headers.get("origin") or not x_pylake_session or not hmac.compare_digest(x_pylake_session, token):
@@ -115,6 +142,16 @@ def create_app(root: Path, token: str) -> FastAPI:
         except Exception:
             directory.rmdir()
             raise
+        return {"id": workspace_id, "name": name}
+
+    @app.patch("/workspaces/{workspace_id}", dependencies=auth)
+    def rename_workspace(workspace_id: str, payload: WorkspaceCreate):
+        store.workspace_dir(workspace_id)
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(422, "Workspace name is required")
+        with store.db() as db:
+            db.execute("UPDATE workspaces SET name=? WHERE id=?", (name, workspace_id))
         return {"id": workspace_id, "name": name}
 
     @app.get("/workspaces/{workspace_id}/datasets", dependencies=auth)
@@ -217,9 +254,41 @@ def create_app(root: Path, token: str) -> FastAPI:
             raise HTTPException(404, "Dataset file not found")
         registered = {name: (path, "parquet") for name, path in catalog.items()}
         try:
-            return execute_sql(payload.sql, registered)
+            result = execute_sql(payload.sql, registered)
         except DuckDBExecutionError as error:
             raise HTTPException(400, "SQL execution failed") from error
+        with store.db() as db:
+            db.execute("INSERT INTO query_history(id,workspace_id,sql_text,rows_returned) VALUES(?,?,?,?)",
+                       (str(uuid.uuid4()), workspace_id, payload.sql, result["returned_rows"]))
+        return result
+
+    @app.get("/workspaces/{workspace_id}/sql/history", dependencies=auth)
+    def query_history(workspace_id: str):
+        store.workspace_dir(workspace_id)
+        with store.db() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id,sql_text,rows_returned,created_at FROM query_history WHERE workspace_id=? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 50", (workspace_id,))]
+
+    @app.post("/workspaces/{workspace_id}/sql/export", dependencies=auth)
+    def export_sql(workspace_id: str, payload: SQLExportRequest):
+        if payload.format not in {"csv", "parquet"}:
+            raise HTTPException(422, "Export format must be CSV or Parquet")
+        # Reuse the validated query path. A truncated result is never labeled a
+        # complete export; users can add a LIMIT to export a bounded result.
+        result = run_sql(workspace_id, SQLRequest(sql=payload.sql))
+        if result["truncated"]:
+            raise HTTPException(409, "Result exceeds the export limit; add a LIMIT clause")
+        columns = [column["name"] for column in result["columns"]]
+        frame = pl.DataFrame({name: [row.get(name) for row in result["rows"]] for name in columns})
+        buffer = io.BytesIO()
+        if payload.format == "csv":
+            frame.write_csv(buffer)
+            mime = "text/csv"
+        else:
+            frame.write_parquet(buffer)
+            mime = "application/vnd.apache.parquet"
+        return Response(buffer.getvalue(), media_type=mime)
 
     return app
 
@@ -229,10 +298,33 @@ def main():
     root = Path(os.environ.get("PYLAKE_DESKTOP_DATA_DIR", ""))
     if not token or not str(root) or not os.environ.get("PYLAKE_DESKTOP_DATA_DIR"):
         raise SystemExit("Desktop session and data directory are required")
-    port = int(os.environ.get("PYLAKE_DESKTOP_PORT", "0"))
-    if not 1 <= port <= 65535:
-        raise SystemExit("A loopback port is required")
-    uvicorn.run(create_app(root, token), host="127.0.0.1", port=port, access_log=False)
+    parent_pid = int(os.environ.get("PYLAKE_DESKTOP_PARENT_PID", "0"))
+    if parent_pid > 0:
+        def watch_parent():
+            if sys.platform == "win32":
+                import ctypes
+                kernel = ctypes.windll.kernel32
+                handle = kernel.OpenProcess(0x00100000, False, parent_pid)
+                if not handle:
+                    os._exit(0)
+                try:
+                    while kernel.WaitForSingleObject(handle, 1000) == 0x00000102:
+                        pass
+                finally:
+                    kernel.CloseHandle(handle)
+            else:
+                while os.getppid() == parent_pid:
+                    time.sleep(1)
+            os._exit(0)
+        threading.Thread(target=watch_parent, daemon=True).start()
+    # The OS chooses a free port. Keeping the socket open removes the race
+    # between selecting a port and starting the HTTP server.
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(128)
+    print(f"PYLAKE_READY:{listener.getsockname()[1]}", flush=True)
+    config = uvicorn.Config(create_app(root, token), host="127.0.0.1", access_log=False)
+    uvicorn.Server(config).run(sockets=[listener])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,7 @@
 from pathlib import Path
+import io
+
+import polars as pl
 
 from fastapi.testclient import TestClient
 
@@ -33,10 +36,31 @@ def test_local_workspace_import_and_sql(tmp_path: Path):
                         json={"sql": "SELECT sum(amount) AS total FROM orders"})
     assert query.status_code == 200, query.text
     assert query.json()["rows"] == [{"total": 30}]
+    history = client.get(f"/workspaces/{workspace_id}/sql/history", headers=headers)
+    assert history.status_code == 200
+    assert history.json()[0]["rows_returned"] == 1
+    csv_export = client.post(f"/workspaces/{workspace_id}/sql/export", headers=headers,
+                             json={"sql": "SELECT * FROM orders ORDER BY order_id", "format": "csv"})
+    assert csv_export.status_code == 200, csv_export.text
+    assert b"order_id,amount" in csv_export.content
+    parquet_export = client.post(f"/workspaces/{workspace_id}/sql/export", headers=headers,
+                                 json={"sql": "SELECT * FROM orders", "format": "parquet"})
+    assert parquet_export.status_code == 200, parquet_export.text
+    assert pl.read_parquet(io.BytesIO(parquet_export.content)).height == 2
+    renamed = client.patch(f"/workspaces/{workspace_id}", headers=headers, json={"name": "Renamed lab"})
+    assert renamed.status_code == 200
+    assert client.get("/workspaces", headers=headers).json()[0]["name"] == "Renamed lab"
     assert client.post(f"/workspaces/{workspace_id}/sql", headers=headers,
                        json={"sql": "SELECT * FROM read_csv('/etc/passwd')"}).status_code == 400
     assert client.post(f"/workspaces/{workspace_id}/sql", headers=headers,
                        json={"sql": "SELECT * FROM unknown"}).status_code == 400
+
+    # A new process can reopen the same catalog and Parquet object.
+    reopened = TestClient(create_app(tmp_path, "n" * 40))
+    new_headers = {"X-PyLake-Session": "n" * 40}
+    assert reopened.get("/workspaces", headers=new_headers).json()[0]["id"] == workspace_id
+    assert reopened.post(f"/workspaces/{workspace_id}/sql", headers=new_headers,
+                         json={"sql": "SELECT count(*) AS n FROM orders"}).json()["rows"] == [{"n": 2}]
 
 
 def test_rejects_traversal_and_duplicate_names(tmp_path: Path):
@@ -49,3 +73,7 @@ def test_rejects_traversal_and_duplicate_names(tmp_path: Path):
     assert client.post(url, headers=headers, files=payload).status_code == 201
     assert client.post(url, headers=headers, files=payload).status_code == 409
     assert len(client.get(url, headers=headers).json()) == 1
+    assert client.post(url, headers=headers,
+                       files={"file": ("../escape.csv", b"id\n1\n", "text/csv")}).status_code == 400
+    assert client.post(url, headers=headers,
+                       files={"file": ("bad.parquet", b"not parquet", "application/octet-stream")}).status_code == 400

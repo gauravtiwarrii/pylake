@@ -11,8 +11,8 @@
   },
   "app": {
     "windows": [{ "title": "PyLake Desktop", "width": 1280, "height": 800, "minWidth": 850, "minHeight": 600 }],
-    "security": { "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:1420; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" },
+    "security": { "csp": "default-src 'self'; connect-src 'self' ws://127.0.0.1:1420; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" },
     "withGlobalTauri": false
   },
-  "bundle": { "active": true, "targets": ["nsis", "msi", "dmg", "deb", "appimage"] }
+  "bundle": { "active": true, "targets": "all", "externalBin": ["binaries/pylake-sidecar"] }
 }
