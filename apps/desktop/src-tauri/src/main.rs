@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
+#[cfg(windows)]
+mod job;
 
 use std::{fs, sync::Arc};
 use tauri::Manager;

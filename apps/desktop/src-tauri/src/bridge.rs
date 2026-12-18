@@ -18,13 +18,15 @@ struct Status { port: Option<u16>, token: String, error: Option<String> }
 pub struct Bridge {
     status: Mutex<Status>,
     child: Mutex<Option<Child>>,
+    #[cfg(windows)]
+    job: Mutex<Option<std::os::windows::io::OwnedHandle>>,
     stopping: AtomicBool,
     log_path: PathBuf,
 }
 
 impl Bridge {
     pub fn new(log_path: PathBuf) -> Self {
-        Self { status: Mutex::new(Status::default()), child: Mutex::new(None), stopping: AtomicBool::new(false), log_path }
+        Self { status: Mutex::new(Status::default()), child: Mutex::new(None), #[cfg(windows)] job: Mutex::new(None), stopping: AtomicBool::new(false), log_path }
     }
 
     fn log(&self, line: &str) {
@@ -108,6 +110,8 @@ impl Bridge {
     }
 
     fn kill_child(&self) {
+        #[cfg(windows)]
+        { self.job.lock().unwrap().take(); }
         if let Ok(mut guard) = self.child.lock() {
             if let Some(mut child) = guard.take() { let _ = child.kill(); let _ = child.wait(); }
         }
@@ -126,7 +130,10 @@ pub fn supervise(bridge: Arc<Bridge>, binary: PathBuf, data_dir: PathBuf) {
             let mut random = [0u8; 32];
             rand::rng().fill_bytes(&mut random);
             let token: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-            let child = Command::new(&binary).env("PYLAKE_DESKTOP_SESSION", &token)
+            let mut command = Command::new(&binary);
+            #[cfg(windows)]
+            crate::job::suspend(&mut command);
+            let child = command.env("PYLAKE_DESKTOP_SESSION", &token)
                 .env("PYLAKE_DESKTOP_DATA_DIR", &data_dir)
                 .env("PYLAKE_DESKTOP_PARENT_PID", std::process::id().to_string())
                 .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
@@ -138,6 +145,17 @@ pub fn supervise(bridge: Arc<Bridge>, binary: PathBuf, data_dir: PathBuf) {
                     break;
                 }
             };
+            #[cfg(windows)]
+            match crate::job::contain_and_resume(&mut child) {
+                Ok(job) => { *bridge.job.lock().unwrap() = Some(job); }
+                Err(error) => {
+                    bridge.log(&format!("Unable to contain sidecar process: {error}"));
+                    bridge.status.lock().unwrap().error = Some("Unable to supervise the local engine".into());
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break;
+                }
+            }
             let stdout = child.stdout.take().expect("piped stdout");
             let stderr = child.stderr.take().expect("piped stderr");
             let (sender, receiver) = std::sync::mpsc::channel();
