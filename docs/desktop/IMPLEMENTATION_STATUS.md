@@ -12,6 +12,8 @@ The installed visual run [50384207046](https://github.com/gauravtiwarrii/pylake/
 
 The updated public page was rendered in a fresh real Edge instance at 1440px with the decoded installed-app image and the no-public-release fallback visible. Frontend TypeScript, ESLint, and all 89 Vitest tests passed after the screenshot change. No production deployment was performed.
 
+[Run 50390722648](https://github.com/gauravtiwarrii/pylake/actions/runs/50390722648) passed native packaging, installed-window capture, and an installed smoke run that placed outbound Windows Firewall block rules on the installed desktop and sidecar executables before launch. With those rules active, the app started its bundled sidecar, created the local catalog, recovered after a forced sidecar crash, and uninstalled without deleting data. The rules were removed in job cleanup. This verifies an installed backend startup path without outbound access; a disconnected full UI import/query/export journey remains unverified. The same updated `/desktop` page rendered in Edge at 390px with no horizontal overflow.
+
 | Milestone | State | Evidence / gap |
 | --- | --- | --- |
 | M0 repository audit | Complete | Architecture, plan, security model, and threat model recorded. Existing web changes preserved. |

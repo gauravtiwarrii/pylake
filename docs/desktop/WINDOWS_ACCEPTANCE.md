@@ -2,23 +2,24 @@
 
 This report tracks the offline v0.1 candidate. A compiled executable or installer artifact alone does not prove an installed application works.
 
-The [passing Windows candidate run](https://github.com/gauravtiwarrii/pylake/actions/runs/50295079469) produced the following artifacts. Local copies under `.test-tmp/desktop-artifact-50295079469` match the uploaded `SHA256SUMS.txt` manifest. The [latest passing run](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957210) also uploaded installers and added installed crash-recovery and uninstall data-retention checks. Its artifact is available from the run page; the local hashes below apply only to run 50295079469.
+The [passing Windows candidate run](https://github.com/gauravtiwarrii/pylake/actions/runs/50385754394) produced the corrected console-free installers below. Downloaded copies match its `SHA256SUMS.txt` and release manifest. These exact assets are attached to an unpublished draft prerelease; no public download is available yet. [Run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) also passed native packaging, installed lifecycle smoke, and a visual capture showing the local engine ready.
 
 | Installer | SHA-256 |
 | --- | --- |
-| `PyLake Desktop_0.1.0_x64_en-US.msi` | `059C3CD0E9129DD50852936B0C9B2178BCD2177405D604A8198FEBE0F5A029E1` |
-| `PyLake Desktop_0.1.0_x64-setup.exe` | `9ADEF6E5B5825CFA714A13B074BFB81C8CD8D7F7B40EE70D765BC589A2CF276B` |
+| `PyLake.Desktop_0.1.0_x64_en-US.msi` | `77DFA9DCD5B608E331AC576BBF8E3AA5F801C0730647DD69CAEED9CA29952AE3` |
+| `PyLake-Desktop-Setup.exe` | `D838E8B0DDBC7D3C44605EC5522CC5CA389B068153E4BFC8941A3DF238CC9CB1` |
 
 | Check | Evidence | State |
 | --- | --- | --- |
 | Frontend type check and static build | Local `npm ci` + `npm run build` | Passed |
-| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke in [CI run 50348957210](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957210) | API and packaged auth, import, preview, SQL, CSV/Parquet export, history, restart/persistence passed |
+| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke in [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | API and packaged auth, import, preview, SQL, CSV/Parquet export, history, restart/persistence passed |
 | Existing web backend/frontend regressions | [CI run 50348957177](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957177) | Passed |
-| Native Rust executable compilation | [CI run 50348957210](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957210) | Passed |
-| MSI / NSIS bundling | [CI run 50348957210](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957210) uploaded both installer candidates | Passed build gate |
+| Native Rust executable compilation | [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | Passed |
+| MSI / NSIS bundling | [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) uploaded both installer candidates | Passed build gate |
 | Clean-machine install, launch, uninstall | Local unsigned NSIS launch denied by Windows Application Control; no clean Windows test host used | Unverified |
-| CI install, launch, sidecar restart, exit, uninstall | Installed NSIS smoke in [CI run 50348957210](https://github.com/gauravtiwarrii/pylake/actions/runs/50348957210) | Passed; included forced sidecar termination, process restart, forced parent termination, sidecar exit, uninstall, and retention of the local catalog and test sentinel |
-| Offline launch without Python, Node, Docker | PyInstaller binary smoke is only a component check | Unverified end to end |
+| CI install, launch, sidecar restart, exit, uninstall | Installed NSIS smoke in [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | Passed; included forced sidecar termination, process restart, forced parent termination, sidecar exit, uninstall, and retention of the local catalog and test sentinel |
+| Installed home UI and readiness | Installed-window capture in [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | Passed; sidecar console hidden and home UI reports local engine ready |
+| Offline launch without Python, Node, Docker | [CI run 50390722648](https://github.com/gauravtiwarrii/pylake/actions/runs/50390722648) installed the bundled app, blocked outbound traffic for the desktop and sidecar executables, then observed sidecar startup, local catalog creation, and recovery after a forced sidecar crash | Installed backend startup passed with outbound access blocked; a disconnected complete UI journey on a clean machine remains unverified |
 | Native dialog, dataset import, SQL, export | API and UI code exist; installed UI not exercised | Unverified end to end |
 | Crash recovery, sidecar shutdown, data persistence after app restart | Installed sidecar process restart and termination passed; packaged API restart/persistence passed | Full UI recovery and app restart still unverified |
 
