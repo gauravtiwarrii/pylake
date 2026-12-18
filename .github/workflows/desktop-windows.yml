@@ -14,6 +14,11 @@ on:
       - 'docs/desktop/RELEASE_NOTES_0.1.0-alpha.1.md'
       - '.github/workflows/desktop-windows.yml'
   workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: 'Existing candidate run ID for installed UI acceptance only'
+        required: false
+        type: string
   pull_request:
     paths:
       - 'apps/desktop/**'
@@ -28,6 +33,7 @@ on:
 
 jobs:
   windows-candidate:
+    if: ${{ inputs.candidate_run_id == '' }}
     runs-on: windows-2022
     permissions:
       contents: read
@@ -119,6 +125,7 @@ jobs:
 
   installed-smoke:
     needs: windows-candidate
+    if: ${{ inputs.candidate_run_id == '' }}
     runs-on: windows-2022
     permissions:
       contents: read
@@ -196,6 +203,7 @@ jobs:
 
   installed-visual:
     needs: windows-candidate
+    if: ${{ inputs.candidate_run_id == '' }}
     runs-on: windows-2022
     permissions:
       contents: read
@@ -272,9 +280,11 @@ jobs:
 
   installed-ui-acceptance:
     needs: windows-candidate
+    if: ${{ always() && (needs.windows-candidate.result == 'success' || inputs.candidate_run_id != '') }}
     runs-on: windows-2022
     permissions:
       contents: read
+      actions: read
     timeout-minutes: 20
     defaults:
       run:
@@ -285,6 +295,8 @@ jobs:
         with:
           name: pylake-desktop-windows-candidate
           path: candidate
+          run-id: ${{ inputs.candidate_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

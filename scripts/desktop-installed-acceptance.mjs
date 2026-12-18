@@ -56,11 +56,13 @@ async function attach() {
 
 async function selectNativeFile(button, file) {
   const helper = spawn("python", [path.join(here, "desktop-native-dialog.py"), "--pid", String(app.pid), "--path", file], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
   let stderr = "";
+  helper.stdout.on("data", chunk => { stdout += chunk; });
   helper.stderr.on("data", chunk => { stderr += chunk; });
   const exited = new Promise((resolve, reject) => {
     helper.on("error", reject);
-    helper.on("exit", code => code === 0 ? resolve() : reject(new Error(`Native file selection failed (${code}): ${stderr}`)));
+    helper.on("exit", code => code === 0 ? resolve() : reject(new Error(`Native file selection failed (${code}): ${stdout}\n${stderr}`)));
   });
   await button.click();
   await exited;

@@ -26,6 +26,17 @@ def main() -> None:
             except Exception:
                 continue
         time.sleep(0.2)
+    for window in Desktop(backend="uia").windows():
+        try:
+            if window.process_id() == args.pid or window.class_name() == "#32770":
+                print(
+                    f"Window pid={window.process_id()} class={window.class_name()!r} "
+                    f"title={window.window_text()!r} controls="
+                    f"{[(child.element_info.control_type, child.element_info.automation_id, child.window_text()) for child in window.descendants()[:25]]}",
+                    flush=True,
+                )
+        except Exception as error:
+            print(f"Unable to inspect dialog: {error}", flush=True)
     raise SystemExit("Windows file dialog did not expose its filename field")
 
 
