@@ -110,6 +110,17 @@ jobs:
               if ($sidecar) { break }
             }
             if (-not $sidecar) { throw 'Installed desktop did not start its sidecar' }
+            $firstSidecarId = $sidecar.ProcessId
+            Stop-Process -Id $firstSidecarId -Force
+            $restarted = $null
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              Start-Sleep -Seconds 1
+              if ($app.HasExited) { throw "Desktop exited after sidecar crash: $($app.ExitCode)" }
+              $restarted = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' -and $_.ProcessId -ne $firstSidecarId } | Select-Object -First 1
+              if ($restarted) { break }
+            }
+            if (-not $restarted) { throw 'Desktop did not restart the crashed sidecar' }
+            $sidecar = $restarted
             Stop-Process -Id $app.Id -Force
             $app = $null
             Start-Sleep -Seconds 5
