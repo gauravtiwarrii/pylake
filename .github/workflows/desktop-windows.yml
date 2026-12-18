@@ -224,7 +224,10 @@ jobs:
             $sidecarProcess = Get-Process -Id $sidecar.ProcessId
             if ($sidecarProcess.MainWindowHandle -ne [IntPtr]::Zero) { throw 'Bundled sidecar opened a visible console window' }
             if (-not [WindowRect]::MoveWindow($app.MainWindowHandle, 0, 0, 1000, 700, $true)) { throw 'Unable to position desktop window for capture' }
-            Start-Sleep -Seconds 3
+            $catalog = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop\catalog.sqlite3'
+            for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $catalog); $attempt++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path -LiteralPath $catalog)) { throw 'Installed local catalog did not become ready' }
+            Start-Sleep -Seconds 15
             if (-not [WindowRect]::GetWindowRect($app.MainWindowHandle, [ref]$rect)) { throw 'Unable to read desktop window bounds' }
             $width = $rect.Right - $rect.Left
             $height = $rect.Bottom - $rect.Top
