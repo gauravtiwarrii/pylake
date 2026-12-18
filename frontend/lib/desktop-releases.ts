@@ -37,14 +37,15 @@ export function parseDesktopReleases(input: unknown): DesktopInstaller[] {
     for (const asset of entry.assets as GithubAsset[]) {
       if (!asset || typeof asset.name !== "string" || typeof asset.browser_download_url !== "string") continue;
       const match = /^PyLake Desktop_.*_(x64|arm64)(?:_en-US)?(?:-setup)?\.(exe|msi)$/i.exec(asset.name);
-      if (!match || !asset.browser_download_url.startsWith(artifactPrefix + entry.tag_name + "/")) continue;
+      const namedSetup = asset.name === "PyLake-Desktop-Setup.exe";
+      if ((!match && !namedSetup) || !asset.browser_download_url.startsWith(artifactPrefix + entry.tag_name + "/")) continue;
       if (typeof asset.size !== "number" || !Number.isSafeInteger(asset.size) || asset.size <= 0) continue;
       if (typeof asset.digest !== "string" || !/^sha256:[a-f\d]{64}$/i.test(asset.digest)) continue;
       installers.push({
         version,
         platform: "windows",
-        architecture: match[1].toLowerCase() as "x64" | "arm64",
-        installer_type: match[2].toLowerCase() as "exe" | "msi",
+        architecture: (namedSetup ? "x64" : match![1].toLowerCase()) as "x64" | "arm64",
+        installer_type: (namedSetup ? "exe" : match![2].toLowerCase()) as "exe" | "msi",
         download_url: asset.browser_download_url,
         file_size: asset.size,
         sha256: asset.digest.slice(7).toUpperCase(),

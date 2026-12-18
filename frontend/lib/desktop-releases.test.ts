@@ -24,6 +24,13 @@ describe("desktop release manifest", () => {
     })]);
   });
 
+  it("recognizes the named Windows x64 setup artifact", () => {
+    const asset = { ...valid.assets[0], name: "PyLake-Desktop-Setup.exe", browser_download_url: "https://github.com/gauravtiwarrii/pylake/releases/download/desktop-v0.1.0-beta.1/PyLake-Desktop-Setup.exe" };
+    expect(parseDesktopReleases([{ ...valid, assets: [asset] }])).toEqual([
+      expect.objectContaining({ architecture: "x64", installer_type: "exe", download_url: asset.browser_download_url }),
+    ]);
+  });
+
   it("does not offer drafts, CI artifacts, missing checksums, or arbitrary URLs as downloads", () => {
     const altered = (patch: Record<string, unknown>) => ({ ...valid, ...patch });
     expect(parseDesktopReleases([
