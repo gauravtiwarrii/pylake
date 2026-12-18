@@ -5,7 +5,7 @@ This report tracks the offline v0.1 candidate. A compiled executable or installe
 | Check | Evidence | State |
 | --- | --- | --- |
 | Frontend type check and static build | Local `npm ci` + `npm run build` | Passed |
-| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke workflow | API tests passed; packaged SQL failed HTTP 400 in CI run 50289815787; diagnosis pending |
+| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke workflow | API tests passed; packaged SQL failed because SQLGlot dialect modules were omitted in CI run 50290601225; bundling fix pending rerun |
 | Existing web backend/frontend regressions | [CI run 50286760985](https://github.com/gauravtiwarrii/pylake/actions/runs/50286760985) | Passed |
 | Native Rust executable compilation | [CI run 50286761223](https://github.com/gauravtiwarrii/pylake/actions/runs/50286761223) | Passed |
 | MSI / NSIS bundling | [CI run 50287952326](https://github.com/gauravtiwarrii/pylake/actions/runs/50287952326) uploaded both installer candidates | Passed build gate |

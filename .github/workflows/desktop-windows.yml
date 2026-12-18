@@ -50,7 +50,7 @@ jobs:
           python -m pytest backend/tests/test_desktop_sidecar.py -q
       - name: Bundle Python sidecar
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --name pylake-sidecar --paths backend --collect-all polars --collect-all duckdb --collect-all pyarrow backend/app/desktop/sidecar.py
+          python -m PyInstaller --noconfirm --clean --onefile --name pylake-sidecar --paths backend --collect-all polars --collect-all duckdb --collect-all pyarrow --collect-all sqlglot backend/app/desktop/sidecar.py
           New-Item -ItemType Directory -Force -Path apps/desktop/src-tauri/binaries | Out-Null
           Copy-Item dist/pylake-sidecar.exe apps/desktop/src-tauri/binaries/pylake-sidecar-x86_64-pc-windows-msvc.exe
           python scripts/desktop-sidecar-smoke.py apps/desktop/src-tauri/binaries/pylake-sidecar-x86_64-pc-windows-msvc.exe
