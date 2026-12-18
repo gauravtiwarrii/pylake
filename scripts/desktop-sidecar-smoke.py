@@ -76,8 +76,11 @@ def main(executable: Path | None) -> None:
             query = urllib.request.Request(
                 base + f"/workspaces/{workspace_id}/sql", data=json.dumps({"sql": "SELECT sum(amount) AS total FROM orders"}).encode(),
                 headers={**headers, "Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(query, timeout=30) as response:
-                assert json.load(response)["rows"] == [{"total": 30}]
+            try:
+                with urllib.request.urlopen(query, timeout=30) as response:
+                    assert json.load(response)["rows"] == [{"total": 30}]
+            except urllib.error.HTTPError as error:
+                raise AssertionError(f"Packaged SQL failed: {error.read()[:500]!r}") from error
         finally:
             stop(process)
 

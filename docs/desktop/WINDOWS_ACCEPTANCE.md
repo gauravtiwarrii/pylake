@@ -5,11 +5,11 @@ This report tracks the offline v0.1 candidate. A compiled executable or installe
 | Check | Evidence | State |
 | --- | --- | --- |
 | Frontend type check and static build | Local `npm ci` + `npm run build` | Passed |
-| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke workflow | API tests passed; packaged journey pending next CI run |
+| Local API auth, import, SQL, export, persistence | `backend/tests/test_desktop_sidecar.py`; packaged sidecar smoke workflow | API tests passed; packaged SQL failed HTTP 400 in CI run 50289815787; diagnosis pending |
 | Existing web backend/frontend regressions | [CI run 50286760985](https://github.com/gauravtiwarrii/pylake/actions/runs/50286760985) | Passed |
 | Native Rust executable compilation | [CI run 50286761223](https://github.com/gauravtiwarrii/pylake/actions/runs/50286761223) | Passed |
 | MSI / NSIS bundling | [CI run 50287952326](https://github.com/gauravtiwarrii/pylake/actions/runs/50287952326) uploaded both installer candidates | Passed build gate |
-| Clean-machine install, launch, uninstall | No clean Windows test host used yet | Unverified |
+| Clean-machine install, launch, uninstall | Local unsigned NSIS launch denied by Windows Application Control; no clean Windows test host used | Unverified |
 | CI install, launch, sidecar exit, uninstall | Added Windows runner smoke job | Pending CI |
 | Offline launch without Python, Node, Docker | PyInstaller binary smoke is only a component check | Unverified end to end |
 | Native dialog, dataset import, SQL, export | API and UI code exist; installed UI not exercised | Unverified end to end |

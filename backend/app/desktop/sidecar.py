@@ -259,7 +259,8 @@ def create_app(root: Path, token: str) -> FastAPI:
         try:
             result = execute_sql(payload.sql, registered)
         except DuckDBExecutionError as error:
-            raise HTTPException(400, "SQL execution failed") from error
+            safe = str(error).replace(str(store.root), "<local-data>").replace("\n", " ")[:300]
+            raise HTTPException(400, f"SQL execution failed: {safe}") from error
         with store.db() as db:
             db.execute("INSERT INTO query_history(id,workspace_id,sql_text,rows_returned) VALUES(?,?,?,?)",
                        (str(uuid.uuid4()), workspace_id, payload.sql, result["returned_rows"]))
