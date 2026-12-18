@@ -107,8 +107,8 @@ try {
   await page.getByRole("button", { name: /Run query/ }).click();
   const rows = page.getByRole("region", { name: "Query results" }).locator("tbody tr:not([aria-hidden])");
   await rows.filter({ hasText: "Alice" }).waitFor({ timeout: 60000 });
-  const values = await rows.allTextContents();
-  assert.deepEqual(values.map(value => value.replace(/\s+/g, " ").trim()), ["Alice 10", "Bob 20"]);
+  const values = await rows.evaluateAll(items => items.map(item => Array.from(item.querySelectorAll("td"), cell => cell.textContent?.trim())));
+  assert.deepEqual(values, [["Alice", "10"], ["Bob", "20"]]);
   record("join_filter_aggregation", JSON.stringify(values));
   await screenshot("03-sql-results");
 
