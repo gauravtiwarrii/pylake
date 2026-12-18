@@ -129,11 +129,19 @@ jobs:
           if (-not $installer) { throw 'NSIS candidate missing' }
           $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopSmoke'
           $app = $null
+          $offlineRules = @()
           try {
             $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
             if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
             $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
             if (-not $binary) { throw 'Installed desktop executable missing' }
+            $sidecarBinary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-sidecar.exe' -File | Select-Object -First 1
+            if (-not $sidecarBinary) { throw 'Installed Python sidecar missing' }
+            foreach ($program in @($binary.FullName, $sidecarBinary.FullName)) {
+              $rule = New-NetFirewallRule -DisplayName "PyLake CI offline smoke $([guid]::NewGuid())" -Direction Outbound -Action Block -Program $program -Profile Any -ErrorAction Stop
+              $offlineRules += $rule.Name
+            }
+            Write-Output 'Desktop and sidecar outbound network access blocked for offline startup check'
             $app = Start-Process -FilePath $binary.FullName -PassThru -WindowStyle Hidden
             $sidecar = $null
             for ($attempt = 0; $attempt -lt 40; $attempt++) {
@@ -168,6 +176,7 @@ jobs:
             if (-not $uninstaller) { throw 'Installed uninstaller missing' }
           } finally {
             if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+            foreach ($ruleName in $offlineRules) { Remove-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue }
             $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($uninstaller) {
               $removed = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
