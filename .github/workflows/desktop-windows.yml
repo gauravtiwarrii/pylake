@@ -110,6 +110,12 @@ jobs:
               if ($sidecar) { break }
             }
             if (-not $sidecar) { throw 'Installed desktop did not start its sidecar' }
+            $dataDir = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop'
+            $catalog = Join-Path $dataDir 'catalog.sqlite3'
+            for ($attempt = 0; $attempt -lt 20 -and -not (Test-Path -LiteralPath $catalog); $attempt++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path -LiteralPath $catalog)) { throw 'Installed desktop did not create its local catalog' }
+            $sentinel = Join-Path $dataDir 'uninstall-retention-smoke.txt'
+            Set-Content -LiteralPath $sentinel -Value 'Retain user data on uninstall'
             $firstSidecarId = $sidecar.ProcessId
             Stop-Process -Id $firstSidecarId -Force
             $restarted = $null
@@ -136,3 +142,4 @@ jobs:
             }
           }
           if (Test-Path -LiteralPath $binary.FullName) { throw 'Uninstall left the desktop executable installed' }
+          if (-not (Test-Path -LiteralPath $catalog) -or -not (Test-Path -LiteralPath $sentinel)) { throw 'Uninstall deleted user data' }
