@@ -16,11 +16,18 @@ def main() -> None:
         dialogs = Desktop(backend="uia").windows(class_name="#32770", process=args.pid)
         for dialog in dialogs:
             try:
-                field = dialog.child_window(auto_id="1148", control_type="Edit")
-                if not field.exists(timeout=0.2):
+                fields = dialog.descendants(control_type="Edit")
+                if not fields:
                     continue
+                field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
                 field.set_edit_text(args.path)
-                dialog.child_window(auto_id="1", control_type="Button").click_input()
+                buttons = dialog.descendants(control_type="Button")
+                confirm = next((item for item in buttons if item.element_info.automation_id == "1"), None)
+                if confirm is None:
+                    confirm = next((item for item in buttons if item.window_text().replace("&", "") in {"Open", "Save"}), None)
+                if confirm is None:
+                    continue
+                confirm.click_input()
                 print(f"Selected file through native dialog: {args.path}")
                 return
             except Exception:
@@ -32,7 +39,7 @@ def main() -> None:
                 print(
                     f"Window pid={window.process_id()} class={window.class_name()!r} "
                     f"title={window.window_text()!r} controls="
-                    f"{[(child.element_info.control_type, child.element_info.automation_id, child.window_text()) for child in window.descendants()[:25]]}",
+                    f"{[(child.element_info.control_type, child.element_info.automation_id, child.window_text()) for child in window.descendants() if child.element_info.control_type in {'Edit', 'Button'}]}",
                     flush=True,
                 )
         except Exception as error:
