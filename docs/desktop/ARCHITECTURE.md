@@ -25,6 +25,10 @@ Local storage uses an application-owned root, with one directory per workspace, 
 
 The existing web migration history and storage layouts are not automatically a desktop data format. Desktop schema migrations and import/export compatibility need explicit tests. Existing uncommitted web changes were left untouched during M0.
 
+## Installed acceptance harness
+
+The Windows CI build packages the PyInstaller sidecar inside Tauri MSI and NSIS installers. Installed lifecycle checks launch the NSIS candidate, exercise sidecar startup/recovery, and confirm uninstall retains the local catalog. A separate UI acceptance job installs that exact candidate, applies outbound firewall blocks to the app and sidecar, and attaches Playwright to the installed WebView2 window through a test-only loopback CDP port. The harness operates the renderer controls and native file dialogs, then records screenshots and machine-readable results. Backend API smoke tests remain separate evidence and cannot substitute for the installed UI journey. The CDP port is set only in the CI test process environment; production configuration does not expose it.
+
 ## Milestone acceptance
 
 See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Each milestone requires code plus reproducible verification before its status becomes complete. Installer, signing, cross-platform packaging, performance, and full offline acceptance are release gates, not assumed properties of the chosen stack.
