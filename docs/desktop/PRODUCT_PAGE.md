@@ -1,0 +1,15 @@
+# PyLake Desktop product page
+
+The public Next.js route `/desktop` presents the Windows Desktop product, installation guidance, provisional system requirements, feature status, and release history. It is linked from the homepage, public navigation, footer, and documentation index. Its metadata and sitemap entry use `https://pylake.hellogaurav.me/desktop`.
+
+## Download activation
+
+`/api/desktop/releases` reads the public `gauravtiwarrii/pylake` GitHub Releases API. The response is cached for 15 minutes. The page displays an installer only when a published `desktop-v<version>` release has a Windows EXE or MSI asset with a positive size, a GitHub release download URL, and a GitHub SHA-256 asset digest. The structured record includes version, platform, architecture, format, URL, size, SHA-256, publication time, channel, signature status, and release notes. Drafts and assets without a digest are ignored. Signature status remains `unverified` until a separate signing verification process exists.
+
+As of 2026-12-19, the repository has no public GitHub release. The page therefore shows a development-preview state and no installer download link. If the GitHub API cannot be reached, it shows a release-service fallback and a link to GitHub Releases. CI artifacts are not treated as public downloads. Real application or installer screenshots were unavailable, so the page uses an explicitly labelled abstract illustration.
+
+## Verification and remaining gates
+
+Frontend TypeScript, ESLint, all Vitest tests, and the production build passed on 2026-12-19. The local production route, release API, sitemap, and homepage returned HTTP 200; `/desktop` rendered its SEO title and development-preview copy without an installer artifact URL. A local headless Edge visual check reached a Clerk handshake error because the development secret key in this environment is invalid, so mobile and desktop visual layout, theme switching, keyboard interaction, and live installer selection still need browser acceptance with valid local Clerk configuration. Public download behavior and installer checksum comparison require a real published release. No production deployment or installer publication was performed.
+
+Before publishing a release, complete the clean Windows offline UI and WebView2 prerequisite checks listed in [WINDOWS_ACCEPTANCE.md](WINDOWS_ACCEPTANCE.md), verify the installer’s digest and signing status, and inspect both desktop and mobile page layouts in dark and light themes. Keep the feature and requirement labels aligned with [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).

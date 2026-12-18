@@ -1,6 +1,8 @@
 # Desktop implementation status
 
-Updated 2026-12-18.
+Updated 2026-12-19.
+
+The public Desktop product page and GitHub release feed are implemented in the web application. They show a development-preview state while no public installer exists. See [PRODUCT_PAGE.md](PRODUCT_PAGE.md) for activation rules and website verification gaps.
 
 | Milestone | State | Evidence / gap |
 | --- | --- | --- |

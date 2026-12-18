@@ -13,7 +13,7 @@ const readme = repo + "#readme";
 const docs = (file: string) => `${repo}/blob/main/docs/${file}.md`;
 const nav = [
   ["Product", "#product"], ["Solutions", "#solutions"], ["Developers", "#developers"],
-  ["Resources", "#resources"], ["Engineering Arena", "/arena"], ["Academy", "/academy"], ["Documentation", "/docs"],
+  ["Resources", "#resources"], ["Desktop", "/desktop"], ["Engineering Arena", "/arena"], ["Academy", "/academy"], ["Documentation", "/docs"],
 ];
 
 const layers = [
@@ -90,7 +90,7 @@ const faqs = [
   ["How are workspace permissions handled?", "Workspaces use Owner, Admin, Editor, and Viewer roles. The backend checks membership and the required role for data, pipeline, and administrative operations."],
 ];
 
-function PublicNav() {
+export function PublicNav({ home = false }: { home?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const { theme, setTheme } = useTheme();
@@ -104,7 +104,7 @@ function PublicNav() {
     window.addEventListener("resize", resize);
     return () => { window.removeEventListener("keydown", dismiss); window.removeEventListener("resize", resize); };
   }, [open]);
-  const docNav = nav.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>);
+  const docNav = nav.map(([label, href]) => <a key={href} href={!home && href.startsWith("#") ? "/" + href : href} onClick={() => setOpen(false)}>{label}</a>);
   return <header className={styles.header}><div className={styles.navInner}>
     <Link className={styles.brand} href="/" aria-label="PyLake home"><PyLakeLogo size={33} /></Link>
     <nav className={styles.desktopNav} aria-label="Main navigation">{docNav}</nav>
@@ -120,7 +120,7 @@ function PublicNav() {
 
 export default function PublicLanding() {
   return <div className={styles.site}>
-    <a className={styles.skip} href="#main">Skip to content</a><PublicNav />
+    <a className={styles.skip} href="#main">Skip to content</a><PublicNav home />
     <main id="main" tabIndex={-1}>
       <section className={styles.hero}>
         <div className={styles.heroInner}>
@@ -134,6 +134,7 @@ export default function PublicLanding() {
         </div>
       </section>
       <div className={styles.stackStrip}><span>Built with</span><strong><Database />DuckDB</strong><strong><Layers3 />Polars</strong><strong><Workflow />FastAPI</strong><strong><Boxes />PostgreSQL</strong></div>
+      <section className={styles.desktopCallout}><div><p className={styles.eyebrow}>PyLake Desktop · development preview</p><h2>Bring the workspace to your machine.</h2><p>Explore local CSV and Parquet files, inspect schemas, and run DuckDB SQL in a dedicated Windows app. Public downloads will appear when the release is verified.</p><Link className={styles.secondary} href="/desktop">Explore PyLake Desktop <ArrowRight size={15} /></Link></div><div className={styles.desktopCalloutArt} aria-hidden="true"><span>LOCAL WORKSPACE</span><strong>orders.parquet</strong><code>SELECT * FROM orders</code></div></section>
       <ProductFeatures />
       <section className={styles.solutionSection} id="solutions"><div className={styles.section}>
         <div className={styles.heading}><p className={styles.eyebrow}>Solutions</p><h2>A place for your data work.</h2></div>
@@ -151,8 +152,12 @@ export default function PublicLanding() {
       </div></section>
       <section className={styles.section}><div className={styles.faq}><div className={styles.heading}><p className={styles.eyebrow}>FAQ</p><h2>Common questions.</h2></div><div>{faqs.map(([q,a]) => <details key={q}><summary>{q}<ChevronDown size={16} /></summary><p>{a}</p></details>)}</div></div></section>
     </main>
-    <footer className={styles.footer}><div><Link href="/" aria-label="PyLake home"><PyLakeLogo size={30} /></Link><span>Open-source lakehouse platform</span></div>
-      <nav aria-label="Footer navigation"><a href="#product">Product</a><a href={readme}>Documentation</a><a href={repo}>GitHub</a><a href={repo + "/blob/main/LICENSE"}>MIT license</a><Link href="/login">Sign in</Link></nav>
-    </footer>
+    <PublicFooter home />
   </div>;
+}
+
+export function PublicFooter({ home = false }: { home?: boolean }) {
+  return <footer className={styles.footer}><div><Link href="/" aria-label="PyLake home"><PyLakeLogo size={30} /></Link><span>Open-source lakehouse platform</span></div>
+    <nav aria-label="Footer navigation"><a href={home ? "#product" : "/#product"}>Product</a><Link href="/desktop">Download</Link><Link href="/docs">Documentation</Link><a href={repo}>GitHub</a><a href={repo + "/blob/main/LICENSE"}>MIT license</a><Link href="/login">Sign in</Link></nav>
+  </footer>;
 }
