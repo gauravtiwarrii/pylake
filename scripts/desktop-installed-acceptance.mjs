@@ -1,0 +1,154 @@
+// Exercise the packaged Tauri interface over WebView2 CDP in an isolated CI runner.
+// The debug port is enabled only for this test process, never in release binaries.
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path.join(here, "../frontend/package.json"));
+const { chromium } = require("playwright-core");
+const binary = process.env.PYLAKE_INSTALLED_EXE;
+const fixtureDir = process.env.PYLAKE_ACCEPTANCE_FIXTURES;
+const outputDir = process.env.PYLAKE_ACCEPTANCE_OUTPUT;
+assert(binary && fixtureDir && outputDir, "Installed binary, fixtures, and output directory are required");
+fs.mkdirSync(outputDir, { recursive: true });
+
+const steps = [];
+let app;
+let browser;
+let page;
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const record = (name, detail = "") => { steps.push({ name, status: "passed", detail }); console.log(`PASS ${name}${detail ? `: ${detail}` : ""}`); };
+const screenshot = async name => {
+  if (page && !page.isClosed()) await page.screenshot({ path: path.join(outputDir, `${name}.png`), fullPage: true });
+};
+const ps = command => execFileSync("pwsh", ["-NoProfile", "-Command", command], { encoding: "utf8", timeout: 30000 }).trim();
+const sidecarPid = parent => Number(ps(`$p = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq ${parent} -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1; if ($p) { $p.ProcessId }`));
+
+async function attach() {
+  app = spawn(binary, [], {
+    env: {
+      ...process.env,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1",
+      WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP ?? outputDir, "pylake-acceptance-webview-profile"),
+    },
+    stdio: "ignore",
+    windowsHide: false,
+  });
+  let lastError;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (app.exitCode !== null) throw new Error(`Installed app exited before WebView2 attachment: ${app.exitCode}`);
+    try {
+      browser = await chromium.connectOverCDP("http://127.0.0.1:9222", { timeout: 1000 });
+      page = browser.contexts()[0]?.pages()[0];
+      if (page) break;
+      await browser.close();
+    } catch (error) { lastError = error; }
+    await delay(500);
+  }
+  if (!page) throw new Error(`Could not attach to installed WebView2: ${lastError}`);
+  await page.getByText("LOCAL ENGINE READY", { exact: true }).waitFor({ timeout: 90000 });
+  record("installed_app_ready", `PID ${app.pid}`);
+}
+
+async function selectNativeFile(button, file) {
+  const helper = spawn("python", [path.join(here, "desktop-native-dialog.py"), "--pid", String(app.pid), "--path", file], { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  helper.stderr.on("data", chunk => { stderr += chunk; });
+  const exited = new Promise((resolve, reject) => {
+    helper.on("error", reject);
+    helper.on("exit", code => code === 0 ? resolve() : reject(new Error(`Native file selection failed (${code}): ${stderr}`)));
+  });
+  await button.click();
+  await exited;
+}
+
+async function stopApp() {
+  if (!app || app.exitCode !== null) return;
+  if (browser) { await browser.close(); browser = undefined; }
+  ps(`$p = Get-Process -Id ${app.pid} -ErrorAction Stop; if (-not $p.CloseMainWindow()) { throw 'Desktop window refused close request' }`);
+  for (let attempt = 0; attempt < 40 && app.exitCode === null; attempt++) await delay(250);
+  assert.notEqual(app.exitCode, null, "Desktop did not exit after closing its window");
+  app = undefined;
+  page = undefined;
+}
+
+try {
+  await attach();
+  await screenshot("01-ready");
+  await page.getByRole("button", { name: "Workspaces", exact: true }).click();
+  await page.getByRole("textbox", { name: "New workspace name" }).fill("Alpha Acceptance");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByRole("heading", { name: "Data Explorer" }).waitFor();
+  record("create_workspace");
+
+  await selectNativeFile(page.getByRole("button", { name: /Import CSV or Parquet/ }), path.join(fixtureDir, "orders.csv"));
+  await page.locator(".dataset-list button", { hasText: "orders" }).waitFor({ timeout: 60000 });
+  record("import_csv");
+  await selectNativeFile(page.getByRole("button", { name: /Import CSV or Parquet/ }), path.join(fixtureDir, "customers.parquet"));
+  await page.locator(".dataset-list button", { hasText: "customers" }).waitFor({ timeout: 60000 });
+  record("import_parquet");
+
+  await page.locator(".dataset-list button", { hasText: "orders" }).click();
+  await page.getByRole("heading", { name: "Schema" }).waitFor();
+  await page.getByRole("region", { name: "Query results" }).getByText("20").waitFor();
+  record("inspect_csv_schema_and_preview");
+  await page.locator(".dataset-list button", { hasText: "customers" }).click();
+  await page.getByRole("region", { name: "Query results" }).getByText("Alice").waitFor();
+  record("inspect_parquet_schema_and_preview");
+  await screenshot("02-data-explorer");
+
+  await page.getByRole("button", { name: "SQL Studio", exact: true }).click();
+  const sql = "SELECT c.name, SUM(o.amount) AS total FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE o.amount >= 10 GROUP BY c.name ORDER BY c.name";
+  await page.getByRole("textbox", { name: "SQL query" }).fill(sql);
+  await page.getByRole("button", { name: /Run query/ }).click();
+  const rows = page.getByRole("region", { name: "Query results" }).locator("tbody tr:not([aria-hidden])");
+  await rows.filter({ hasText: "Alice" }).waitFor({ timeout: 60000 });
+  const values = await rows.allTextContents();
+  assert.deepEqual(values.map(value => value.replace(/\s+/g, " ").trim()), ["Alice 10", "Bob 20"]);
+  record("join_filter_aggregation", JSON.stringify(values));
+  await screenshot("03-sql-results");
+
+  await selectNativeFile(page.getByRole("button", { name: /Export CSV/ }), path.join(outputDir, "accepted-results.csv"));
+  for (let attempt = 0; attempt < 60 && !fs.existsSync(path.join(outputDir, "accepted-results.csv")); attempt++) await delay(500);
+  assert(fs.existsSync(path.join(outputDir, "accepted-results.csv")), "CSV export missing");
+  assert.match(fs.readFileSync(path.join(outputDir, "accepted-results.csv"), "utf8"), /Alice,10/);
+  record("export_csv_contents");
+  await selectNativeFile(page.getByRole("button", { name: /Export Parquet/ }), path.join(outputDir, "accepted-results.parquet"));
+  for (let attempt = 0; attempt < 60 && !fs.existsSync(path.join(outputDir, "accepted-results.parquet")); attempt++) await delay(500);
+  assert(fs.existsSync(path.join(outputDir, "accepted-results.parquet")), "Parquet export missing");
+  record("export_parquet_file");
+
+  const firstSidecar = sidecarPid(app.pid);
+  assert(firstSidecar > 0, "Sidecar process missing before shutdown");
+  await stopApp();
+  assert.equal(ps(`if (Get-Process -Id ${firstSidecar} -ErrorAction SilentlyContinue) { 'alive' } else { 'stopped' }`), "stopped");
+  record("graceful_shutdown_and_sidecar_exit");
+
+  await attach();
+  await page.getByRole("button", { name: "Workspaces", exact: true }).click();
+  await page.getByRole("button", { name: /Alpha Acceptance/ }).waitFor();
+  await page.getByRole("button", { name: /Alpha Acceptance/ }).click();
+  await page.locator(".dataset-list button", { hasText: "orders" }).waitFor();
+  await page.locator(".dataset-list button", { hasText: "customers" }).waitFor();
+  record("workspace_and_datasets_persist_after_restart");
+  await page.getByRole("button", { name: "SQL Studio", exact: true }).click();
+  await page.getByRole("textbox", { name: "SQL query" }).fill("SELECT COUNT(*) AS n FROM orders");
+  await page.getByRole("button", { name: /Run query/ }).click();
+  await page.getByRole("region", { name: "Query results" }).getByText("3", { exact: true }).waitFor();
+  record("query_after_restart");
+  await screenshot("04-restarted");
+  await stopApp();
+} catch (error) {
+  steps.push({ name: "acceptance", status: "failed", detail: String(error?.stack ?? error) });
+  console.error(error);
+  try { await screenshot("failure"); } catch { /* preserve original failure */ }
+  process.exitCode = 1;
+} finally {
+  fs.writeFileSync(path.join(outputDir, "results.json"), JSON.stringify({ build: process.env.GITHUB_SHA, steps }, null, 2));
+  if (browser) await browser.close().catch(() => {});
+  if (app && app.exitCode === null) app.kill();
+}
