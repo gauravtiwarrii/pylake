@@ -171,11 +171,11 @@ pub fn supervise(bridge: Arc<Bridge>, binary: PathBuf, data_dir: PathBuf) {
                 state.port = Some(port);
                 state.token = token;
                 state.error = None;
-                failures = 0;
             } else {
                 bridge.status.lock().unwrap().error = Some("Local engine did not become ready".into());
                 bridge.kill_child();
             }
+            let running_since = Instant::now();
             while !bridge.stopping.load(Ordering::SeqCst) {
                 let exited = bridge.child.lock().unwrap().as_mut()
                     .is_none_or(|child| child.try_wait().is_ok_and(|exit| exit.is_some()));
@@ -189,7 +189,7 @@ pub fn supervise(bridge: Arc<Bridge>, binary: PathBuf, data_dir: PathBuf) {
                 state.token.clear();
                 if !bridge.stopping.load(Ordering::SeqCst) { state.error = Some("Local engine stopped; restarting".into()); }
             }
-            failures += 1;
+            failures = if running_since.elapsed() > Duration::from_secs(60) { 1 } else { failures + 1 };
             if failures >= 3 {
                 bridge.status.lock().unwrap().error = Some("Local engine stopped repeatedly; see sidecar.log".into());
                 break;

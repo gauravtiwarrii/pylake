@@ -24,7 +24,7 @@ function readTabs(): Tab[] {
 function Table({ result }: { result: Result }) {
   const [scrollTop, setScrollTop] = useState(0);
   const rowHeight = 38;
-  const start = Math.max(0, Math.floor(scrollTop / rowHeight) - 5);
+  const start = Math.min(Math.max(0, result.rows.length - 1), Math.max(0, Math.floor(scrollTop / rowHeight) - 5));
   const end = Math.min(result.rows.length, start + 24);
   return <div className="table-wrap" role="region" aria-label="Query results" tabIndex={0} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}><table><thead><tr>{result.columns.map(column => <th key={column.name} title={column.type}>{column.name}<small>{column.type}</small></th>)}</tr></thead><tbody><tr aria-hidden="true"><td colSpan={result.columns.length} style={{ height: start * rowHeight, padding: 0, border: 0 }} /></tr>{result.rows.slice(start, end).map((row, offset) => <tr key={start + offset}>{result.columns.map(column => <td key={column.name}>{row[column.name] == null ? <em>NULL</em> : String(row[column.name])}</td>)}</tr>)}<tr aria-hidden="true"><td colSpan={result.columns.length} style={{ height: (result.rows.length - end) * rowHeight, padding: 0, border: 0 }} /></tr></tbody></table></div>;
 }
