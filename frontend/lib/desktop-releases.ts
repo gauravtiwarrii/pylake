@@ -36,7 +36,7 @@ export function parseDesktopReleases(input: unknown): DesktopInstaller[] {
     const channel = !entry.prerelease ? "stable" : /beta/i.test(version) ? "beta" : "development-preview";
     for (const asset of entry.assets as GithubAsset[]) {
       if (!asset || typeof asset.name !== "string" || typeof asset.browser_download_url !== "string") continue;
-      const match = /^PyLake Desktop_.*_(x64|arm64)(?:_en-US)?(?:-setup)?\.(exe|msi)$/i.exec(asset.name);
+      const match = /^PyLake[ .]Desktop_.*_(x64|arm64)(?:_en-US)?(?:-setup)?\.(exe|msi)$/i.exec(asset.name);
       const namedSetup = asset.name === "PyLake-Desktop-Setup.exe";
       if ((!match && !namedSetup) || !asset.browser_download_url.startsWith(artifactPrefix + entry.tag_name + "/")) continue;
       if (typeof asset.size !== "number" || !Number.isSafeInteger(asset.size) || asset.size <= 0) continue;

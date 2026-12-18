@@ -31,6 +31,13 @@ describe("desktop release manifest", () => {
     ]);
   });
 
+  it("recognizes the MSI asset name normalized by GitHub", () => {
+    const asset = { ...valid.assets[0], name: "PyLake.Desktop_0.1.0_x64_en-US.msi", browser_download_url: "https://github.com/gauravtiwarrii/pylake/releases/download/desktop-v0.1.0-beta.1/PyLake.Desktop_0.1.0_x64_en-US.msi" };
+    expect(parseDesktopReleases([{ ...valid, assets: [asset] }])).toEqual([
+      expect.objectContaining({ architecture: "x64", installer_type: "msi", download_url: asset.browser_download_url }),
+    ]);
+  });
+
   it("does not offer drafts, CI artifacts, missing checksums, or arbitrary URLs as downloads", () => {
     const altered = (patch: Record<string, unknown>) => ({ ...valid, ...patch });
     expect(parseDesktopReleases([

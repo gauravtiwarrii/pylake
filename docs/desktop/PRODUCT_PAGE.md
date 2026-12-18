@@ -6,7 +6,7 @@ The public Next.js route `/desktop` presents the Windows Desktop product, instal
 
 `/api/desktop/releases` reads the public `gauravtiwarrii/pylake` GitHub Releases API. The response is cached for 15 minutes. The page displays an installer only when a published `desktop-v<version>` release has a Windows EXE or MSI asset with a positive size, a GitHub release download URL, and a GitHub SHA-256 asset digest. The structured record includes version, platform, architecture, format, URL, size, SHA-256, publication time, channel, signature status, and release notes. Drafts and assets without a digest are ignored. Signature status remains `unverified` until a separate signing verification process exists.
 
-As of 2026-12-19, the repository has no public GitHub release. The page therefore shows a development-preview state and no installer download link. If the GitHub API cannot be reached, it shows a release-service fallback and a link to GitHub Releases. CI artifacts are not treated as public downloads. Real application or installer screenshots were unavailable, so the page uses an explicitly labelled abstract illustration.
+As of 2026-12-19, the repository has no public GitHub release. A verified `desktop-v0.1.0-alpha.1` candidate exists as a **draft** prerelease, which remains invisible to the public releases API. The page therefore shows a development-preview state and no installer download link. If the GitHub API cannot be reached, it shows a release-service fallback and a link to GitHub Releases. CI artifacts and draft assets are not treated as public downloads. Real installed-application or installer screenshots were unavailable, so the page uses an explicitly labelled abstract illustration.
 
 ## Verification and remaining gates
 
