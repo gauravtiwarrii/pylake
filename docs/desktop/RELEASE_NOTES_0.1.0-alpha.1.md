@@ -1,5 +1,31 @@
-# PyLake Desktop 0.1.0-alpha.1
+# PyLake Desktop v0.1.0-alpha.1 — Windows Developer Preview
 
-Windows x64 development preview candidate. This build provides local workspaces, CSV and Parquet import, dataset schema and preview, read-only DuckDB SQL, query history, and bounded CSV and Parquet result export. The Python sidecar is bundled and supervised by the Tauri application.
+This alpha introduces an installable local PyLake workspace for Windows x64. It is a development preview, not a stable or production-ready release.
 
-Known limitations: the full offline UI journey on a clean Windows 10/11 environment has not been verified; WebView2 prerequisite behavior remains unverified; the installer is unsigned; Bronze/Silver/Gold workflows, pipelines, notebooks, AI, Academy, Arena, and cloud sync are not available in this preview. Keep Windows security protections enabled. See `WINDOWS_ACCEPTANCE.md` for verification status.
+## What works
+
+- Create, reopen, and rename local workspaces.
+- Import CSV and Parquet files with a native Windows file picker.
+- Inspect dataset schemas and bounded previews.
+- Run read-only DuckDB SQL against imported datasets, including joins and aggregations.
+- Review query history and export bounded results as CSV or Parquet.
+- Use the bundled Python sidecar without a separate Python, Node.js, Rust, or Docker installation. The native app starts, supervises, and stops the sidecar.
+- Choose a dark or light theme and use the command palette with Ctrl+K.
+
+## Installation
+
+Download `PyLake-Desktop-Setup.exe` for guided setup or the alternative Windows x64 MSI. Compare the file's SHA-256 digest with `SHA256SUMS.txt` before opening it. Keep Windows security protections enabled. Launch PyLake Desktop from the Start menu, create a workspace, and import a local CSV or Parquet file.
+
+## Requirements and offline use
+
+The target is Windows 10 or 11 on x64 with Microsoft Edge WebView2 Runtime. Minimum memory and storage requirements have not been measured. Local workspaces, imports, SQL, and exports are designed to work without internet access. Cloud features are unavailable in this alpha. Clean-machine compatibility and the complete disconnected UI journey remain acceptance gates until recorded in `WINDOWS_ACCEPTANCE.md`.
+
+## Security and integrity
+
+The sidecar listens only on loopback and requires a fresh session credential. SQL is restricted to read-only workspace datasets. The installer is **unsigned**; no publisher signature is claimed. Verify the exact installer size and SHA-256 digest in `release-manifest.json` or `SHA256SUMS.txt`. Do not disable SmartScreen, Defender, or application control to run it.
+
+## Known limitations and roadmap
+
+WebView2 prerequisite handling on a clean machine remains unverified. Bronze/Silver/Gold workflows, pipelines, notebooks, data quality, AI, Academy, Arena, database connectors, and cloud synchronization are not included. They will be considered after the local alpha passes its acceptance gates.
+
+Report reproducible issues at https://github.com/gauravtiwarrii/pylake/issues with the Windows build, installer hash, steps, and redacted `sidecar.log` where relevant. Do not include dataset contents or session credentials.
