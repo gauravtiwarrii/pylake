@@ -25,6 +25,8 @@ def main() -> None:
                 if field is None:
                     field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
                 field.set_edit_text(args.path)
+                if "Save" in dialog.window_text():
+                    print(f"Filename after edit={field.window_text()!r}; value={field.get_value()!r}", flush=True)
                 buttons = dialog.descendants(control_type="Button")
                 if "Save" in dialog.window_text():
                     print(f"Buttons={[(item.element_info.automation_id, item.window_text(), item.parent().window_text()) for item in buttons]}", flush=True)
@@ -33,8 +35,13 @@ def main() -> None:
                     confirm = next((item for item in buttons if item.window_text().replace("&", "") in {"Open", "Save"}), None)
                 if confirm is None:
                     continue
+                selected_field = field.element_info.automation_id
+                selected_button = confirm.window_text()
                 confirm.click_input()
-                print(f"Selected file through native dialog: {args.path}; field={field.element_info.automation_id!r}; button={confirm.window_text()!r}")
+                time.sleep(0.5)
+                active_titles = [item.window_text() for item in Desktop(backend="uia").windows(class_name="#32770", process=args.pid)]
+                print(f"Dialog titles after click={active_titles!r}", flush=True)
+                print(f"Selected file through native dialog: {args.path}; field={selected_field!r}; button={selected_button!r}")
                 return
             except Exception:
                 continue
