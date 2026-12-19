@@ -7,7 +7,7 @@ Version target: `v0.1.0-alpha.1` (Windows x64). The GitHub prerelease remains a 
 | Native compilation and MSI/NSIS packaging | Passed for the current draft candidate | [CI run 50390722648](https://github.com/gauravtiwarrii/pylake/actions/runs/50390722648) |
 | Bundled sidecar startup, restart, shutdown, and uninstall data retention | Passed in CI smoke | [CI run 50390722648](https://github.com/gauravtiwarrii/pylake/actions/runs/50390722648) |
 | Installed UI readiness capture | Passed | [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) |
-| Installed UI import, SQL, export, restart, and offline journey | Pending | Run packaged UI acceptance in an isolated Windows runner and inspect screenshots and machine-readable results |
+| Installed UI import, SQL, export, restart, and offline journey | Passed on an earlier candidate; repeat on final build | [Run 50464627963](https://github.com/gauravtiwarrii/pylake/actions/runs/50464627963) includes screenshots, export files, and machine-readable results; outbound access blocked for app and sidecar |
 | Clean Windows 10/11 compatibility without manually installed runtimes | Pending | Test on a clean VM, including WebView2 absent/present cases |
 | Security tests and dependency scans | In progress | See [SECURITY_MODEL.md](SECURITY_MODEL.md); review results from a clean build environment |
 | Exact artifact checksums, sizes, build SHA, and release manifest | Pending final candidate | Rebuild after final code changes, verify downloaded assets, and record provenance |
