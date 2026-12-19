@@ -66,6 +66,7 @@ async function selectNativeFile(button, file) {
   });
   await button.click();
   await exited;
+  console.log(stdout.trim());
 }
 
 async function stopApp() {
@@ -115,8 +116,9 @@ try {
   await screenshot("03-sql-results");
 
   await selectNativeFile(page.getByRole("button", { name: /Export CSV/ }), path.join(outputDir, "accepted-results.csv"));
+  await page.getByRole("status", { name: /Exporting results/ }).waitFor({ state: "hidden", timeout: 90000 }).catch(() => {});
   for (let attempt = 0; attempt < 60 && !fs.existsSync(path.join(outputDir, "accepted-results.csv")); attempt++) await delay(500);
-  assert(fs.existsSync(path.join(outputDir, "accepted-results.csv")), "CSV export missing");
+  assert(fs.existsSync(path.join(outputDir, "accepted-results.csv")), `CSV export missing; alert=${await page.getByRole("alert").allTextContents()}; output=${fs.readdirSync(outputDir).join(", ")}`);
   assert.match(fs.readFileSync(path.join(outputDir, "accepted-results.csv"), "utf8"), /Alice,10/);
   record("export_csv_contents");
   await selectNativeFile(page.getByRole("button", { name: /Export Parquet/ }), path.join(outputDir, "accepted-results.parquet"));

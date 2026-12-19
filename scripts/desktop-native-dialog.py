@@ -19,7 +19,9 @@ def main() -> None:
                 fields = dialog.descendants(control_type="Edit")
                 if not fields:
                     continue
-                field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
+                field = next((item for item in fields if item.window_text().startswith("pylake-results.")), None)
+                if field is None:
+                    field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
                 field.set_edit_text(args.path)
                 buttons = dialog.descendants(control_type="Button")
                 confirm = next((item for item in buttons if item.element_info.automation_id == "1"), None)
@@ -28,7 +30,7 @@ def main() -> None:
                 if confirm is None:
                     continue
                 confirm.click_input()
-                print(f"Selected file through native dialog: {args.path}")
+                print(f"Selected file through native dialog: {args.path}; field={field.element_info.automation_id!r}; button={confirm.window_text()!r}")
                 return
             except Exception:
                 continue
