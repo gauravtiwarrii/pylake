@@ -59,6 +59,7 @@ export function Documentation({ slug }: { slug?: string }) {
       <h1>
         {slug === "api" ? "API reference" : "Learning and platform guides"}
       </h1>
+      {slug !== "api" && <p>Looking for the Windows app? <Link href="/desktop">Explore PyLake Desktop, release status, and the installation guide →</Link></p>}
       <label>
         Search {slug === "api" ? "operations" : "guides"}
         <input

@@ -1,0 +1,1 @@
+{ "identifier": "main", "description": "No renderer IPC permissions until native commands are implemented", "windows": ["main"], "permissions": [] }

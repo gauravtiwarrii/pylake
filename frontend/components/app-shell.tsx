@@ -13,10 +13,14 @@ function LoadingWorkspace() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { userId, isLoaded } = useAuth();
-  const { session, isLoaded: sessionLoaded } = useSession();
   if (pathname.startsWith("/arena/passport/public/")) return <>{children}</>;
   if (!pathname.startsWith("/workspaces") && !pathname.startsWith("/arena")) return <>{children}</>;
+  return <ProtectedAppShell pathname={pathname}>{children}</ProtectedAppShell>;
+}
+
+function ProtectedAppShell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  const { userId, isLoaded } = useAuth();
+  const { session, isLoaded: sessionLoaded } = useSession();
   if (!isLoaded || !sessionLoaded) return <LoadingWorkspace />;
   if (session?.currentTask) {
     const task = session.currentTask.key;
