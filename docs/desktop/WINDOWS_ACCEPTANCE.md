@@ -47,6 +47,8 @@ The [earlier Windows candidate run](https://github.com/gauravtiwarrii/pylake/act
 
 The [draft prerelease](https://github.com/gauravtiwarrii/pylake/releases/tag/desktop-v0.1.0-alpha.1) remains unpublished. This CI runner was Windows Server 2022 with developer tools and an existing WebView2 runtime. Installation on clean Windows 10/11 without Python, Node.js, Docker, or WebView2, including execution of the bundled WebView2 prerequisite, remains unverified. No production deployment occurred.
 
+[Run 50469921796](https://github.com/gauravtiwarrii/pylake/actions/runs/50469921796) reinstalled the same candidate and repeated the complete UI journey with the app's `PATH` restricted to Windows System32 and Python, Node, and virtual-environment overrides removed. Every step passed, including imports, both exports, restart, and SQL after forced sidecar crash recovery. The CI host still had its developer tools installed for the test harness, so the clean-machine requirement above remains open.
+
 ## Manual installed-app test still required
 
 On a clean Windows 10/11 VM: disconnect network; install the unsigned candidate using NSIS or MSI; launch; create a workspace; import CSV and Parquet with the file picker; inspect schema and preview; run a DuckDB query; export CSV and Parquet; close and relaunch; verify workspace and history; force-close the sidecar and verify recovery; close the app and confirm sidecar exits; uninstall and verify user data remains. Repeat with no system Python, Node.js, or Docker installed. Capture installer version, OS build, logs, and hashes.
