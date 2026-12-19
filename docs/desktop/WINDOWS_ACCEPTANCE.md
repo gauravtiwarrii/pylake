@@ -2,7 +2,7 @@
 
 This report tracks the offline v0.1 candidate. A compiled executable or installer artifact alone does not prove an installed application works.
 
-The [passing Windows candidate run](https://github.com/gauravtiwarrii/pylake/actions/runs/50385754394) produced the corrected console-free installers below. Downloaded copies match its `SHA256SUMS.txt` and release manifest. These exact assets are attached to an unpublished draft prerelease; no public download is available yet. [Run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) also passed native packaging, installed lifecycle smoke, and a visual capture showing the local engine ready.
+The [earlier Windows candidate run](https://github.com/gauravtiwarrii/pylake/actions/runs/50385754394) produced the corrected console-free installers below. Downloaded copies matched its `SHA256SUMS.txt` and release manifest. These were later replaced in the unpublished draft by the final candidate recorded below. [Run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) also passed native packaging, installed lifecycle smoke, and a visual capture showing the local engine ready.
 
 | Installer | SHA-256 |
 | --- | --- |
@@ -20,12 +20,23 @@ The [passing Windows candidate run](https://github.com/gauravtiwarrii/pylake/act
 | CI install, launch, sidecar restart, exit, uninstall | Installed NSIS smoke in [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | Passed; included forced sidecar termination, process restart, forced parent termination, sidecar exit, uninstall, and retention of the local catalog and test sentinel |
 | Installed home UI and readiness | Installed-window capture in [CI run 50388057379](https://github.com/gauravtiwarrii/pylake/actions/runs/50388057379) | Passed; sidecar console hidden and home UI reports local engine ready |
 | Offline launch without Python, Node, Docker | [CI run 50390722648](https://github.com/gauravtiwarrii/pylake/actions/runs/50390722648) installed the bundled app, blocked outbound traffic for the desktop and sidecar executables, then observed sidecar startup, local catalog creation, and recovery after a forced sidecar crash | Installed backend startup passed with outbound access blocked; a disconnected complete UI journey on a clean machine remains unverified |
-| Native dialog, dataset import, SQL, export | Installed UI flow in [run 50464627963](https://github.com/gauravtiwarrii/pylake/actions/runs/50464627963) | Passed on candidate; repeat on final binary |
-| Crash recovery, sidecar shutdown, data persistence after app restart | Installed smoke forced sidecar restart; installed UI acceptance verified graceful exit and data/query access after app relaunch | Passed on candidate; full UI interaction after a forced sidecar crash remains unverified |
+| Native dialog, dataset import, SQL, export | Installed UI flow in [run 50464995113](https://github.com/gauravtiwarrii/pylake/actions/runs/50464995113) | Passed on final draft candidate |
+| Crash recovery, sidecar shutdown, data persistence after app restart | Installed smoke forced sidecar restart; final installed UI acceptance verified graceful exit and data/query access after app relaunch | Passed in separate checks; full UI interaction immediately after a forced sidecar crash remains unverified |
 
 ## Installed UI acceptance on a CI candidate
 
 [Run 50464627963](https://github.com/gauravtiwarrii/pylake/actions/runs/50464627963) installed the NSIS candidate from run 50393568475 on Windows Server 2022. Outbound firewall rules blocked the installed desktop and sidecar programs during the test. Its `pylake-desktop-ui-acceptance` artifact records all checks as passed: app and bundled engine readiness; workspace creation; native CSV and Parquet import; schema and preview; DuckDB join, filter, and aggregate with the expected two result rows; CSV content and Parquet row validation after export; graceful window close and sidecar exit; relaunch with datasets intact; and a fresh SQL query on persisted data. Screenshots `01-ready.png` through `04-restarted.png` show the actual installed application. The runner had build tools available, so this does not establish launch on a machine without Python, Node.js, or WebView2. The accepted binary predates the final version dialog and security audit additions; acceptance must be repeated on the exact proposed release installer.
+
+## Final draft candidate
+
+[Run 50464995113](https://github.com/gauravtiwarrii/pylake/actions/runs/50464995113) built commit `231ea4e2cdfccafa3da34d935264de063faced63` and passed all four jobs: native candidate, installed smoke, installed visual capture, and installed UI acceptance. The UI `results.json` marks each journey step as passed, and its exported Parquet file was read back and checked against Alice/Bob totals. Outbound rules blocked both installed executables for the journey. The downloaded files and GitHub draft asset SHA-256 digests match the candidate manifest:
+
+| Final draft installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `PyLake-Desktop-Setup.exe` | 165,963,081 | `A52A0D2510D85CDE3E8DBBED34E224E1F5091BD9F4D47932F16D31B10B8C04A8` |
+| `PyLake.Desktop_0.1.0_x64_en-US.msi` | 167,149,568 | `B84368D80C431FB05AD24AC705AA7FEFC58CB772B8644B4281A88AB300A4FE13` |
+
+The [draft prerelease](https://github.com/gauravtiwarrii/pylake/releases/tag/desktop-v0.1.0-alpha.1) remains unpublished. The runner was Windows Server 2022 with developer tools, so a clean Windows 10/11 launch without Python, Node.js, or an existing WebView2 runtime is still unverified. A full UI interaction immediately after forced sidecar crash is also unverified; installed smoke separately verified sidecar restart. No production deployment occurred.
 
 ## Manual installed-app test still required
 
