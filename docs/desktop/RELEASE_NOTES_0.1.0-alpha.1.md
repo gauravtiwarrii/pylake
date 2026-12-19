@@ -18,7 +18,7 @@ Download `PyLake-Desktop-Setup.exe` for guided setup or the alternative Windows 
 
 ## Requirements and offline use
 
-The target is Windows 10 or 11 on x64 with Microsoft Edge WebView2 Runtime. Minimum memory and storage requirements have not been measured. Local workspaces, imports, SQL, and exports are designed to work without internet access. Cloud features are unavailable in this alpha. Clean-machine compatibility and the complete disconnected UI journey remain acceptance gates until recorded in `WINDOWS_ACCEPTANCE.md`.
+The target is Windows 10 or 11 on x64. The installer includes the Microsoft Edge WebView2 offline installer for machines missing the runtime. Minimum memory and storage requirements have not been measured. Local workspaces, imports, SQL, and exports passed an installed UI journey with outbound network access blocked on a Windows Server 2022 CI runner. Cloud features are unavailable in this alpha. Clean Windows 10/11 compatibility without developer runtimes or an existing WebView2 installation remains unverified.
 
 ## Security and integrity
 
@@ -26,6 +26,6 @@ The sidecar listens only on loopback and requires a fresh session credential. SQ
 
 ## Known limitations and roadmap
 
-WebView2 prerequisite handling on a clean machine remains unverified. Bronze/Silver/Gold workflows, pipelines, notebooks, data quality, AI, Academy, Arena, database connectors, and cloud synchronization are not included. They will be considered after the local alpha passes its acceptance gates.
+The bundled WebView2 prerequisite path on a clean machine remains unverified. Bronze/Silver/Gold workflows, pipelines, notebooks, data quality, AI, Academy, Arena, database connectors, and cloud synchronization are not included. They will be considered after the local alpha passes its acceptance gates.
 
 Report reproducible issues at https://github.com/gauravtiwarrii/pylake/issues with the Windows build, installer hash, steps, and redacted `sidecar.log` where relevant. Do not include dataset contents or session credentials.
