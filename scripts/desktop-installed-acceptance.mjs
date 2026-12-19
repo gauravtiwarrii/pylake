@@ -29,9 +29,14 @@ const ps = command => execFileSync("pwsh", ["-NoProfile", "-Command", command], 
 const sidecarPid = parent => Number(ps(`$p = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq ${parent} -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1; if ($p) { $p.ProcessId }`));
 
 async function attach() {
+  const appEnv = { ...process.env };
+  for (const key of Object.keys(appEnv)) {
+    if (["PATH", "PYTHONHOME", "PYTHONPATH", "NODE_PATH", "VIRTUAL_ENV"].includes(key.toUpperCase())) delete appEnv[key];
+  }
+  appEnv.Path = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
   app = spawn(binary, [], {
     env: {
-      ...process.env,
+      ...appEnv,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1",
       WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP ?? outputDir, "pylake-acceptance-webview-profile"),
     },
@@ -52,6 +57,7 @@ async function attach() {
   if (!page) throw new Error(`Could not attach to installed WebView2: ${lastError}`);
   await page.getByText("LOCAL ENGINE READY", { exact: true }).waitFor({ timeout: 90000 });
   record("installed_app_ready", `PID ${app.pid}`);
+  record("bundled_runtime_without_developer_path");
 }
 
 async function selectNativeFile(button, file) {
