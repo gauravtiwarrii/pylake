@@ -19,11 +19,15 @@ def main() -> None:
                 fields = dialog.descendants(control_type="Edit")
                 if not fields:
                     continue
+                if "Save" in dialog.window_text():
+                    print(f"Dialog={dialog.window_text()!r} edits={[(item.element_info.automation_id, item.window_text(), item.parent().window_text(), item.parent().element_info.control_type) for item in fields]}", flush=True)
                 field = next((item for item in fields if item.window_text().startswith("pylake-results.")), None)
                 if field is None:
                     field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
                 field.set_edit_text(args.path)
                 buttons = dialog.descendants(control_type="Button")
+                if "Save" in dialog.window_text():
+                    print(f"Buttons={[(item.element_info.automation_id, item.window_text(), item.parent().window_text()) for item in buttons]}", flush=True)
                 confirm = next((item for item in buttons if item.element_info.automation_id == "1"), None)
                 if confirm is None:
                     confirm = next((item for item in buttons if item.window_text().replace("&", "") in {"Open", "Save"}), None)
