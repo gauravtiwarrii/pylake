@@ -82,6 +82,18 @@ async function stopApp() {
 try {
   await attach();
   await screenshot("01-ready");
+  await page.getByRole("button", { name: "About PyLake Desktop" }).click();
+  await page.getByRole("dialog", { name: "About PyLake Desktop" }).getByText(/Version 0\.1\.0-alpha\.1/).waitFor();
+  await page.getByRole("dialog", { name: "About PyLake Desktop" }).getByRole("button", { name: "Close" }).click();
+  record("alpha_version_in_installed_app");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("combobox", { name: "Theme" }).selectOption("light");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
+  await page.keyboard.press("Escape");
+  record("theme_and_command_palette");
   await page.getByRole("button", { name: "Workspaces", exact: true }).click();
   await page.getByRole("textbox", { name: "New workspace name" }).fill("Alpha Acceptance");
   await page.getByRole("button", { name: "Create workspace" }).click();
@@ -145,6 +157,22 @@ try {
   await page.getByRole("button", { name: /Run query/ }).click();
   await page.getByRole("region", { name: "Query results" }).getByText("3", { exact: true }).waitFor();
   record("query_after_restart");
+  const crashedSidecar = sidecarPid(app.pid);
+  assert(crashedSidecar > 0, "Sidecar process missing before crash recovery");
+  ps(`Stop-Process -Id ${crashedSidecar} -Force -ErrorAction Stop`);
+  let recoveredSidecar = 0;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    recoveredSidecar = sidecarPid(app.pid);
+    if (recoveredSidecar > 0 && recoveredSidecar !== crashedSidecar) break;
+    await delay(500);
+  }
+  assert(recoveredSidecar > 0 && recoveredSidecar !== crashedSidecar, "Bundled sidecar did not restart after crash");
+  await delay(1500);
+  await page.getByText("LOCAL ENGINE READY", { exact: true }).waitFor({ timeout: 60000 });
+  await page.getByRole("textbox", { name: "SQL query" }).fill("SELECT SUM(amount) AS total FROM orders");
+  await page.getByRole("button", { name: /Run query/ }).click();
+  await page.getByRole("region", { name: "Query results" }).getByText("35", { exact: true }).waitFor({ timeout: 60000 });
+  record("sql_after_sidecar_crash_recovery");
   await screenshot("04-restarted");
   await stopApp();
 } catch (error) {
