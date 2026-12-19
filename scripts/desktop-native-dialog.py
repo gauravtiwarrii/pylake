@@ -24,9 +24,13 @@ def main() -> None:
                 field = next((item for item in fields if item.window_text().startswith("pylake-results.")), None)
                 if field is None:
                     field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
-                field.set_edit_text(args.path)
                 if "Save" in dialog.window_text():
-                    print(f"Filename after edit={field.window_text()!r}; value={field.get_value()!r}", flush=True)
+                    field.set_focus()
+                    field.type_keys("^a", set_foreground=True)
+                    field.type_keys(args.path, with_spaces=True, set_foreground=True)
+                    print(f"Filename after typing={field.get_value()!r}", flush=True)
+                else:
+                    field.set_edit_text(args.path)
                 buttons = dialog.descendants(control_type="Button")
                 if "Save" in dialog.window_text():
                     print(f"Buttons={[(item.element_info.automation_id, item.window_text(), item.parent().window_text()) for item in buttons]}", flush=True)
