@@ -124,7 +124,7 @@ try {
   record("export_csv_contents");
   await selectNativeFile(page.getByRole("button", { name: /Export Parquet/ }), path.join(outputDir, "accepted-results.parquet"));
   for (let attempt = 0; attempt < 60 && !fs.existsSync(path.join(outputDir, "accepted-results.parquet")); attempt++) await delay(500);
-  assert(fs.existsSync(path.join(outputDir, "accepted-results.parquet")), "Parquet export missing");
+  assert(fs.existsSync(path.join(outputDir, "accepted-results.parquet")), `Parquet export missing; alert=${await page.getByRole("alert").allTextContents()}; output=${fs.readdirSync(outputDir).join(", ")}`);
   record("export_parquet_file");
 
   const firstSidecar = sidecarPid(app.pid);

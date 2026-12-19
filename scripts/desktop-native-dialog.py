@@ -21,9 +21,10 @@ def main() -> None:
                     continue
                 if "Save" in dialog.window_text():
                     print(f"Dialog={dialog.window_text()!r} edits={[(item.element_info.automation_id, item.window_text(), item.parent().window_text(), item.parent().element_info.control_type) for item in fields]}", flush=True)
-                field = next((item for item in fields if item.window_text().startswith("pylake-results.")), None)
+                target_id = "1001" if "Save" in dialog.window_text() else "1148"
+                field = next((item for item in fields if item.element_info.automation_id == target_id), None)
                 if field is None:
-                    field = next((item for item in fields if item.element_info.automation_id == "1148"), fields[-1])
+                    continue
                 if "Save" in dialog.window_text():
                     field.set_focus()
                     field.type_keys("^a", set_foreground=True)
