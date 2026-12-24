@@ -125,8 +125,9 @@ def profile_asset(db, storage: StorageInterface, asset: CatalogAsset) -> dict:
                 DatasetVersion.status == LakehouseVersionStatus.COMPLETED,
             ).order_by(DatasetVersion.version_number.desc()).first()
             if version:
-                temp_dir, path = copy_source_to_temp(storage, version.storage_key, ".parquet")
-                frame = pl.read_parquet(path).head(10000)
+                # Bronze versions keep the uploaded format; only promoted versions are Parquet.
+                temp_dir, path = copy_source_to_temp(storage, version.storage_key, f".{version.file_format}")
+                frame = read_source(path, version.file_format).head(10000)
         elif asset.asset_type == "DATASET" and asset.dataset_id:
             dataset = db.query(Dataset).filter(Dataset.id == asset.dataset_id).first()
             if dataset:

@@ -146,6 +146,24 @@ def test_catalog_discovery_profile_documentation_and_lineage(environment):
     assert impact.json()["coverage"] == "RECORDED_DEPENDENCIES"
 
 
+def test_catalog_profiles_a_bronze_table_in_its_uploaded_format(environment):
+    client, _ = environment
+    workspace_id, headers = login_workspace(client, "bronze-profile8@example.com", "bronze-profile")
+    uploaded = client.post(
+        f"/api/v1/workspaces/{workspace_id}/datasets/upload",
+        headers=headers,
+        files={"file": ("visits.csv", b"id,page\n1,home\n2,pricing\n", "text/csv")},
+        data={"name": "visits"},
+    )
+    assert uploaded.status_code in {200, 201}
+    items = client.get(f"/api/v1/workspaces/{workspace_id}/catalog?asset_type=TABLE", headers=headers).json()["items"]
+    table = next(item for item in items if item["layer"] == "BRONZE")
+    profile = client.get(f"/api/v1/workspaces/{workspace_id}/catalog/{table['id']}/profile", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json()["row_count"] == 2
+    assert profile.json()["statistics"]["page"]["distinct_count"] == 2
+
+
 def test_catalog_search_filter_pagination_and_cross_workspace(environment):
     client, _ = environment
     workspace_id, headers = login_workspace(client, "catalog-owner8@example.com", "catalog-owner")
