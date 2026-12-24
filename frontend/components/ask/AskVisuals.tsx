@@ -1,103 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { BookOpen, Columns3, Database, History, Table2, Workflow, type LucideIcon } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatNumber } from "@/lib/format";
 import type { AskCitation, AskAnswer } from "./types";
+import s from "./ask.module.css";
+
+const barLimit = 20;
+const number = (value: unknown) => typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+const show = (value: unknown) => typeof value === "number" ? formatNumber(value) : String(value ?? "Empty");
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+
+function LineTip({ active, payload, label, measure }: { active?: boolean; payload?: readonly { value?: unknown }[]; label?: unknown; measure: string }) {
+  if (!active || !payload?.length) return null;
+  return <div className={s.tip}><span>{String(label)}</span><strong>{show(payload[0].value)}</strong><small>{measure}</small></div>;
+}
 
 export function AskChart({ answer }: { answer: AskAnswer }) {
   const rows = (answer.rows ?? []).slice(0, 200);
   const suggestion = answer.chart_suggestion;
   if (!suggestion || rows.length === 0) return null;
-  if (suggestion.type === "table") return <p data-testid="ask-chart-table" className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs text-[var(--muted)]">Table view selected for these results.</p>;
+  const { x, y } = suggestion;
+  if (suggestion.type === "table") return <span data-testid="ask-chart-table" hidden />;
   if (suggestion.type === "kpi") {
-    const value = rows[0]?.[suggestion.y];
-    return (
-      <div data-testid="ask-chart-kpi" className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-5">
-        <p className="text-xs text-[var(--muted)]">{suggestion.y || "Result"}</p>
-        <p className="mt-2 text-3xl font-semibold tabular-nums">{String(value ?? "—")}</p>
-      </div>
-    );
+    const value = rows[0]?.[y];
+    return <div data-testid="ask-chart-kpi" className={s.kpi}><strong>{show(value)}</strong><span>{(y || "Result").replaceAll("_", " ")}</span></div>;
   }
-  if (suggestion.type === "line") return (
-    <div data-testid="ask-chart-line" aria-label="line chart" className="h-64 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-          <XAxis dataKey={suggestion.x} stroke="var(--muted)" />
-          <YAxis stroke="var(--muted)" />
-          <Tooltip />
-          <Line type="monotone" dataKey={suggestion.y} stroke="var(--accent)" strokeWidth={2} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
-  return (
-    <div data-testid="ask-chart-bar" aria-label="bar chart" className="h-64 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-          <XAxis dataKey={suggestion.x} stroke="var(--muted)" />
-          <YAxis stroke="var(--muted)" />
-          <Tooltip />
-          <Bar dataKey={suggestion.y} fill="var(--accent)" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
+  if (suggestion.type === "line") return <figure data-testid="ask-chart-line" className={s.chart} role="img" aria-label={`Line chart of ${y} by ${x}. The same values are in the table below.`}>
+    <figcaption>{y.replaceAll("_", " ")} by {x.replaceAll("_", " ")}</figcaption>
+    <div><ResponsiveContainer width="100%" height="100%">
+      <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+        <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+        <XAxis dataKey={x} stroke="var(--border-strong)" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} minTickGap={28} />
+        <YAxis stroke="none" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} width={48} tickFormatter={(value: number) => compact.format(value)} />
+        <Tooltip cursor={{ stroke: "var(--border-control)", strokeWidth: 1 }} isAnimationActive={false} content={(tip) => <LineTip active={tip.active} payload={tip.payload} label={tip.label} measure={y} />} />
+        <Line type="linear" dataKey={y} stroke="var(--chart-1)" strokeWidth={2} dot={rows.length <= 16 ? { r: 3, fill: "var(--chart-1)", strokeWidth: 0 } : false} activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} isAnimationActive={false} />
+      </LineChart>
+    </ResponsiveContainer></div>
+  </figure>;
+  const bars = rows.map((row) => ({ name: show(row[x]), value: number(row[y]) }));
+  // Bars must start at zero and grow one way; anything else reads better as the table below.
+  if (bars.some((bar) => !Number.isFinite(bar.value) || bar.value < 0)) return null;
+  const top = Math.max(...bars.map((bar) => bar.value), 0);
+  return <figure data-testid="ask-chart-bar" className={s.chart}>
+    <figcaption>{y.replaceAll("_", " ")} by {x.replaceAll("_", " ")}</figcaption>
+    <ol className={s.bars}>{bars.slice(0, barLimit).map((bar, index) => <li key={index}><span title={bar.name}>{bar.name}</span><i style={{ inlineSize: `${top ? Math.max((bar.value / top) * 100, 0.6) : 0.6}%` }} aria-hidden /><strong>{formatNumber(bar.value)}</strong></li>)}</ol>
+    {bars.length > barLimit && <p className="muted">First {barLimit} of {bars.length}. The table has the rest.</p>}
+  </figure>;
 }
+
+const sourceIcons: Record<string, LucideIcon> = { table: Table2, dataset: Database, pipeline: Workflow, column: Columns3, snapshot: History };
 
 export function CitationChips({ citations, workspaceId }: { citations: AskCitation[]; workspaceId: string }) {
   if (!citations.length) return null;
+  const base = `/workspaces/${workspaceId}`;
   const hrefFor = (item: AskCitation) => {
-    if (item.type === "pipeline") return `/workspaces/${workspaceId}/pipelines`;
-    if (item.type === "dataset") return `/workspaces/${workspaceId}/data?datasetId=${encodeURIComponent(item.id)}`;
-    if (item.type === "snapshot") return `/workspaces/${workspaceId}/catalog?assetId=${encodeURIComponent(item.id)}`;
-    return `/workspaces/${workspaceId}/catalog?search=${encodeURIComponent(item.name)}`;
+    const id = encodeURIComponent(item.id);
+    if (item.type === "pipeline") return `${base}/pipelines?pipeline=${id}`;
+    if (item.type === "dataset") return `${base}/data?dataset_id=${id}`;
+    if (item.type === "snapshot") return `${base}/catalog?asset=${id}`;
+    return `${base}/catalog?search=${encodeURIComponent(item.name)}`;
   };
-  return (
-    <ul aria-label="Sources" className="flex flex-wrap gap-2">
-      {citations.map((item, index) => (
-        <li key={`${item.type}-${item.id}-${item.column ?? index}`}>
-          <Link href={hrefFor(item)} aria-label={`${item.type}: ${item.name}${item.column ? ` · ${item.column}` : ""}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1 text-xs text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--foreground)]">
-            <span className="uppercase tracking-wide">{item.type}</span>
-            <span>{item.name}{item.column ? ` · ${item.column}` : ""}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  return <ul aria-label="Sources" className={s.sources}>{citations.map((item, index) => {
+    const Icon = sourceIcons[item.type] ?? BookOpen;
+    return <li key={`${item.type}-${item.id}-${item.column ?? index}`}>
+      <Link href={hrefFor(item)} aria-label={`${item.type}: ${item.name}${item.column ? ` · ${item.column}` : ""}`}><Icon size={13} aria-hidden />{item.name}{item.column ? <span>{item.column}</span> : null}</Link></li>;
+  })}</ul>;
 }
 
-export function ClarificationOptions({
-  tables,
-  columns,
-  onChoose,
-}: {
+export function ClarificationOptions({ tables, columns, onChoose }: {
   tables: NonNullable<AskAnswer["candidate_tables"]>;
   columns: NonNullable<AskAnswer["candidate_columns"]>;
   onChoose: (refinement: { kind: "table" | "column"; name: string; table?: string }) => void;
 }) {
   if (!tables.length && !columns.length) return null;
-  return (
-    <section aria-label="Clarification options" className="mt-4 space-y-3">
-      {tables.length > 0 && <div>
-        <h3 className="text-xs font-semibold text-[var(--muted)]">Tables to try</h3>
-        <div className="mt-2 flex flex-wrap gap-2">{tables.map((table) => <button key={table.id} type="button" onClick={() => onChoose({ kind: "table", name: table.name })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs hover:bg-[var(--surface-hover)]">{table.name}</button>)}</div>
-      </div>}
-      {columns.length > 0 && <div>
-        <h3 className="text-xs font-semibold text-[var(--muted)]">Columns to try</h3>
-        <div className="mt-2 flex flex-wrap gap-2">{columns.map((column, index) => <button key={`${column.asset_id ?? column.table}-${column.name}-${index}`} type="button" onClick={() => onChoose({ kind: "column", name: column.name, table: column.table })} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs hover:bg-[var(--surface-hover)]">{column.name}{column.table ? ` · ${column.table}` : ""}</button>)}</div>
-      </div>}
-    </section>
-  );
+  return <section aria-label="Clarification options" className={s.options}>
+    {tables.length > 0 && <div><h3>Tables you can ask about</h3><div className="toolbar">{tables.map((table) => <button key={table.id} type="button" className="btn btn-sm" onClick={() => onChoose({ kind: "table", name: table.name })}>{table.name}</button>)}</div></div>}
+    {columns.length > 0 && <div><h3>Columns you can mention</h3><div className="toolbar">{columns.map((column, index) => <button key={`${column.asset_id ?? column.table}-${column.name}-${index}`} type="button" className="btn btn-sm" onClick={() => onChoose({ kind: "column", name: column.name, table: column.table })}>{column.name}{column.table ? ` · ${column.table}` : ""}</button>)}</div></div>}
+  </section>;
 }

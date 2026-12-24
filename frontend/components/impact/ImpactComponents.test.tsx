@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { DependencyGraph } from "./DependencyGraph";
+import { graphView } from "./graph-view";
 import { ImpactResults, type SimulationResult } from "./ImpactResults";
 import { RepairDiff } from "./RepairDiff";
 import { SeverityBadge } from "./SeverityBadge";
@@ -44,10 +45,12 @@ describe("Impact Simulator components", () => {
 
   it("shows before and after repair drafts without an Apply action", () => {
     render(<RepairDiff repair={{ type: "rewrite", record_id: "query-1", before: "SELECT old_col", after: "SELECT new_col", status: "DRAFT", validated_read_only: true }} />);
+    expect(screen.getByLabelText("SQL before")).toHaveTextContent("SELECT old_col");
+    expect(screen.getByLabelText("SQL after")).toHaveTextContent("SELECT new_col");
     expect(screen.getByText("Before")).toBeInTheDocument();
-    expect(screen.getByText("SELECT old_col")).toBeInTheDocument();
     expect(screen.getByText("After (draft)")).toBeInTheDocument();
-    expect(screen.getByText("SELECT new_col")).toBeInTheDocument();
+    // Only the words that differ are marked.
+    expect(screen.getAllByText(/_col$/, { selector: "mark" }).map((mark) => mark.textContent)).toEqual(["old_col", "new_col"]);
     expect(screen.getByText("Draft only - not applied")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /apply/i })).not.toBeInTheDocument();
   });
@@ -64,5 +67,22 @@ describe("Impact Simulator components", () => {
     expect(screen.getByRole("graphics-symbol", { name: "asset: orders" })).toBeInTheDocument();
     expect(screen.getByRole("graphics-symbol", { name: "saved_query: monthly revenue" })).toBeInTheDocument();
     expect(screen.getByRole("note", { name: "Graph truncated" })).toHaveTextContent("Some dependencies may not be visible");
+  });
+
+  it("keeps connections when columns are hidden and groups past queries", () => {
+    const graph = {
+      truncated: false,
+      nodes: [
+        { id: "a", type: "asset", name: "orders" }, { id: "d", type: "dataset", name: "orders file" }, { id: "v", type: "dataset_version", name: "Version 1" }, { id: "c", type: "column", name: "region" },
+        { id: "s", type: "pipeline_step", name: "Totals" }, ...["1", "2", "3"].map((n) => ({ id: "q" + n, type: "observed_query", name: "Observed query" })),
+      ],
+      edges: [["a", "v", "RECORDED"], ["v", "d", "RECORDED"], ["a", "c", "RECORDED"], ["c", "s", "PARSED"], ["a", "q1", "PARSED"], ["a", "q2", "PARSED"], ["c", "q3", "PARSED"]].map(([source, target, confidence]) => ({ source, target, confidence })),
+    };
+    const view = graphView(graph);
+    expect(view.nodes.map((node) => node.title)).toEqual(["orders", "orders file", "Totals", "3 past queries"]);
+    // The dataset is where the asset came from, so it is drawn before it.
+    expect(view.edges.map((edge) => [edge.from, edge.to, edge.look])).toEqual(expect.arrayContaining([["d", "a", "solid"], ["a", "s", "dashed"], ["a", "past-queries", "dashed"]]));
+    expect(view.edges).toHaveLength(3);
+    expect(graphView(graph, { detail: true }).nodes).toHaveLength(6);
   });
 });

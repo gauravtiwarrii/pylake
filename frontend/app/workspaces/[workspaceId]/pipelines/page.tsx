@@ -1,314 +1,306 @@
 "use client";
 
-import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal, Pencil, Play, Plus, Power, PowerOff, Save, ShieldCheck, Sparkles, Trash2, Undo2, Workflow } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatDate, formatDuration, plural } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
-import { FailureDiagnosisPanel, RepeatedFailuresIndicator, type FailureDiagnosis } from "@/components/pipelines/FailureDiagnosisPanel";
+import { AutopilotLink } from "@/components/autopilot/AutopilotLink";
+import { RepeatedFailuresIndicator } from "@/components/pipelines/FailureDiagnosisPanel";
+import { affectedSteps, orderSteps, stepInput, stepProblem, stepTypes, type Step, type StepType } from "@/components/pipelines/graph-model";
+import { PipelineGraph, stepIcons } from "@/components/pipelines/pipeline-graph";
+import { isLive, RunPanel, type Run, type StepRun } from "@/components/pipelines/run-panel";
+import { SchedulePanel } from "@/components/pipelines/schedule-panel";
+import { StepEditor, type StepSources } from "@/components/pipelines/step-editor";
+import styles from "@/components/pipelines/studio.module.css";
+import type { SqlTable } from "@/components/sql/types";
+import { StudioDialog } from "@/components/studio-dialog";
+import { useConfirm } from "@/components/ui/confirm";
+import { EmptyState, ErrorState, Notice, SkeletonRows, Spinner, StatusBadge } from "@/components/ui/feedback";
+import { Menu } from "@/components/ui/menu";
+import { Splitter, usePaneSize } from "@/components/ui/split";
+import { toast } from "@/components/ui/toast";
 
-type Step = { id: string; step_key: string; name: string; step_type: string; execution_order: number; configuration_json: Record<string, unknown>; dependencies_json: string[] };
 type Pipeline = { id: string; name: string; description: string | null; status: "DRAFT" | "ACTIVE" | "DISABLED"; created_at: string };
-type Run = { id: string; status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED"; created_at: string; started_at: string | null; completed_at: string | null; duration_ms: number | null; error_message: string | null };
-type StepRun = { id: string; status: string; duration_ms: number | null; rows_processed: number | null; output_metadata_json: Record<string, unknown>; error_message: string | null };
 type RepeatedFailures = { repeated: boolean; consecutive_failures: number; classification: string | null };
+type Metrics = { total_runs: number; status_distribution: Record<string, number>; average_duration_ms: number };
+const first = (value?: string | string[]) => Array.isArray(value) ? value[0] : value;
+const same = (a: Step[], b: Step[]) => JSON.stringify(a.map(stepInput)) === JSON.stringify(b.map(stepInput));
 
 export default function PipelinesPage({ params, searchParams }: {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ pipeline?: string | string[] }>;
+  searchParams: Promise<{ pipeline?: string | string[]; new?: string | string[] }>;
 }) {
   const { workspaceId } = use(params);
   const query = use(searchParams);
-  const pipelineId = Array.isArray(query.pipeline) ? query.pipeline[0] : query.pipeline;
+  const pipelineId = first(query.pipeline);
   const router = useRouter();
-  const detailsRef = useRef<HTMLElement>(null);
-  const runRequest = useRef<AbortController | null>(null);
   const { user } = useAuth();
-  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [loadedPipeline, setLoadedPipeline] = useState<Pipeline | null>(null);
-  const selected = loadedPipeline?.id === pipelineId ? loadedPipeline : null;
-  const [revision, setRevision] = useState(0);
-  const [steps, setSteps] = useState<Step[]>([]);
-  const [runs, setRuns] = useState<Run[]>([]);
-  const [activeRun, setActiveRun] = useState<Run | null>(null);
-  const [stepRuns, setStepRuns] = useState<StepRun[]>([]);
-  const [diagnosis, setDiagnosis] = useState<FailureDiagnosis | null>(null);
-  const [diagnosisLoading, setDiagnosisLoading] = useState(false);
-  const [repeatedFailures, setRepeatedFailures] = useState<RepeatedFailures | null>(null);
+  const base = `/api/v1/workspaces/${workspaceId}/pipelines`;
+  const here = `/workspaces/${workspaceId}/pipelines`;
+  const details = useRef<HTMLElement>(null);
+  const [pipelines, setPipelines] = useState<Pipeline[] | null>(null);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [role, setRole] = useState("");
+  const [sources, setSources] = useState<StepSources>({ datasets: [], tables: [], queryable: [] });
+  const [listError, setListError] = useState("");
+  const [loaded, setLoaded] = useState<{ pipeline: Pipeline; steps: Step[] } | null>(null);
   const [error, setError] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [metrics, setMetrics] = useState<Record<string, unknown> | null>(null);
-  const [stepType, setStepType] = useState<"SOURCE_DATASET" | "TRANSFORM" | "DATA_QUALITY" | "SQL_QUERY" | "MATERIALIZE">("SOURCE_DATASET");
-  const [stepName, setStepName] = useState("");
-  const [stepConfig, setStepConfig] = useState("{}");
-  useAIPageContext({
-    page_type: "pipelines",
-    pipeline_id: selected?.id,
-    active_view: activeRun ? "run" : "pipeline",
-  });
+  const [revision, setRevision] = useState(0);
+  const [draft, setDraft] = useState<Step[]>([]);
+  const [selectedStep, setSelectedStep] = useState<string | null>(null);
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [repeated, setRepeated] = useState<RepeatedFailures | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [log, setLog] = useState<{ run: string; steps: StepRun[] } | null>(null);
+  const [busy, setBusy] = useState<"" | "save" | "run" | "cancel">("");
+  const [editing, setEditing] = useState<"create" | "rename" | null>(null);
+  const list = usePaneSize("pipeline-list", 250, 190, 380);
+  const inspector = usePaneSize("pipeline-inspector", 330, 280, 520);
+  const output = usePaneSize("pipeline-runs", 230, 120, 520);
+  const { confirm, dialog } = useConfirm();
 
-  const addStep = async () => {
-    if (!selected || !stepName.trim()) return;
-    let configuration: Record<string, unknown>;
-    try {
-      configuration = JSON.parse(stepConfig);
-    } catch {
-      setError("Step configuration must be valid JSON");
-      return;
-    }
-    const nextStep = {
-      step_key: `step_${steps.length + 1}`,
-      name: stepName.trim(),
-      step_type: stepType,
-      configuration,
-      dependencies: steps.length ? [steps[steps.length - 1].step_key] : [],
-      execution_order: steps.length + 1,
-    };
-    const existing = steps.map((step) => ({
-      step_key: step.step_key,
-      name: step.name,
-      step_type: step.step_type,
-      configuration: step.configuration_json,
-      dependencies: step.dependencies_json,
-      execution_order: step.execution_order,
-    }));
-    const response = await api<Pipeline>(`/api/v1/workspaces/${workspaceId}/pipelines/${selected.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ steps: [...existing, nextStep] }),
-    });
-    if (response.error) setError(response.error);
-    else {
-      setStepName("");
-      setStepConfig("{}");
-      setRevision((version) => version + 1);
-    }
-  };
+  const canEdit = ["OWNER", "ADMIN", "EDITOR"].includes(role);
+  const canDelete = ["OWNER", "ADMIN"].includes(role);
+  const selected = loaded && loaded.pipeline.id === pipelineId ? loaded.pipeline : null;
+  const saved = useMemo(() => selected && loaded ? loaded.steps : [], [selected, loaded]);
+  const dirty = !!selected && !same(draft, saved);
+  const step = draft.find((item) => item.step_key === selectedStep) ?? null;
+  const activeRun = runs?.find((run) => run.id === runId) ?? runs?.[0] ?? null;
+  const live = isLive(activeRun);
+  const stepRuns = log && log.run === activeRun?.id ? log.steps : null;
+  const statuses = useMemo(() => Object.fromEntries((stepRuns ?? []).map((item) => [item.pipeline_step_id, item.status])), [stepRuns]);
+  const problems = useMemo(() => Object.fromEntries(draft.map((item) => [item.step_key, stepProblem(item)]).filter(([, problem]) => problem)), [draft]);
+  useAIPageContext({ page_type: "pipelines", pipeline_id: selected?.id, active_view: activeRun ? "run" : "pipeline" });
 
   const load = useCallback(async () => {
-    const [response, metricsResponse] = await Promise.all([
-      api<Pipeline[]>(`/api/v1/workspaces/${workspaceId}/pipelines`),
-      api<Record<string, unknown>>(`/api/v1/workspaces/${workspaceId}/pipelines/metrics`),
-    ]);
-    if (response.error) setError(response.error);
-    else setPipelines(response.data ?? []);
-    if (!metricsResponse.error) setMetrics(metricsResponse.data ?? null);
-  }, [workspaceId]);
-
+    const [found, measured] = await Promise.all([api<Pipeline[]>(base), api<Metrics>(`${base}/metrics`)]);
+    setListError(found.error ?? "");
+    if (found.data) setPipelines(found.data);
+    if (measured.data?.status_distribution) setMetrics(measured.data);
+  }, [base]);
+  useEffect(() => { if (!user) return; const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load, user]);
   useEffect(() => {
     if (!user) return;
-    const timeout = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timeout);
-  }, [load, user]);
+    let on = true;
+    const root = `/api/v1/workspaces/${workspaceId}`;
+    void api<{ user_id: string; role: string }[]>(`${root}/members`).then((result) => { if (on && Array.isArray(result.data)) setRole(result.data.find((member) => member.user_id === user.id)?.role ?? ""); });
+    void Promise.all([api<{ items: StepSources["datasets"] }>(`${root}/datasets?page=1&page_size=100&sort=name`), api<StepSources["tables"]>(`${root}/lakehouse/tables`), api<{ items: SqlTable[] }>(`${root}/sql/catalog`)]).then(([datasets, tables, catalog]) => {
+      if (on) setSources({ datasets: datasets.data?.items ?? [], tables: Array.isArray(tables.data) ? tables.data : [], queryable: catalog.data?.items ?? [] });
+    });
+    return () => { on = false; };
+  }, [user, workspaceId]);
 
   useEffect(() => {
     if (!user || !pipelineId) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const path = `/api/v1/workspaces/${workspaceId}/pipelines/${encodeURIComponent(pipelineId)}`;
-    Promise.all([
-      api<{ pipeline: Pipeline; steps: Step[] }>(path, { signal }),
-      api<Run[]>(`${path}/runs`, { signal }),
-      api<RepeatedFailures>(`${path}/repeated-failures`, { signal }),
-    ]).then(([detail, runList, repeated]) => {
+    const path = `${base}/${encodeURIComponent(pipelineId)}`;
+    void Promise.all([api<{ pipeline: Pipeline; steps: Step[] }>(path, { signal }), api<Run[]>(`${path}/runs`, { signal }), api<RepeatedFailures>(`${path}/repeated-failures`, { signal })]).then(([detail, history, failures]) => {
       if (signal.aborted) return;
-      setLoadedPipeline(detail.data?.pipeline ?? null);
-      setSteps(detail.data?.steps ?? []);
-      setRuns(runList.data ?? []);
-      setRepeatedFailures(repeated.data ?? null);
-      setActiveRun(null);
-      setDiagnosis(null);
-      setStepRuns([]);
-      setError(detail.error ?? runList.error ?? "");
+      setError(detail.error ?? "");
+      setLoaded(detail.data ?? null);
+      setDraft(detail.data?.steps ?? []);
+      setRuns(history.data ?? []);
+      setRepeated(failures.data ?? null);
+      setRunId(null);
+      setSelectedStep(null);
     });
-    return () => {
-      controller.abort();
-      runRequest.current?.abort();
-    };
-  }, [pipelineId, revision, user, workspaceId]);
-
+    return () => controller.abort();
+  }, [pipelineId, revision, user, base]);
   const selectedId = selected?.id;
+  useEffect(() => { if (selectedId) details.current?.scrollIntoView({ block: "nearest" }); }, [selectedId]);
+
+  // Follow a queued or running run until it finishes; finished runs are read once.
+  const watched = activeRun?.id;
   useEffect(() => {
-    if (selectedId) detailsRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selectedId]);
-
-  const createPipeline = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError("");
-    const response = await api<Pipeline>(`/api/v1/workspaces/${workspaceId}/pipelines`, {
-      method: "POST",
-      body: JSON.stringify({ name, description: description || null, status: "DRAFT", steps: [] }),
-    });
-    if (response.error) setError(response.error);
-    else {
-      setCreateOpen(false);
-      setName("");
-      setDescription("");
-      await load();
-    }
-  };
-
-  const runPipeline = async () => {
-    if (!selected) return;
-    setError("");
-    const response = await api<Run>(`/api/v1/workspaces/${workspaceId}/pipelines/${selected.id}/runs`, { method: "POST" });
-    if (response.error) setError(response.error);
-    else setRevision((version) => version + 1);
-  };
-
-  const viewRun = async (run: Run) => {
-    runRequest.current?.abort();
+    if (!watched) return;
     const controller = new AbortController();
-    runRequest.current = controller;
-    const { signal } = controller;
-    setActiveRun(run);
-    setDiagnosis(null);
-    setDiagnosisLoading(run.status === "FAILED");
-    const [response, diagnosisResponse] = await Promise.all([
-      api<{ run: Run; steps: StepRun[] }>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/logs`, { signal }),
-      run.status === "FAILED"
-        ? api<FailureDiagnosis>(`/api/v1/workspaces/${workspaceId}/pipelines/runs/${run.id}/diagnosis`, { signal })
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-    if (signal.aborted) return;
-    if (response.error) setError(response.error);
-    else {
-      setActiveRun(response.data?.run ?? run);
-      setStepRuns(response.data?.steps ?? []);
-    }
-    if (run.status === "FAILED") {
-      if (diagnosisResponse.error) setError(diagnosisResponse.error);
-      else setDiagnosis(diagnosisResponse.data ?? null);
-    }
-    setDiagnosisLoading(false);
-  };
+    let timer: number | undefined;
+    const read = async () => {
+      const result = await api<{ run: Run; steps: StepRun[] }>(`${base}/runs/${watched}/logs`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const data = result.data;
+      if (data?.run) {
+        setLog({ run: watched, steps: data.steps ?? [] });
+        setRuns((old) => old && old.map((run) => run.id === watched ? data.run : run));
+        if (!isLive(data.run)) return;
+      }
+      timer = window.setTimeout(() => void read(), 1500);
+    };
+    void read();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [watched, base]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  return (
-    <main className="min-h-[calc(100vh-64px)] px-4 py-6 md:px-7 lg:px-8">
-      <div className="mx-auto max-w-[1500px]">
-        <Link href={`/workspaces/${workspaceId}`} className="text-xs text-[var(--muted)] hover:text-[var(--accent)]">Workspace / Overview</Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Orchestration</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Pipelines</h1></div>
-          <button onClick={() => setCreateOpen(true)} className="h-10 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)]">Create pipeline</button>
-        </div>
-        {error && <div className="mt-5 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--surface))] px-4 py-3 text-sm text-[var(--danger)]">{error}</div>}
+  const discardOk = async () => !dirty || await confirm({ title: "Discard unsaved changes?", body: `Your changes to ${selected?.name} have not been saved.`, confirmLabel: "Discard changes", danger: true });
+  async function open(id: string) { if (id !== pipelineId && await discardOk()) router.push(`${here}?pipeline=${encodeURIComponent(id)}`, { scroll: false }); }
 
-        {metrics && (
-          <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-            {([
-              ["Total runs", metrics.total_runs],
-              ["Succeeded", (metrics.status_distribution as Record<string, number>)?.SUCCEEDED ?? 0],
-              ["Failed", (metrics.status_distribution as Record<string, number>)?.FAILED ?? 0],
-              ["Running", (metrics.status_distribution as Record<string, number>)?.RUNNING ?? 0],
-              ["Average ms", metrics.average_duration_ms],
-            ] as [string, unknown][]).map(([label, value]) => (
-              <div key={String(label)} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-soft)]">
-                <p className="text-xs text-[var(--muted)]">{label}</p>
-                <p className="mt-2 text-2xl font-semibold tracking-tight">{String(value ?? 0)}</p>
+  function add(type: StepType) {
+    const taken = new Set(draft.map((item) => item.step_key));
+    let number = draft.length + 1;
+    while (taken.has(`step_${number}`)) number++;
+    const key = `step_${number}`;
+    // Continue from the selected step, or from the last step when it is the only open end.
+    const ends = draft.filter((item) => !draft.some((other) => other.dependencies_json.includes(item.step_key)));
+    const after = type === "SOURCE_DATASET" ? null : step ?? (ends.length === 1 ? ends[0] : null);
+    setDraft([...draft, { id: key, step_key: key, name: stepTypes[type], step_type: type, execution_order: draft.length + 1, configuration_json: type === "TRANSFORM" || type === "MATERIALIZE" ? { target_layer: type === "TRANSFORM" ? "SILVER" : "GOLD" } : {}, dependencies_json: after ? [after.step_key] : [] }]);
+    setSelectedStep(key);
+  }
+  const updateStep = (next: Step) => setDraft((items) => items.map((item) => item.step_key === next.step_key ? next : item));
+  async function removeStep(target: Step) {
+    const after = affectedSteps(draft, target.step_key).size - 1;
+    if (after && !await confirm({ title: `Remove ${target.name}?`, body: `${plural(after, "later step")} will no longer wait for it. Nothing is final until you save.`, confirmLabel: "Remove step", danger: true })) return;
+    setDraft(draft.filter((item) => item.step_key !== target.step_key).map((item) => ({ ...item, dependencies_json: item.dependencies_json.filter((key) => key !== target.step_key) })));
+    setSelectedStep(null);
+  }
+  async function save() {
+    if (!selected) return;
+    const unnamed = draft.find((item) => !item.name.trim());
+    if (unnamed) { setSelectedStep(unnamed.step_key); setError("Every step needs a name."); return; }
+    setBusy("save");
+    setError("");
+    const result = await api<Pipeline>(`${base}/${selected.id}`, { method: "PATCH", body: JSON.stringify({ steps: orderSteps(draft).map(stepInput) }) });
+    setBusy("");
+    if (result.error) { setError(result.error); return; }
+    toast("Pipeline saved");
+    setRevision((value) => value + 1);
+  }
+  async function check() {
+    if (!selected) return;
+    const incomplete = Object.keys(problems).length;
+    const result = await api<{ valid: boolean; execution_order: string[] }>(`${base}/${selected.id}/validate`, { method: "POST" });
+    if (result.error) setError(result.error);
+    else if (incomplete) { setError(`${plural(incomplete, "step")} still ${incomplete === 1 ? "needs" : "need"} setting up. Look for the amber labels on the canvas.`); setSelectedStep(Object.keys(problems)[0]); }
+    else { setError(""); toast(`Ready to run ${plural(draft.length, "step")} in order`); }
+  }
+  async function run() {
+    if (!selected) return;
+    setBusy("run");
+    setError("");
+    const result = await api<Run>(`${base}/${selected.id}/runs`, { method: "POST" });
+    setBusy("");
+    if (!result.data) { setError(result.error ?? "The run did not start."); return; }
+    const started = result.data;
+    setRuns((old) => [started, ...(old ?? [])]);
+    setRunId(started.id);
+  }
+  async function cancel(target: Run) {
+    setBusy("cancel");
+    const result = await api<Run>(`${base}/runs/${target.id}/cancel`, { method: "POST" });
+    setBusy("");
+    if (result.data) { const next = result.data; setRuns((old) => old && old.map((item) => item.id === next.id ? next : item)); toast("Run cancelled"); }
+    else toast(result.error ?? "The run was not cancelled.", "danger");
+  }
+  async function setStatus(status: Pipeline["status"]) {
+    if (!selected) return;
+    const result = await api<Pipeline>(`${base}/${selected.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+    if (!result.data) { toast(result.error ?? "The status was not changed.", "danger"); return; }
+    toast(status === "ACTIVE" ? `${selected.name} is active` : `${selected.name} is disabled`);
+    const next = result.data;
+    setLoaded((old) => old && { ...old, pipeline: next });
+    await load();
+  }
+  async function remove() {
+    if (!selected) return;
+    if (!await confirm({ title: "Delete this pipeline?", body: <><strong>{selected.name}</strong>, its schedules and its run history will be deleted. Tables it has written stay in the lakehouse.</>, confirmLabel: "Delete pipeline", danger: true, typeToConfirm: selected.name })) return;
+    const result = await api(`${base}/${selected.id}`, { method: "DELETE" });
+    if (result.error) { toast(result.error, "danger"); return; }
+    toast(`${selected.name} deleted`);
+    setLoaded(null);
+    router.replace(here, { scroll: false });
+    await load();
+  }
+
+  const addMenu = (["SOURCE_DATASET", "SQL_QUERY", "TRANSFORM", "DATA_QUALITY", "MATERIALIZE"] as const).map((type) => ({ label: stepTypes[type], icon: stepIcons[type], onSelect: () => add(type) }));
+  const finished = metrics ? (metrics.status_distribution.SUCCEEDED ?? 0) + (metrics.status_distribution.FAILED ?? 0) : 0;
+  const createOpen = canEdit && (editing === "create" || !!first(query.new));
+
+  return <main className={`page page-fill ${styles.studio}`}>
+    <h1 className="sr-only">Pipelines</h1>
+    <div className={styles.body}>
+      <nav className={styles.list} style={{ width: list.size }} aria-label="Pipelines">
+        <div className={styles.listhead}>Pipelines{canEdit && <button type="button" className="btn btn-sm" onClick={() => setEditing("create")}><Plus size={13} aria-hidden />New</button>}</div>
+        <div className={styles.items}>{listError && !pipelines ? <ErrorState message={listError} onRetry={() => void load()} /> : !pipelines ? <SkeletonRows rows={5} label="Loading pipelines" /> : !pipelines.length ? <p className="card-pad muted" style={{ fontSize: "0.8125rem" }}>No pipelines yet.</p>
+          : pipelines.map((item) => <button key={item.id} type="button" aria-pressed={item.id === pipelineId} onClick={() => void open(item.id)}><strong>{item.name}</strong><span><StatusBadge status={item.status} /></span></button>)}</div>
+        {!!metrics?.total_runs && <div className="pager"><span>{plural(metrics.total_runs, "run")}{finished ? `, ${Math.round(100 * (metrics.status_distribution.SUCCEEDED ?? 0) / finished)}% successful` : ""}</span><span title="Average run time">{formatDuration(metrics.average_duration_ms)}</span></div>}
+      </nav>
+      <Splitter pane={list} label="Resize pipeline list" />
+      <section ref={details} className={styles.work} aria-label="Pipeline">
+        {!pipelineId ? <EmptyState icon={Workflow} title={pipelines?.length ? "Select a pipeline" : "Create your first pipeline"} action={canEdit && <button type="button" className="btn btn-primary" onClick={() => setEditing("create")}><Plus size={14} aria-hidden />Create pipeline</button>}>{pipelines?.length ? "Choose one from the list to see its steps and runs." : "Chain datasets, queries, checks and outputs into one job that you can run or schedule."}</EmptyState>
+          : !selected ? error ? <ErrorState title="Pipeline unavailable" message={error} /> : <SkeletonRows rows={8} label="Loading pipeline" /> : <>
+            <div className={styles.bar}>
+              <h2>{selected.name}</h2><StatusBadge status={selected.status} />{repeated && <RepeatedFailuresIndicator {...repeated} />}
+              <div className="toolbar" style={{ gap: 6 }}>
+                {canEdit && dirty && <><button type="button" className="btn btn-sm btn-ghost" onClick={() => { setDraft(saved); setSelectedStep(null); setError(""); }}><Undo2 size={13} aria-hidden />Discard</button>
+                  <button type="button" className="btn btn-sm btn-primary" disabled={busy === "save"} onClick={() => void save()}><Save size={13} aria-hidden />{busy === "save" ? "Saving…" : "Save changes"}</button></>}
+                {canEdit && <Menu label="Add step" className="btn btn-sm" trigger={<><Plus size={13} aria-hidden />Add step</>} items={addMenu} />}
+                <button type="button" className="btn btn-sm" disabled={!draft.length || dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => void check()}><ShieldCheck size={13} aria-hidden />Validate</button>
+                {canEdit && <button type="button" className={`btn btn-sm ${dirty ? "" : "btn-primary"}`} disabled={!draft.length || dirty || busy === "run"} title={dirty ? "Save your changes first" : undefined} onClick={() => void run()}>{busy === "run" ? <Spinner size={13} /> : <Play size={13} fill="currentColor" aria-hidden />}Run</button>}
+                {canEdit && <Menu label="Pipeline actions" className="btn btn-icon btn-sm btn-ghost" trigger={<MoreHorizontal size={16} aria-hidden />} items={[
+                  { label: "Edit name and description", icon: Pencil, onSelect: () => setEditing("rename") },
+                  selected.status === "ACTIVE" ? { label: "Disable", icon: PowerOff, onSelect: () => void setStatus("DISABLED") } : { label: "Activate", icon: Power, onSelect: () => void setStatus("ACTIVE") },
+                  ...(canDelete ? [{ kind: "separator" as const }, { label: "Delete pipeline", icon: Trash2, danger: true, onSelect: () => void remove() }] : []),
+                ]} />}
               </div>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <section className="space-y-3">
-            {pipelines.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted)]">No pipelines created.</div>
-            ) : pipelines.map((pipeline) => (
-              <button key={pipeline.id} onClick={() => router.push(`?pipeline=${encodeURIComponent(pipeline.id)}`, { scroll: false })} aria-pressed={selected?.id === pipeline.id} className={`w-full rounded-xl border p-4 text-left transition-colors ${selected?.id === pipeline.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"}`}>
-                <p className="font-medium">{pipeline.name}</p>
-                <p className="mt-1 text-xs text-[var(--muted)]">{pipeline.status}</p>
-                {pipeline.description && <p className="mt-3 text-sm text-[var(--muted)]">{pipeline.description}</p>}
-              </button>
-            ))}
-          </section>
-
-          <section ref={detailsRef} className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)]">
-            {!selected ? (
-              <p className="text-sm text-[var(--muted)]">Select a pipeline to view steps and runs.</p>
-            ) : (
-              <>
-                <div className="flex items-start justify-between">
-                  <div><h2 className="text-lg font-semibold">{selected.name}</h2>
-            <AutopilotLink workspaceId={workspaceId} label="Review with Autopilot" objective="Inspect this pipeline and its run history. Propose a revised workflow for any verified failures." context={{ pipeline_id: selected.id }} /><p className="mt-1 text-xs text-[var(--muted)]">{selected.status}</p>
-                    {repeatedFailures && <div className="mt-2"><RepeatedFailuresIndicator {...repeatedFailures} /></div>}
-                  </div>
-                  <div className="flex gap-2">
-                    <Link href={`/workspaces/${workspaceId}/ai?pipeline_id=${selected.id}`} className="flex h-9 items-center rounded-lg border border-[var(--border)] px-3 text-xs text-[var(--muted)] hover:text-[var(--foreground)]">Ask Copilot</Link>
-                    <button onClick={runPipeline} className="h-9 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)]">Run pipeline</button>
-                  </div>
-                </div>
-                <h3 className="mt-6 font-medium">Steps</h3>
-                <div className="mt-3 grid gap-2 md:grid-cols-[1fr_180px_1fr_auto]">
-                  <input value={stepName} onChange={(event) => setStepName(event.target.value)} placeholder="Step name" className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-sm outline-none focus:border-[var(--accent)]" />
-                  <select value={stepType} onChange={(event) => setStepType(event.target.value as typeof stepType)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-sm">
-                    <option value="SOURCE_DATASET">Source dataset</option>
-                    <option value="TRANSFORM">Transform</option>
-                    <option value="DATA_QUALITY">Data quality</option>
-                    <option value="SQL_QUERY">SQL query</option>
-                    <option value="MATERIALIZE">Materialize</option>
-                  </select>
-                  <input value={stepConfig} onChange={(event) => setStepConfig(event.target.value)} placeholder='{"table_name":"customers"}' className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 font-mono text-xs outline-none focus:border-[var(--accent)]" />
-                  <button onClick={addStep} className="h-10 rounded-lg border border-[var(--border-strong)] px-3 text-sm hover:bg-[var(--surface-hover)]">Add step</button>
-                </div>
-                {steps.length === 0 ? <p className="mt-3 text-sm text-[var(--muted)]">No configured steps.</p> : (
-                  <div className="mt-4 space-y-3">{steps.map((step, index) => (
-                    <div key={step.id} className="relative flex gap-3">
-                      <div className="relative flex w-8 shrink-0 justify-center">
-                        <span className="z-10 grid size-8 place-items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--border))] bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]">{step.execution_order}</span>
-                        {steps[index + 1]?.dependencies_json.includes(step.step_key) && <span aria-hidden="true" className="absolute top-8 bottom-[-14px] w-px bg-[var(--border-strong)]" />}
-                      </div>
-                      <div className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3">
-                        <p className="text-sm font-medium">{step.name}</p>
-                        <p className="mt-1 text-xs text-[var(--muted)]">{step.step_type} · dependencies: {step.dependencies_json.join(", ") || "none"}</p>
-                      </div>
-                    </div>
-                  ))}</div>
-                )}
-                <h3 className="mt-6 font-medium">Runs</h3>
-                <div className="mt-3 divide-y divide-[var(--border)]">{runs.map((run) => (
-                  <button key={run.id} onClick={() => void viewRun(run)} className="w-full py-3 text-left hover:bg-[var(--surface-raised)]">
-                    <div className="flex justify-between text-sm"><span>{run.status}</span><span className="text-[var(--muted)]">{run.duration_ms ?? 0} ms</span></div>
-                    {run.error_message && <p className="mt-1 text-xs text-[var(--danger)]">{run.error_message}</p>}
-                  </button>
-                ))}</div>
-                {activeRun && (
-                  <div className="mt-5 rounded-lg border border-[var(--border-strong)] p-4">
-                    <h3 className="font-medium">Run {activeRun.status === "FAILED" ? "diagnosis and logs" : "logs"}</h3>
-                    {activeRun.status === "FAILED" && diagnosisLoading && <p role="status" className="mt-3 text-sm text-[var(--muted)]">Loading failure diagnosis...</p>}
-                    {activeRun.status === "FAILED" && diagnosis && <FailureDiagnosisPanel diagnosis={diagnosis} />}
-                    <div className="mt-3 space-y-2">{stepRuns.map((stepRun) => (
-                      <div key={stepRun.id} className="text-sm"><span>{stepRun.status}</span>{stepRun.error_message && <span className="ml-2 text-[var(--danger)]">{stepRun.error_message}</span>}</div>
-                    ))}</div>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        </div>
-      </div>
-
-      {createOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-6">
-          <form onSubmit={createPipeline} className="w-full max-w-lg rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 shadow-[var(--shadow-soft)]">
-            <h2 className="text-lg font-semibold">Create pipeline</h2>
-            <label className="mt-5 block text-sm">Name
-              <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 outline-none focus:border-[var(--accent)]" />
-            </label>
-            <label className="mt-4 block text-sm">Description
-              <textarea value={description} onChange={(event) => setDescription(event.target.value)} className="mt-2 h-24 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 outline-none focus:border-[var(--accent)]" />
-            </label>
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" onClick={() => setCreateOpen(false)} className="h-10 px-4 text-sm text-[var(--muted)]">Cancel</button>
-              <button className="h-10 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)]">Create</button>
             </div>
-          </form>
-        </div>
-      )}
-    </main>
-  );
+            {error && <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border)" }}><Notice tone="danger" live>{error}</Notice></div>}
+            <div className={styles.center}>
+              <div className={styles.stagewrap}><PipelineGraph key={selected.id} fill steps={draft} selected={selectedStep} onSelect={setSelectedStep} statuses={dirty ? {} : statuses} problems={problems} storageKey={`pylake-pipeline:${selected.id}`} onAdd={canEdit ? () => add("SOURCE_DATASET") : undefined}
+                onConnect={canEdit ? (from, to) => setDraft((items) => items.map((item) => item.step_key === to ? { ...item, dependencies_json: [...item.dependencies_json, from] } : item)) : undefined}
+                onDisconnect={canEdit ? (from, to) => setDraft((items) => items.map((item) => item.step_key === to ? { ...item, dependencies_json: item.dependencies_json.filter((key) => key !== from) } : item)) : undefined} /></div>
+              <Splitter pane={inspector} label="Resize settings" reverse />
+              <div className={styles.inspector} style={{ width: inspector.size }}>
+                {step ? <StepEditor key={step.step_key} workspaceId={workspaceId} step={step} steps={draft} sources={sources} readOnly={!canEdit} onChange={updateStep} onDelete={() => void removeStep(step)} onClose={() => setSelectedStep(null)} /> : <>
+                  <section className="card-pad" style={{ display: "grid", gap: 10 }} aria-label="About this pipeline"><h3 className="section-title">About</h3><p className={selected.description ? undefined : "muted"} style={{ fontSize: "0.8125rem" }}>{selected.description || "No description."}</p>
+                    <p className="muted" style={{ fontSize: "0.8125rem" }}>{plural(draft.length, "step")}. {selected.created_at ? `Created ${formatDate(selected.created_at)}. ` : ""}{draft.length ? "Select a step to see its settings." : ""}</p></section>
+                  <SchedulePanel key={selected.id} workspaceId={workspaceId} pipelineId={selected.id} canEdit={canEdit} />
+                  <section className="card-pad" style={{ display: "grid", gap: 8, justifyItems: "start" }} aria-label="AI help"><h3 className="section-title">Get help</h3>
+                    <Link href={`/workspaces/${workspaceId}/ai?pipeline_id=${selected.id}`} className="btn btn-sm btn-ai"><Sparkles size={13} aria-hidden />Ask Copilot about this pipeline</Link>
+                    <AutopilotLink className="btn btn-sm btn-ai" workspaceId={workspaceId} label="Review with Autopilot" objective="Inspect this pipeline and its run history. Propose a revised workflow for any verified failures." context={{ pipeline_id: selected.id }} /></section></>}
+              </div>
+            </div>
+            <Splitter pane={output} label="Resize runs" orientation="horizontal" reverse />
+            <div className={styles.runs} style={{ height: output.size }} aria-live={live ? "polite" : undefined}><RunPanel workspaceId={workspaceId} runs={runs} active={activeRun} stepRuns={stepRuns} steps={saved} canRun={canEdit} cancelling={busy === "cancel"} onSelect={(item) => setRunId(item.id)} onCancel={(item) => void cancel(item)} onStep={setSelectedStep} /></div>
+          </>}
+      </section>
+    </div>
+    {(createOpen || editing === "rename") && <PipelineDialog base={base} pipeline={editing === "rename" ? selected : null} close={() => { setEditing(null); if (query.new) router.replace(here, { scroll: false }); }} done={(item) => {
+      const renamed = editing === "rename";
+      setEditing(null);
+      toast(renamed ? "Pipeline updated" : `${item.name} created`);
+      if (renamed) setLoaded((old) => old && { ...old, pipeline: item }); else router.push(`${here}?pipeline=${item.id}`, { scroll: false });
+      void load();
+    }} />}
+    {dialog}
+  </main>;
+}
+
+function PipelineDialog({ base, pipeline, close, done }: { base: string; pipeline: Pipeline | null; close: () => void; done: (pipeline: Pipeline) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(form: FormData) {
+    setBusy(true);
+    setError("");
+    const name = String(form.get("name")).trim(), description = String(form.get("description")).trim();
+    const result = pipeline ? await api<Pipeline>(`${base}/${pipeline.id}`, { method: "PATCH", body: JSON.stringify({ name, description }) })
+      : await api<Pipeline>(base, { method: "POST", body: JSON.stringify({ name, description: description || null, status: "DRAFT", steps: [] }) });
+    setBusy(false);
+    if (result.data) done(result.data); else setError(result.error ?? "The pipeline was not saved.");
+  }
+  return <StudioDialog titleId="pipeline-title" onClose={close} busy={busy} width={460}><form onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)); }}>
+    <div className="dialog-head"><h2 id="pipeline-title">{pipeline ? "Edit pipeline" : "Create pipeline"}</h2></div>
+    <div className="dialog-body"><label className="field"><span>Name</span><input className="input" name="name" required autoFocus pattern=".*\S.*" maxLength={200} defaultValue={pipeline?.name ?? ""} placeholder="Daily revenue rollup" /></label>
+      <label className="field"><span>Description</span><textarea className="input" name="description" rows={3} maxLength={1000} defaultValue={pipeline?.description ?? ""} placeholder="What it produces and who relies on it" /></label>
+      {error && <Notice tone="danger">{error}</Notice>}</div>
+    <div className="dialog-foot"><button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : pipeline ? "Save" : "Create pipeline"}</button></div>
+  </form></StudioDialog>;
 }

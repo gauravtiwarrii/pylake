@@ -2,49 +2,50 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, CircleHelp, Cloud, Code2, Database, Download, FileSpreadsheet, HardDrive, Layers3, MonitorDown, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { ArrowRight, ArrowUpRight, Check, Circle, Copy, Download, MonitorDown, TriangleAlert } from "lucide-react";
+import { copyText } from "@/components/ui/toast";
+import { Badge, Notice } from "@/components/ui/feedback";
+import { formatBytes, formatDate, plural } from "@/lib/format";
 import type { DesktopInstaller, DesktopReleaseFeed } from "@/lib/desktop-releases";
-import styles from "./desktop-product.module.css";
+import site from "@/components/site/site.module.css";
+import s from "./desktop-product.module.css";
 
-type Feature = { name: string; detail: string; status: "Available in preview" | "Planned"; icon: typeof Database };
-const features: Feature[] = [
-  { name: "Local workspaces", detail: "Create and reopen workspaces saved on your computer.", status: "Available in preview", icon: HardDrive },
-  { name: "CSV and Parquet import", detail: "Import local files with a native file picker.", status: "Available in preview", icon: FileSpreadsheet },
-  { name: "Data Explorer", detail: "Inspect dataset schema and a bounded preview.", status: "Available in preview", icon: Database },
-  { name: "DuckDB SQL Studio", detail: "Run read-only SQL against imported datasets and export bounded results.", status: "Available in preview", icon: Code2 },
-  { name: "Bronze / Silver / Gold", detail: "Build a local versioned lakehouse workflow.", status: "Planned", icon: Layers3 },
-  { name: "Visual Pipeline Studio", detail: "Design, execute, and monitor data pipelines.", status: "Planned", icon: Workflow },
-  { name: "Python Notebook Studio", detail: "Work in isolated notebook sessions.", status: "Planned", icon: Code2 },
-  { name: "Data Quality Studio", detail: "Define checks and inspect quality evidence.", status: "Planned", icon: ShieldCheck },
-  { name: "AI Copilot", detail: "Optional local and cloud assistance.", status: "Planned", icon: Sparkles },
-  { name: "Database connections", detail: "Connect local and cloud sources.", status: "Planned", icon: Database },
-  { name: "Academy and Arena", detail: "Learning and engineering challenges inside Desktop.", status: "Planned", icon: MonitorDown },
-  { name: "Cloud synchronization", detail: "Optional cross-device workspace sync.", status: "Planned", icon: Cloud },
+const releases = "https://github.com/gauravtiwarrii/pylake/releases";
+const today = [
+  ["Workspaces on disk", "Create, rename and reopen them. Data and query history stay in your Windows user folder."],
+  ["CSV and Parquet import", "Pick a file of up to 100 MB. PyLake keeps its own copy, so your original is never changed."],
+  ["Data Explorer", "Read the schema and the first 50 rows of every dataset."],
+  ["SQL Studio", "Join and aggregate your files with read-only DuckDB SQL, with tabs and history."],
+  ["Export", "Save a result as CSV or Parquet."],
+  ["Its own engine", "Python and DuckDB come with the app. It starts them, restarts them after a crash and stops them when you quit."],
 ];
-
+const later = ["Bronze, silver and gold tables", "Pipelines", "Data quality rules", "AI Copilot", "Notebooks", "Database connections", "Academy and Arena", "Sync with the web app"];
+const steps = [
+  ["Download the installer", "Choose the EXE for guided setup, or the MSI if you manage software with Windows Installer."],
+  ["Check it", "Compare its SHA-256 with the one on this page. The preview is not signed, so Windows will not show a verified publisher."],
+  ["Install it", "Open the file and follow the prompts. Leave Windows security switched on."],
+  ["Bring in a file", "Open PyLake Desktop from the Start menu, create a workspace and import a CSV or Parquet file."],
+];
+const requirements = [
+  ["System", "Windows 10 or 11, 64-bit Intel or AMD", "Tested on Windows Server 2022. A clean Windows 10 or 11 PC has not been tested yet."],
+  ["Memory", "8 GB suggested", "A planning figure. The minimum has not been measured."],
+  ["Disk", "1 GB suggested, plus your data", "A planning figure. Imported files are copied into the workspace."],
+  ["WebView2", "Included in the installer", "Windows needs it to draw the app. Installing it on a PC without it has not been tested yet."],
+  ["Internet", "Not needed", "Import, SQL and export passed with outbound network access blocked."],
+];
 const comparison = [
-  ["Offline functionality", "Local core in preview", "Requires network"],
-  ["Local data storage", "Yes", "Cloud workspace storage"],
-  ["Cloud collaboration", "Planned", "Available in web workspaces"],
-  ["SQL execution", "Local DuckDB", "Workspace SQL"],
-  ["Data lakehouse", "Planned", "Available"],
-  ["Pipelines", "Planned", "Available"],
-  ["AI Copilot", "Planned", "Optional provider"],
-  ["Academy", "Planned", "Available on web"],
-  ["Engineering Arena", "Planned", "Available on web"],
-  ["Synchronization", "Planned", "Native cloud storage"],
-  ["Installation", "Windows installer", "Browser"],
+  ["Where data lives", "On your computer", "In your workspace on the server"],
+  ["Works offline", "Yes", "No"],
+  ["SQL", "DuckDB, read-only", "DuckDB, read-only"],
+  ["Lakehouse tables and versions", "Planned", "Yes"],
+  ["Pipelines and schedules", "Planned", "Yes"],
+  ["Data quality rules", "Planned", "Yes"],
+  ["AI Copilot", "Planned", "Yes, when an AI provider is set up"],
+  ["Working with a team", "Planned", "Yes, with roles"],
+  ["Academy and Arena", "Planned", "Yes"],
 ];
-
-const installSteps = [
-  ["01", "Download", "Choose the Windows installer from a verified public release below."],
-  ["02", "Open", "Open the downloaded installer. Keep Windows security protections enabled."],
-  ["03", "Install", "Follow the installer prompts and check its publisher and checksum."],
-  ["04", "Launch", "Open PyLake Desktop from the Start menu."],
-  ["05", "Create", "Create your first local workspace."],
-  ["06", "Explore", "Import a CSV or Parquet file, inspect it, and run a read-only SQL query."],
-];
+const channels: Record<DesktopInstaller["release_channel"], string> = { stable: "Stable", beta: "Beta", "development-preview": "Preview" };
 
 export function detectPlatform(userAgent: string): "windows" | "mac" | "linux" | "other" {
   if (/Windows/i.test(userAgent)) return "windows";
@@ -52,54 +53,60 @@ export function detectPlatform(userAgent: string): "windows" | "mac" | "linux" |
   if (/Linux/i.test(userAgent)) return "linux";
   return "other";
 }
+const never = () => () => {};
 
-function subscribePlatform() {
-  return () => {};
+function Screen({ name, alt, first }: { name: "explorer" | "sql"; alt: string; first?: boolean }) {
+  return <div className={`${site.screen} ${s.screen}`}>{(["dark", "light"] as const).map((theme) => <Image key={theme} data-for={theme} src={`/desktop/${name}-${theme}.webp`} alt={alt} width={2000} height={1250} loading={first ? "eager" : "lazy"} fetchPriority={first && theme === "dark" ? "high" : undefined} sizes="(max-width: 1280px) 94vw, 1200px" />)}</div>;
 }
 
-function getClientPlatform(): ReturnType<typeof detectPlatform> | null {
-  return detectPlatform(navigator.userAgent);
+function Installers({ current }: { current: DesktopInstaller[] }) {
+  const [chosen, setChosen] = useState("");
+  const key = (item: DesktopInstaller) => `${item.architecture}-${item.installer_type}`;
+  const recommended = current.find((item) => item.architecture === "x64" && item.installer_type === "exe") ?? current[0];
+  const item = current.find((entry) => key(entry) === chosen) ?? recommended;
+  return <div className={s.installer}>
+    <fieldset className="choices"><legend>Installer</legend>{current.map((entry) => <label key={key(entry)} className="choice"><input type="radio" name="installer" checked={entry === item} onChange={() => setChosen(key(entry))} />{entry.installer_type.toUpperCase()}, {entry.architecture}{entry === recommended && <span className="muted">recommended</span>}</label>)}</fieldset>
+    <dl className="dl"><div><dt>Version</dt><dd>{item.version} <Badge tone={item.release_channel === "stable" ? "success" : "warning"}>{channels[item.release_channel]}</Badge></dd></div><div><dt>Published</dt><dd>{formatDate(item.published_at)}</dd></div><div><dt>Size</dt><dd>{formatBytes(item.file_size)}</dd></div><div><dt>Signature</dt><dd>Not verified</dd></div></dl>
+    <div className={s.hash}><span>SHA-256</span><code>{item.sha256}</code><button type="button" className="btn btn-sm" onClick={() => void copyText(item.sha256, "Checksum copied")}><Copy size={13} aria-hidden />Copy</button></div>
+    <a className="btn btn-primary btn-lg" href={item.download_url} rel="noopener noreferrer"><Download size={16} aria-hidden />Download {item.installer_type.toUpperCase()}</a>
+  </div>;
 }
-
-function getServerPlatform(): ReturnType<typeof detectPlatform> | null {
-  return null;
-}
-
-function formatBytes(bytes: number) { return `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
-function formatDate(value: string) { return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }); }
 
 export function DesktopProduct({ feed }: { feed: DesktopReleaseFeed }) {
-  const platform = useSyncExternalStore(subscribePlatform, getClientPlatform, getServerPlatform);
-  const [featureFilter, setFeatureFilter] = useState<"all" | "available" | "planned">("all");
-  const [selectedKey, setSelectedKey] = useState("");
+  const platform = useSyncExternalStore(never, () => detectPlatform(navigator.userAgent), () => null);
   const latest = feed.installers[0];
   const current = latest ? feed.installers.filter((item) => item.version === latest.version) : [];
-  const recommended = current.find((item) => item.architecture === "x64" && item.installer_type === "exe") ?? current[0];
-  const selected = current.find((item) => `${item.architecture}:${item.installer_type}` === selectedKey) ?? recommended;
-  const visibleFeatures = useMemo(() => features.filter((item) => featureFilter === "all" || (featureFilter === "available" ? item.status === "Available in preview" : item.status === "Planned")), [featureFilter]);
-  const previous = feed.installers.filter((item) => item.version !== latest?.version);
+  const versions = [...new Set(feed.installers.map((item) => item.version))].map((version) => feed.installers.find((item) => item.version === version)!);
 
-  return <div className={styles.page}>
-    <section className={styles.hero} aria-labelledby="desktop-title">
-      <div className={styles.heroCopy}><p className={styles.eyebrow}><span />PyLake Desktop / Windows preview</p><h1 id="desktop-title">Your Data Engineering Workspace. <em>On Your Desktop.</em></h1><p className={styles.intro}>Explore local datasets, run DuckDB SQL, and manage workspaces directly on your computer with PyLake Desktop.</p><p className={styles.truth}>Pipelines and lakehouse workflows are planned for later releases.</p><div className={styles.actions}><a className={styles.primary} href="#downloads"><Download size={17} />Download for Windows</a><a className={styles.secondary} href="#installation">View Installation Guide <ArrowRight size={16} /></a></div><div className={styles.releasePill}><span className={styles.pulse} />{latest ? `${latest.release_channel} · v${latest.version} public release` : "Development preview · no public installer yet"}</div></div>
-      <figure className={styles.heroArt}><Image src="/desktop/installed-preview.png" alt="Installed PyLake Desktop preview with the local engine ready and workspace navigation visible" width={1000} height={700} priority /><figcaption>Actual installed Windows preview · CI capture</figcaption></figure>
+  return <>
+    <section className={s.hero} aria-labelledby="desktop-title">
+      <div className={s.intro}><div><h1 id="desktop-title">SQL on the files you already have</h1><p>PyLake Desktop opens CSV and Parquet files on your Windows PC and queries them with DuckDB. There is no account, no upload and no server.</p>
+        <div className={site.actions}><a className="btn btn-primary btn-lg" href="#download">{latest ? <><Download size={16} aria-hidden />Download for Windows</> : <>See release status<ArrowRight size={16} aria-hidden /></>}</a><a className="btn btn-lg btn-ghost" href="#included">What is included</a></div></div>
+        <p className={s.stage}><Badge tone="warning" icon={TriangleAlert}>Preview</Badge>{latest ? `Version ${latest.version} is a ${channels[latest.release_channel].toLowerCase()} release.` : "Not published yet. The first version is being tested, and there is no stable release."}</p></div>
+      <figure className={s.shot}><Screen name="sql" first alt="SQL Studio in PyLake Desktop, joining two imported files and listing revenue by region and customer segment" /><figcaption>The preview’s interface, running on its local engine with sample data.</figcaption></figure>
     </section>
 
-    <section className={styles.releaseStrip} aria-label="Release information"><div><span>Latest public version</span><strong>{latest ? `v${latest.version}` : "Not published"}</strong></div><div><span>Operating system</span><strong>{latest ? "Windows" : "Windows target · provisional"}</strong></div><div><span>Architecture</span><strong>{latest ? [...new Set(current.map((item) => item.architecture))].join(" / ") : "x64 candidate"}</strong></div><div><span>Installer size</span><strong>{selected ? formatBytes(selected.file_size) : "Not published"}</strong></div><div><span>Release date / channel</span><strong>{latest ? `${formatDate(latest.published_at)} · ${latest.release_channel}` : "Pending public release"}</strong></div></section>
-
-    <section className={styles.section} id="downloads"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>01 / Download</p><h2>Choose your Windows installer.</h2><p>A public installer appears here only after a GitHub release provides a real artifact and SHA-256 digest.</p></div><span className={styles.sectionIndex}>WINDOWS / 64 BIT</span></div>
-      {platform && <p className={styles.detected} role="status">{platform === "windows" ? "Windows detected. The x64 EXE is recommended when available; choose MSI manually if you prefer." : `${platform === "other" ? "Your operating system was not identified" : `${platform[0].toUpperCase()}${platform.slice(1)} detected`}. Windows is the only desktop target at present.`}</p>}
-      {latest ? <div className={styles.downloadLayout}><div className={styles.installerList} role="group" aria-label="Available Windows installers">{current.map((item) => { const key = `${item.architecture}:${item.installer_type}`; return <button type="button" key={key} className={selected === item ? styles.installerActive : ""} aria-pressed={selected === item} onClick={() => setSelectedKey(key)}><span className={styles.installerIcon}><ArrowDownToLine size={20} /></span><span><strong>{item.installer_type.toUpperCase()} installer · {item.architecture}</strong><small>{item.installer_type === "exe" ? "Guided setup" : "Windows Installer package"} · {formatBytes(item.file_size)}</small></span>{selected === item && <Check size={18} />}</button>; })}</div>{selected && <div className={styles.downloadCard}><p className={styles.eyebrow}>Verified release artifact</p><h3>PyLake Desktop v{selected.version}</h3><dl><div><dt>Format</dt><dd>{selected.installer_type.toUpperCase()}</dd></div><div><dt>Architecture</dt><dd>{selected.architecture}</dd></div><div><dt>Size</dt><dd>{formatBytes(selected.file_size)}</dd></div><div><dt>Published</dt><dd>{formatDate(selected.published_at)}</dd></div><div><dt>Channel</dt><dd>{selected.release_channel}</dd></div><div><dt>Digital signature</dt><dd>{selected.signature_status}</dd></div></dl><div className={styles.checksum}><span>SHA-256</span><code>{selected.sha256}</code></div><a className={styles.primary} href={selected.download_url} rel="noopener noreferrer"><Download size={17} />Download {selected.installer_type.toUpperCase()} <ArrowUpRight size={15} /></a></div>}</div> : <div className={styles.previewState}><div className={styles.previewMark}><MonitorDown size={28} /></div><div><p className={styles.eyebrow}>Development preview</p><h3>Public downloads are coming soon.</h3><p>Windows x64 MSI and EXE candidates passed automated packaging and installer lifecycle checks. Clean-machine, offline UI acceptance and public release verification are still pending. No installer has been published to GitHub Releases.</p><a href="https://github.com/gauravtiwarrii/pylake/releases" rel="noopener noreferrer">Watch GitHub Releases <ArrowUpRight size={15} /></a></div></div>}
+    <section id="download" className={site.section} aria-labelledby="download-title"><div className={site.heading}><h2 id="download-title">{latest ? "Download for Windows" : "Release status"}</h2><p>{latest ? "Each installer comes from a published GitHub release with a checksum you can compare." : "An installer appears here once it is published on GitHub with a checksum. Nothing is offered before that."}</p></div>
+      {platform && platform !== "windows" && <div className={s.platform}><Notice>PyLake Desktop runs on Windows only. On this device, <Link className="link" href="/workspaces">use the web app</Link>.</Notice></div>}
+      {latest ? <Installers current={current} /> : <div className={s.status}><ul>
+        {["Installers for 64-bit Windows build automatically", "Import, SQL, export and restart pass in the installed app, offline", "The engine recovers after a forced crash"].map((text) => <li key={text} data-done><Check size={16} aria-hidden /><span>{text}<span className="sr-status">: done</span></span></li>)}
+        {["Install on a clean Windows 10 or 11 PC", "Install where WebView2 is missing", "Publish the release"].map((text) => <li key={text}><Circle size={16} aria-hidden /><span>{text}<span className="sr-status">: still to do</span></span></li>)}</ul>
+        <div><MonitorDown size={24} aria-hidden /><h3>No public installer yet</h3><p>{feed.source_status === "unavailable" ? "The release list could not be checked just now. GitHub has the current state." : "Follow the releases on GitHub to hear when the first one is out."}</p><a className="btn" href={releases} rel="noopener noreferrer">GitHub releases<ArrowUpRight size={15} aria-hidden /></a></div></div>}
     </section>
 
-    <section className={styles.section} id="features"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>02 / Capabilities</p><h2>Start local. Build toward more.</h2><p>Explore what the current desktop preview implements and what remains on the roadmap.</p></div><div className={styles.filter} role="group" aria-label="Filter features">{([ ["all", "All"], ["available", "In preview"], ["planned", "Planned"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={featureFilter === key} onClick={() => setFeatureFilter(key)}>{label}</button>)}</div></div><div className={styles.featureGrid}>{visibleFeatures.map(({ name, detail, status, icon: Icon }) => <article key={name}><div className={styles.featureTop}><Icon size={22} strokeWidth={1.6} /><span className={status === "Available in preview" ? styles.available : styles.planned}>{status}</span></div><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
+    <section id="included" className={site.section} aria-labelledby="included-title"><div className={site.heading}><h2 id="included-title">What the preview does today</h2><p>It is smaller than the web app on purpose: import, inspect, query, export.</p></div>
+      <div className={s.included}><Screen name="explorer" alt="Data Explorer in PyLake Desktop, showing the first rows and the schema of an orders file" />
+        <dl>{today.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl></div>
+      <div className={s.later}><h3>Planned, with no dates yet</h3><ul>{later.map((item) => <li key={item}>{item}</li>)}</ul></div></section>
 
-    <section className={styles.section} id="installation"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>03 / Install</p><h2>From installer to first query.</h2><p>Follow these steps once a public Windows release is available.</p></div></div><ol className={styles.steps}>{installSteps.map(([number, title, detail]) => <li key={number}><span>{number}</span><div><h3>{title}</h3><p>{detail}</p></div></li>)}</ol><div className={styles.infoBox}><CircleHelp size={20} /><p><strong>Runtime and connectivity.</strong> The app bundles its Python sidecar; a separate Python, Node.js, or Docker installation is not part of the intended user setup. WebView2 is required by the Windows shell. The installer’s behavior when WebView2 is absent and the complete disconnected installation and UI journey still need clean-machine testing. Cloud features, when introduced, will require internet access.</p></div></section>
+    <section id="install" className={`${site.section} ${s.setup}`}><div><h2>Install it</h2><ol>{steps.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ol></div>
+      <div><h2>What your PC needs</h2><dl>{requirements.map(([name, value, note]) => <div key={name}><dt>{name}</dt><dd><strong>{value}</strong>{note}</dd></div>)}</dl></div></section>
 
-    <section className={styles.section} id="requirements"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>04 / System requirements</p><h2>What the preview targets.</h2><p>These are provisional planning targets, not measured minimum specifications.</p></div></div><div className={styles.requirements}><div><span>Operating system</span><strong>Windows 10 / 11</strong><small>Compatibility on clean installations pending</small></div><div><span>Processor</span><strong>x64</strong><small>ARM64 build unavailable</small></div><div><span>Memory</span><strong>8 GB suggested · 16 GB recommended</strong><small>Performance floor unverified</small></div><div><span>Free storage</span><strong>1 GB suggested · 2 GB recommended</strong><small>Depends on imported datasets; unverified</small></div><div><span>WebView2</span><strong>Required</strong><small>Automatic prerequisite handling unverified</small></div><div><span>Internet</span><strong>Cloud features only, when available</strong><small>Offline install and use acceptance pending</small></div></div></section>
+    <section id="compare" className={site.section} aria-labelledby="compare-title"><div className={site.heading}><h2 id="compare-title">Desktop or web?</h2><p>Choose Desktop for private, quick work on local files. Choose the web app for pipelines, versions and teams.</p></div>
+      <div className={`table-wrap ${s.compare}`} role="region" aria-label="Desktop and web compared" tabIndex={0}><table className="table"><thead><tr><th scope="col"><span className="sr-status">Capability</span></th><th scope="col">Desktop preview</th><th scope="col">Web app</th></tr></thead><tbody>{comparison.map(([name, desktop, web]) => <tr key={name}><th scope="row">{name}</th><td data-planned={desktop === "Planned" || undefined}>{desktop}</td><td>{web}</td></tr>)}</tbody></table></div>
+      <div className={`${site.actions} ${s.compareActions}`}><Link className="btn btn-primary" href="/workspaces">Open the web app<ArrowRight size={15} aria-hidden /></Link><Link className="btn" href="/#sql">Try the demo</Link></div></section>
 
-    <section className={styles.section} id="compare"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>05 / Compare</p><h2>Two places to work with PyLake.</h2><p>Desktop is an early local preview. Cloud capabilities below describe the existing web application.</p></div></div><div className={styles.tableWrap}><table><thead><tr><th scope="col">Capability</th><th scope="col">Desktop preview</th><th scope="col">PyLake Cloud</th></tr></thead><tbody>{comparison.map(([name, desktop, cloud]) => <tr key={name}><th scope="row">{name}</th><td>{desktop}</td><td>{cloud}</td></tr>)}</tbody></table></div><div className={styles.actions}><a className={styles.primary} href="#downloads">Download Desktop <ArrowRight size={15} /></a><Link className={styles.secondary} href="/workspaces">Launch PyLake Cloud <ArrowUpRight size={15} /></Link></div></section>
-
-    <section className={styles.section} id="releases"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>06 / Release center</p><h2>A clear record of every build.</h2><p>Stable, beta, and development preview installers appear only when publicly released with checksums.</p></div><a className={styles.textLink} href="https://github.com/gauravtiwarrii/pylake/releases" rel="noopener noreferrer">GitHub Releases <ArrowUpRight size={15} /></a></div>{latest ? <div className={styles.releaseHistory}><article><span>{latest.release_channel}</span><h3>v{latest.version}</h3><p>{formatDate(latest.published_at)} · {current.length} Windows installer{current.length === 1 ? "" : "s"}</p>{latest.release_notes && <details><summary>Release notes</summary><pre>{latest.release_notes}</pre></details>}<a href={latest.release_url}>Open release <ArrowUpRight size={14} /></a></article>{[...new Set(previous.map((item) => item.version))].map((version) => { const item = previous.find((release) => release.version === version)!; return <article key={version}><span>{item.release_channel}</span><h3>v{version}</h3><p>{formatDate(item.published_at)}</p><a href={item.release_url}>Previous version <ArrowUpRight size={14} /></a></article>; })}</div> : <div className={styles.releaseEmpty}><strong>No public Desktop release yet.</strong><p>{feed.source_status === "unavailable" ? "The release service is temporarily unavailable. Check GitHub Releases for current information." : "The release center will populate automatically when a verified Desktop release is published."}</p></div>}<div className={styles.supportGrid}><div><h3>Known issues</h3><p>Clean-machine offline installation, complete UI flows, and WebView2 prerequisite handling still require acceptance testing.</p></div><div><h3>Verify a download</h3><p>Compare the SHA-256 above with PowerShell output from <code>Get-FileHash -Algorithm SHA256</code> for your downloaded file.</p></div><div><h3>Installation help</h3><p>Keep Windows security enabled. If installation is blocked or the app does not start, capture the exact error and check the release notes.</p></div></div></section>
-  </div>;
+    <section id="releases" className={`${site.section} ${s.setup} ${s.last}`} data-single={!versions.length || undefined}>{versions.length > 0 && <div><h2>Releases</h2><ul className={s.versions}>{versions.map((item) => { const count = feed.installers.filter((entry) => entry.version === item.version).length; return <li key={item.version}><div><h3>{item.version}</h3><Badge tone={item.release_channel === "stable" ? "success" : "warning"}>{channels[item.release_channel]}</Badge><span>{formatDate(item.published_at)}, {plural(count, "installer")}</span><a className="link" href={item.release_url} rel="noopener noreferrer">Open on GitHub</a></div>{item.release_notes && <details><summary>Release notes</summary><pre>{item.release_notes}</pre></details>}</li>; })}</ul></div>}
+      <div><h2>If something goes wrong</h2><dl><div><dt>Check a download</dt><dd>In PowerShell, run <code>Get-FileHash -Algorithm SHA256 file.exe</code> and compare the result.</dd></div><div><dt>The engine does not start</dt><dd>Close the app and open it again. The reason is logged in <code>%LOCALAPPDATA%\me.hellogaurav.pylake.desktop\sidecar.log</code>.</dd></div><div><dt>Report a problem</dt><dd><a className="link" href="https://github.com/gauravtiwarrii/pylake/issues" rel="noopener noreferrer">Open an issue on GitHub</a> with your Windows version and the steps. Leave your data out of it.</dd></div></dl></div></section>
+  </>;
 }

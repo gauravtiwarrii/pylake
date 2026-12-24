@@ -5,27 +5,26 @@
     "lesson": "receive-a-delivery",
     "route": "/workspaces/{workspaceId}/data",
     "step": 1,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Find the receiving workspace",
     "alt": "Data Explorer in the empty workspace created for the receiving lab.",
-    "src": "/academy/ingestion/explorer.jpg",
+    "src": "/academy/ingestion/explorer-{theme}.jpg",
     "marks": [
       {
         "label": "Check the workspace and open Data Explorer.",
-        "x": 256,
-        "y": 100,
-        "width": 300,
-        "height": 32
+        "x": 265,
+        "y": 76,
+        "width": 700,
+        "height": 29
       },
       {
         "label": "Open the file chooser with Upload dataset.",
-        "x": 1336,
-        "y": 140,
-        "width": 152,
-        "height": 40
+        "x": 1031,
+        "y": 76,
+        "width": 141,
+        "height": 34
       }
     ]
   },
@@ -35,27 +34,26 @@
     "lesson": "receive-a-delivery",
     "route": "/workspaces/{workspaceId}/data",
     "step": 2,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Submit the retail delivery",
     "alt": "Upload dialog with the synthetic orders CSV selected and upload enabled.",
-    "src": "/academy/ingestion/upload.jpg",
+    "src": "/academy/ingestion/upload-{theme}.jpg",
     "marks": [
       {
         "label": "Check the filename after selecting the downloaded CSV.",
-        "x": 666,
-        "y": 514,
-        "width": 412,
-        "height": 24
+        "x": 566,
+        "y": 396,
+        "width": 68,
+        "height": 22
       },
       {
         "label": "Submit the file. PyLake inspects its contents before recording the result.",
-        "x": 975,
-        "y": 688,
-        "width": 128,
-        "height": 40
+        "x": 720,
+        "y": 520,
+        "width": 119,
+        "height": 34
       }
     ]
   },
@@ -65,27 +63,26 @@
     "lesson": "inspect-the-contract",
     "route": "/workspaces/{workspaceId}/data",
     "step": 3,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Read the delivered rows",
     "alt": "Dataset preview shows repeated East orders and a West delivery with a null quantity.",
-    "src": "/academy/ingestion/preview.jpg",
+    "src": "/academy/ingestion/preview-{theme}.jpg",
     "marks": [
       {
         "label": "Select Preview to inspect individual delivered values.",
-        "x": 1166,
-        "y": 437,
-        "width": 65,
-        "height": 33
+        "x": 606,
+        "y": 228,
+        "width": 72,
+        "height": 38
       },
       {
         "label": "The fifth delivery has an unknown quantity. Record it as missing.",
-        "x": 1391,
-        "y": 686,
-        "width": 19,
-        "height": 16
+        "x": 881,
+        "y": 475,
+        "width": 120,
+        "height": 29
       }
     ]
   },
@@ -95,27 +92,26 @@
     "lesson": "inspect-the-contract",
     "route": "/workspaces/{workspaceId}/data",
     "step": 4,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Check the inferred contract",
-    "alt": "Dataset schema lists the four columns and marks quantity as nullable.",
-    "src": "/academy/ingestion/schema.jpg",
+    "alt": "Dataset columns lists the four fields and shows a missing value in quantity.",
+    "src": "/academy/ingestion/schema-{theme}.jpg",
     "marks": [
       {
-        "label": "Select Schema to review the inferred types.",
-        "x": 1235,
-        "y": 437,
-        "width": 65,
-        "height": 33
+        "label": "Select Columns to review the inferred types.",
+        "x": 680,
+        "y": 228,
+        "width": 93,
+        "height": 38
       },
       {
         "label": "Quantity is numeric and has at least one missing value in this delivery.",
-        "x": 1089,
-        "y": 660,
-        "width": 378,
-        "height": 66
+        "x": 606,
+        "y": 433,
+        "width": 564,
+        "height": 39
       }
     ]
   },
@@ -125,27 +121,26 @@
     "lesson": "verify-the-receipt",
     "route": "/workspaces/{workspaceId}/pipelines?pipeline={pipelineId}",
     "step": 5,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Trace the dependency between steps",
-    "alt": "Pipeline Studio displays the source step and the materialization step that depends on it.",
-    "src": "/academy/ingestion/pipeline.jpg",
+    "alt": "The pipeline page shows the source step and the materialize step that depends on it.",
+    "src": "/academy/ingestion/pipeline-{theme}.jpg",
     "marks": [
       {
         "label": "Source reads the dataset uploaded into this course workspace.",
-        "x": 718,
-        "y": 560,
-        "width": 736,
-        "height": 16
+        "x": 507,
+        "y": 307,
+        "width": 150,
+        "height": 53
       },
       {
         "label": "Publish waits for Source and writes the regional result.",
-        "x": 718,
-        "y": 638,
-        "width": 736,
-        "height": 16
+        "x": 700,
+        "y": 307,
+        "width": 150,
+        "height": 53
       }
     ]
   },
@@ -155,27 +150,26 @@
     "lesson": "verify-the-receipt",
     "route": "/workspaces/{workspaceId}/pipelines?pipeline={pipelineId}",
     "step": 6,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Inspect the completed run",
-    "alt": "The run monitor shows a successful run and two successful step statuses.",
-    "src": "/academy/ingestion/run-monitor.jpg",
+    "alt": "The run list shows a successful run beside the result of each step.",
+    "src": "/academy/ingestion/run-monitor-{theme}.jpg",
     "marks": [
       {
         "label": "Select the completed run to inspect its step outcomes.",
-        "x": 661,
-        "y": 727,
-        "width": 806,
-        "height": 44
+        "x": 487,
+        "y": 610,
+        "width": 299,
+        "height": 38
       },
       {
         "label": "Both steps finished. Return to the lab to verify the output contents.",
-        "x": 661,
-        "y": 791,
-        "width": 806,
-        "height": 118
+        "x": 787,
+        "y": 610,
+        "width": 413,
+        "height": 117
       }
     ]
   },
@@ -185,27 +179,26 @@
     "lesson": "verify-the-receipt",
     "route": "/academy/courses/receiving-retail-orders/lab",
     "step": 7,
-    "version": 1,
-    "theme": "light",
-    "width": 1520,
-    "height": 1020,
+    "version": 2,
+    "width": 1200,
+    "height": 800,
     "title": "Confirm the stored Gold result",
     "alt": "Course lab with a successful worker run and verified output ready for assessment.",
-    "src": "/academy/ingestion/verified-output.jpg",
+    "src": "/academy/ingestion/verified-output-{theme}.jpg",
     "marks": [
       {
         "label": "The worker finished the pipeline.",
-        "x": 627,
-        "y": 691,
-        "width": 89,
-        "height": 21
+        "x": 430,
+        "y": 214,
+        "width": 93,
+        "height": 20
       },
       {
         "label": "Verification opened the Gold file and checked its regional values. Continue to the assessment.",
-        "x": 633,
-        "y": 781,
-        "width": 186,
-        "height": 21
+        "x": 606,
+        "y": 419,
+        "width": 194,
+        "height": 34
       }
     ]
   }

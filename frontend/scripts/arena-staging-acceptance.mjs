@@ -81,16 +81,16 @@ try {
   if(role==='learner') learnerAttemptId=result.attemptId;
   delete result.attemptId;
   reports.push({role,...result});
-  await page.getByRole('button',{name:'Focus workbench',exact:true}).waitFor({timeout:20000});
+  await page.getByRole('heading',{name:'Missions',exact:true}).waitFor({timeout:20000});
   await page.screenshot({path:'.test-tmp/staging-'+role+'-desktop.png',fullPage:true});
   if(role==='learner'){
    await page.setViewportSize({width:390,height:844});
    await page.screenshot({path:'.test-tmp/staging-learner-mobile.png',fullPage:true});
    reports.push({viewport:'mobile',overflow:await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)});
    await page.goto(origin+'/arena/missions/customer-retention-sql',{waitUntil:'networkidle'});
-   await page.getByRole('button',{name:'Show dashboard'}).waitFor();
+   await page.getByRole('link',{name:'All missions',exact:true}).waitFor();
    await page.screenshot({path:'.test-tmp/staging-learner-mobile-workbench.png',fullPage:true});
-   const clipped=await page.getByRole('button',{name:'Attempt active',exact:true}).evaluate(el=>el.getBoundingClientRect().right>window.innerWidth);
+   const clipped=await page.getByRole('button',{name:'Submit solution',exact:true}).evaluate(el=>el.getBoundingClientRect().right>window.innerWidth);
    reports.push({viewport:'mobile-workbench',clippedAction:clipped});
   }
   await context.close();

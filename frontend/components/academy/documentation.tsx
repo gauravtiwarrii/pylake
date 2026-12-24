@@ -1,118 +1,50 @@
 "use client";
+
+import { useDeferredValue, useState } from "react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api, API_URL } from "@/lib/api";
-import { root } from "./types";
+import { usePathname } from "next/navigation";
+import { ArrowLeft, ArrowRight, Braces, Monitor, Search, SearchX } from "lucide-react";
+import { EmptyState } from "@/components/ui/feedback";
 import { guides } from "./guides";
-type Schema = {
-  paths: Record<string, Record<string, { summary?: string; tags?: string[] }>>;
-};
-export function Documentation({ slug }: { slug?: string }) {
+import s from "./docs.module.css";
+
+const anchor = (heading: string) => heading.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
+
+export function DocsNav() {
+  const pathname = usePathname();
+  return <nav className={s.nav} aria-label="Documentation pages"><h2>Guides</h2>
+    <ul>{guides.map((guide) => <li key={guide.slug}><Link href={"/docs/" + guide.slug} aria-current={pathname === "/docs/" + guide.slug ? "page" : undefined}>{guide.title}</Link></li>)}</ul>
+    <h2>Reference</h2><ul><li><Link href="/docs/api" aria-current={pathname === "/docs/api" ? "page" : undefined}>API reference</Link></li><li><Link href="/desktop">PyLake Desktop</Link></li></ul></nav>;
+}
+
+export function GuideList() {
   const [filter, setFilter] = useState("");
-  const [schema, setSchema] = useState<Schema>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (slug !== "api") return;
-    let live = true;
-    void api<Schema>(root + "/reference").then((r) => {
-      if (live) {
-        setSchema(r.data);
-        setError(r.error ?? "");
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [slug]);
-  const guide = guides.find((g) => g.slug === slug);
-  const entries = [
-    ...guides,
-    {
-      slug: "api",
-      title: "API reference",
-      summary:
-        "Explore operations generated from the running FastAPI application.",
-      sections: [],
-    },
-  ];
-  if (guide)
-    return (
-      <>
-        <Link href="/docs">← Documentation</Link>
-        <h1>{guide.title}</h1>
-        <p>{guide.summary}</p>
-        {guide.sections.map(([heading, body]) => (
-          <section key={heading}>
-            <h2>{heading}</h2>
-            <p>{body}</p>
-          </section>
-        ))}
-        <Link className="learn-button" href="/academy">
-          Open Academy
-        </Link>
-      </>
-    );
-  const query = filter.toLowerCase();
-  return (
-    <>
-      <span className="learn-kicker">PyLake documentation</span>
-      <h1>
-        {slug === "api" ? "API reference" : "Learning and platform guides"}
-      </h1>
-      {slug !== "api" && <p>Looking for the Windows app? <Link href="/desktop">Explore PyLake Desktop, release status, and the installation guide →</Link></p>}
-      <label>
-        Search {slug === "api" ? "operations" : "guides"}
-        <input
-          className="learn-search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </label>
-      {slug === "api" ? (
-        <>
-          <p>
-            <a href={API_URL + root + "/reference"}>
-              Open full OpenAPI schema ↗
-            </a>
-          </p>
-          {error && <p role="alert">{error}</p>}
-          {!schema && !error && <p>Loading API operations…</p>}
-          {schema &&
-            Object.entries(schema.paths).flatMap(([path, methods]) =>
-              Object.entries(methods)
-                .filter(([method, op]) =>
-                  (path + method + op.summary).toLowerCase().includes(query),
-                )
-                .map(([method, op]) => (
-                  <details key={method + path}>
-                    <summary>{op.summary}</summary>
-                    <pre>
-                      {method.toUpperCase()} {path}
-                    </pre>
-                  </details>
-                )),
-            )}
-        </>
-      ) : (
-        <div className="learn-grid" style={{ marginTop: 20 }}>
-          {entries
-            .filter((e) =>
-              (e.title + e.summary + e.sections.flat().join(" "))
-                .toLowerCase()
-                .includes(query),
-            )
-            .map((e) => (
-              <Link
-                className="learn-card"
-                key={e.slug}
-                href={"/docs/" + e.slug}
-              >
-                <h3>{e.title}</h3>
-                <p>{e.summary}</p>
-              </Link>
-            ))}
-        </div>
-      )}
-    </>
-  );
+  const query = useDeferredValue(filter.trim().toLowerCase());
+  const matches = guides.flatMap((guide) => {
+    const sections = query ? guide.sections.filter((section) => section.join(" ").toLowerCase().includes(query)) : [];
+    return !query || sections.length || `${guide.title} ${guide.summary}`.toLowerCase().includes(query) ? [{ guide, sections }] : [];
+  });
+  return <main className={`page ${s.home}`}>
+    <h1>Documentation</h1>
+    <div className={`search ${s.search}`}><Search size={16} aria-hidden /><input className="input" type="search" aria-label="Search guides" placeholder="Search guides" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+    {matches.length ? <ul className={s.guides}>{matches.map(({ guide, sections }) => <li key={guide.slug}><Link href={"/docs/" + guide.slug}><h2>{guide.title}</h2></Link><p>{guide.summary}</p>
+      <ul>{(query && sections.length ? sections : guide.sections).map(([heading]) => <li key={heading}><Link href={`/docs/${guide.slug}#${anchor(heading)}`}>{heading}</Link></li>)}</ul></li>)}</ul>
+      : <EmptyState icon={SearchX} title="No guides match" action={<button type="button" className="btn" onClick={() => setFilter("")}>Clear search</button>}>Endpoints are searched separately in the <Link className="link" href="/docs/api">API reference</Link>.</EmptyState>}
+    <ul className={s.more}>
+      <li><Link href="/docs/api"><Braces size={18} aria-hidden /><span><strong>API reference</strong><span>Every operation the server exposes, generated from the running application.</span></span><ArrowRight size={15} aria-hidden /></Link></li>
+      <li><Link href="/desktop"><Monitor size={18} aria-hidden /><span><strong>PyLake Desktop</strong><span>Release status, requirements and installation for the Windows app.</span></span><ArrowRight size={15} aria-hidden /></Link></li>
+    </ul>
+  </main>;
+}
+
+export function GuidePage({ slug }: { slug: string }) {
+  const index = guides.findIndex((item) => item.slug === slug);
+  const guide = guides[index], previous = guides[index - 1], next = guides[index + 1];
+  return <main className={`page ${s.layout}`}><DocsNav />
+    <article className={s.guide}><h1>{guide.title}</h1><p className={s.lead}>{guide.summary}</p>
+      {guide.sections.map(([heading, body]) => <section key={heading} id={anchor(heading)}><h2><a href={"#" + anchor(heading)}>{heading}</a></h2><p>{body}</p></section>)}
+      <nav className={s.turn} aria-label="More guides">{previous ? <Link href={"/docs/" + previous.slug}><small><ArrowLeft size={13} aria-hidden />Previous</small><strong>{previous.title}</strong></Link> : <span />}
+        {next && <Link href={"/docs/" + next.slug}><small>Next<ArrowRight size={13} aria-hidden /></small><strong>{next.title}</strong></Link>}</nav></article>
+    <aside className={s.outline}><h2>On this page</h2><ul>{guide.sections.map(([heading]) => <li key={heading}><a href={"#" + anchor(heading)}>{heading}</a></li>)}</ul><Link className="btn btn-sm" href="/academy">Open Academy</Link></aside>
+  </main>;
 }

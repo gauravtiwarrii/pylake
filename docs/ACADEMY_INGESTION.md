@@ -29,7 +29,7 @@ Each lesson has a knowledge check, worked SQL, expected output, walkthrough, pra
 
 ## Screenshot and diagram inventory
 
-The screenshot registry in `frontend/components/academy/ingestion-screens.json` records the course, lesson, route, workflow step, capture version, dimensions, theme, alternative text and measured annotation rectangles. The JPEG originals are in `frontend/public/academy/ingestion/`. The player draws the arrows, outlines and numbered markers over those images. The full-window viewer supports zoom, scrolling, keyboard dismissal and return of focus. The capture script signs in with a disposable account and uses the running frontend, API, storage and worker.
+The screenshot registry in `frontend/components/academy/ingestion-screens.json` records the course, lesson, route, workflow step, capture version, dimensions, theme, alternative text and measured annotation rectangles. The JPEG originals are in `frontend/public/academy/ingestion/`, one per theme (`{theme}` in the registry path stands for `dark` or `light`). The player draws the outlines and numbered markers over those images. The full-window viewer supports zoom, scrolling, keyboard dismissal and return of focus. The capture script uses a signed-in test learner and the running frontend, API, storage and worker.
 
 | Image | Workflow step | Lesson |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ The new original interactive diagram is **What changes the missing count?** in t
 | `GET /api/v1/academy/catalog` and `/me` | Additive lesson index and source dataset ID |
 | `/verify/certificate/{id}` | Existing opt-in public verification |
 
-Frontend changes are in the Academy catch-all page and `frontend/components/academy/` under `discovery.tsx`, `player.tsx`, `types.ts`, `guides.ts`, `field-guide.tsx`, `lesson-tutor.tsx`, `learning.css` and the screenshot registry. The browser capture and acceptance script is `frontend/scripts/academy-ingestion-capture.cjs`. Tests are in `backend/tests/test_academy.py`, `backend/tests/test_academy_content.py` and `frontend/components/academy/learning.test.tsx`.
+Frontend changes are in the Academy catch-all page and `frontend/components/academy/` under `discovery.tsx`, `player.tsx`, `types.ts`, `guides.ts`, `field-guide.tsx`, `lesson-tutor.tsx`, `academy.module.css` and the screenshot registry. The browser capture and acceptance script is `frontend/scripts/academy-ingestion-capture.cjs`. Tests are in `backend/tests/test_academy.py`, `backend/tests/test_academy_content.py` and `frontend/components/academy/learning.test.tsx`.
 
 ## Reproduce locally
 
@@ -94,7 +94,7 @@ $env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8197'
 npm run dev -- -H 127.0.0.1 -p 3197
 ```
 
-Visit `http://127.0.0.1:3197/academy`. To repeat the browser journey and update all seven screenshots and the registry, run `node scripts/academy-ingestion-capture.cjs` from another frontend terminal. `REVIEW_SITE` and `REVIEW_API` override the loopback origins. Each run creates a fresh synthetic account and workspace. For tests run `python -m pytest` in the backend and `npm test`, `npm run lint` and `npm run build` in the frontend.
+Visit `http://127.0.0.1:3197/academy`. To repeat the browser journey and update all seven screenshots and the registry, run `node scripts/academy-ingestion-capture.cjs` from another frontend terminal. `REVIEW_SITE` and `REVIEW_API` override the loopback origins. Sign-in belongs to Clerk, so set `REVIEW_STATE` to a Playwright storage-state file for a signed-in test learner who has not joined the course yet. For tests run `python -m pytest` in the backend and `npm test`, `npm run lint` and `npm run build` in the frontend.
 
 ## Verification on 3 December 2026
 

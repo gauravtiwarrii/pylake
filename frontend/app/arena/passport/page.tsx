@@ -1,89 +1,86 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { Copy, ExternalLink, Link2 } from "lucide-react";
 import { api } from "@/lib/api";
-import styles from "../experience.module.css";
+import { formatDate } from "@/lib/format";
+import { useConfirm } from "@/components/ui/confirm";
+import { Badge, ErrorState, Notice, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import { PageHeader } from "@/components/ui/page-header";
+import { copyText } from "@/components/ui/toast";
+import { PassportRecord, type PassportData } from "./record";
+import s from "../arena.module.css";
 
-type Evidence = { mission_slug: string; mission_version: number; title: string; skill_category: string; score: number; assisted: boolean; verified_at: string };
-type Passport = { display_name: string; basis: string; scope: string; verified_mission_count: number;
-  skill_coverage: { category: string; verified_missions: number; available_missions: number }[];
-  pathways: { id: string; title: string; ready_for_practice: boolean }[]; evidence: Evidence[] };
 type Share = { id: string; display_name: string; created_at: string; expires_at: string; revoked_at: string | null; active: boolean };
 
 export default function EngineeringPassportPage() {
-  const [passport, setPassport] = useState<Passport | null>(null);
+  const { confirm, dialog } = useConfirm();
+  const [passport, setPassport] = useState<PassportData | null>(null);
   const [shares, setShares] = useState<Share[]>([]);
   const [name, setName] = useState("");
   const [days, setDays] = useState(30);
   const [consent, setConsent] = useState(false);
   const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
     const timer = window.setTimeout(async () => {
-      const [profile, existing] = await Promise.all([
-        api<Passport>("/api/v1/arena/passport"),
-        api<{ shares: Share[] }>("/api/v1/arena/passport/shares"),
-      ]);
-      if (cancelled) return;
+      const [profile, existing] = await Promise.all([api<PassportData>("/api/v1/arena/passport"), api<{ shares: Share[] }>("/api/v1/arena/passport/shares")]);
+      if (!active) return;
       setPassport(profile.data ?? null);
       setShares(existing.data?.shares ?? []);
-      setError(profile.error ?? existing.error ?? "");
-      setLoading(false);
+      setLoadError(profile.error ?? "");
+      setError(profile.error ? "" : existing.error ?? "");
     }, 0);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, []);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [retry]);
 
-  async function createShare() {
+  async function createShare(event: React.FormEvent) {
+    event.preventDefault();
     if (!consent || !name.trim() || busy) return;
-    setBusy(true); setError(""); setLink("");
-    const result = await api<Share & { token: string }>("/api/v1/arena/passport/shares", {
-      method: "POST", body: JSON.stringify({ consent: true, display_name: name.trim(), expires_in_days: days }),
-    });
+    setBusy("create"); setError(""); setLink("");
+    const result = await api<Share & { token: string }>("/api/v1/arena/passport/shares", { method: "POST", body: JSON.stringify({ consent: true, display_name: name.trim(), expires_in_days: days }) });
     if (result.data) {
       setLink(`${window.location.origin}/arena/passport/public/${result.data.token}`);
       setConsent(false);
       const listing = await api<{ shares: Share[] }>("/api/v1/arena/passport/shares");
-      if (listing.data) setShares(listing.data.shares);
-      else setError(listing.error ?? "Link created, but the share list could not be refreshed.");
-    } else setError(result.error ?? "Could not create a Passport link.");
-    setBusy(false);
+      if (listing.data) setShares(listing.data.shares); else setError(listing.error ?? "The link was created, but the list did not refresh.");
+    } else setError(result.error ?? "The link was not created.");
+    setBusy("");
+  }
+  async function revokeShare(share: Share) {
+    if (!await confirm({ title: "Revoke this link?", body: `The Passport shared as ${share.display_name} stops working for everyone who has the link. This cannot be undone.`, confirmLabel: "Revoke", danger: true })) return;
+    setBusy(share.id); setError("");
+    const result = await api<Share>(`/api/v1/arena/passport/shares/${share.id}/revoke`, { method: "POST" });
+    if (result.data) { const revoked = result.data; setShares((all) => all.map((item) => item.id === share.id ? revoked : item)); setLink(""); }
+    else setError(result.error ?? "The link was not revoked.");
+    setBusy("");
   }
 
-  async function revokeShare(id: string) {
-    if (!window.confirm("Revoke this public Passport link? Existing copies will stop working.")) return;
-    setBusy(true); setError("");
-    const result = await api<Share>(`/api/v1/arena/passport/shares/${id}/revoke`, { method: "POST" });
-    if (result.data) {
-      setShares(current => current.map(item => item.id === id ? result.data! : item));
-      setLink("");
-    } else setError(result.error ?? "Could not revoke this link.");
-    setBusy(false);
-  }
-
-  return <main className={styles.page}>
-    <nav className={styles.nav}><Link href="/arena">← Arena</Link><Link href="/arena/career">Pathways</Link><Link href="/arena/appeals">Assessment appeals</Link></nav>
-    <header><p className={styles.eyebrow}>ENGINEERING ARENA</p><h1>Engineering Passport</h1><p className={styles.muted}>A shareable record of the missions you have actually passed.</p></header>
-    {loading && <p role="status">Loading your Passport…</p>}
-    {error && <p role="alert" className={styles.alert}>{error}</p>}
-    {passport && <>
-      <section className={styles.card}><h2>{passport.verified_mission_count} verified {passport.verified_mission_count === 1 ? "mission" : "missions"}</h2><p>{passport.basis}</p><p className={styles.muted}>{passport.scope}</p></section>
-      <div className={styles.grid}>
-        <section className={styles.card}><h2>Skill coverage</h2>{passport.skill_coverage.length ? passport.skill_coverage.map(item => <div className={styles.row} key={item.category}><strong>{item.category}</strong><span>{item.verified_missions} / {item.available_missions} missions</span></div>) : <p>No verified skill evidence yet.</p>}</section>
-        <section className={styles.card}><h2>Practice pathways</h2>{passport.pathways.map(item => <div className={styles.row} key={item.id}><strong>{item.title}</strong><span>{item.ready_for_practice ? "Milestone met" : "In progress"}</span></div>)}</section>
+  return <main className="page">
+    <PageHeader title="Engineering Passport" description="A record of the missions you have passed, which you can share for a limited time." />
+    {loadError ? <ErrorState title="Your Passport did not load" message={loadError} onRetry={() => { setLoadError(""); setRetry(retry + 1); }} /> : !passport ? <SkeletonRows rows={6} label="Loading your Passport" /> : <div className={s.sideBySide}>
+      <PassportRecord passport={passport} />
+      <div className={s.stack}>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <section className="card" aria-labelledby="share-title"><div className="card-head"><h2 id="share-title">Share it</h2></div>
+          <form className={s.form} onSubmit={createShare}>
+            <p className="muted">Anyone with the link sees the name below and your verified work. Your code, email and account stay private.</p>
+            <label className="field"><span>Public display name</span><input className="input" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+            <label className="field"><span>Link duration</span><select className="input" value={days} onChange={(event) => setDays(Number(event.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label>
+            <label className="check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />I agree to make this Passport public through a time-limited link.</label>
+            <button type="submit" className="btn btn-primary" disabled={!consent || !name.trim() || !!busy}>{busy === "create" ? <Spinner /> : <Link2 size={15} aria-hidden />}Create public link</button>
+            {link && <div role="status" className={s.created}><strong>Link created</strong><p>Copy it now. For your safety it is not shown again.</p><a className="link" href={link} target="_blank" rel="noreferrer">{link}<ExternalLink size={12} aria-hidden /></a><button type="button" className="btn btn-sm" onClick={() => void copyText(link, "Link copied")}><Copy size={13} aria-hidden />Copy link</button></div>}
+          </form></section>
+        {shares.length > 0 && <section className="card" aria-labelledby="links-title"><div className="card-head"><h2 id="links-title">Your links</h2></div>
+          <ul className="list">{shares.map((item) => <li key={item.id} className="row"><span className={s.grow}><strong>{item.display_name}</strong><small>{item.active ? "Expires" : item.revoked_at ? "Revoked" : "Expired"} {formatDate(item.active || !item.revoked_at ? item.expires_at : item.revoked_at)}</small></span>
+            {item.active ? <button type="button" className="btn btn-sm btn-danger" disabled={!!busy} onClick={() => void revokeShare(item)}>{busy === item.id && <Spinner size={12} />}Revoke link</button> : <Badge>{item.revoked_at ? "Off" : "Ended"}</Badge>}</li>)}</ul></section>}
       </div>
-      <section className={styles.card}><h2>Verified work</h2>{passport.evidence.length ? passport.evidence.map(item => <div className={styles.row} key={item.mission_slug}><div><strong>{item.title}</strong><small>{item.skill_category} · version {item.mission_version} · {item.assisted ? "assisted" : "independent"}</small></div><span>{item.score}%</span></div>) : <p>Passing, versioned mission results will appear here.</p>}</section>
-      <section className={styles.card}><h2>Share your Passport</h2><p className={styles.muted}>A public link reveals the display name and verified work shown above. It expires automatically and you can revoke it at any time. Your solution code, private tests, email, and account ID stay private.</p>
-        <div className={styles.controls}><label>Public display name<input aria-label="Public display name" maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label><label>Link duration<select aria-label="Link duration" value={days} onChange={event => setDays(Number(event.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label></div>
-        <label className={styles.consent}><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> I consent to making this Passport public through a time-limited link.</label>
-        <button className={styles.button} disabled={!consent || !name.trim() || busy} onClick={() => void createShare()}>{busy ? "Working…" : "Create public link"}</button>
-        {link && <div role="status"><p className={styles.success}>Link created. Copy it now; it will not appear in your share list later.</p><a className={styles.shareLink} href={link}>{link}</a><button className={styles.secondary} onClick={() => void navigator.clipboard.writeText(link)}>Copy link</button></div>}
-      </section>
-      <section className={styles.card}><h2>Your share links</h2>{shares.length ? shares.map(item => <div className={styles.row} key={item.id}><div><strong>{item.display_name}</strong><small>Expires {new Date(item.expires_at).toLocaleDateString()} · {item.active ? "Active" : item.revoked_at ? "Revoked" : "Expired"}</small></div>{item.active && <button className={styles.secondary} disabled={busy} onClick={() => void revokeShare(item.id)}>Revoke link</button>}</div>) : <p>No public links created.</p>}</section>
-    </>}
+    </div>}
+    {dialog}
   </main>;
 }

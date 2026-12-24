@@ -9,7 +9,7 @@ try{
  const catalog=await api(page,'missions');assert.equal(catalog.data.execution.enabled,true);
  const attempt=await begin(page,solution);
  await page.goto(origin+'/arena/missions/customer-retention-sql',{waitUntil:'networkidle'});
- for(const [label,mode] of [['Run Code','run'],['Run Tests','tests'],['Submit Solution','submit']]){
+ for(const [label,mode] of [['Run code','run'],['Run tests','tests'],['Submit solution','submit']]){
   const responsePromise=page.waitForResponse(r=>r.url().endsWith('/jobs')&&r.request().method()==='POST');
   await page.getByRole('button',{name:label,exact:true}).click();
   const response=await responsePromise;assert.equal(response.status(),202);

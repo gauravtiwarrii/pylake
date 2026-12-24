@@ -5,8 +5,10 @@ import EngineeringArenaWorkspace from "./arena-workspace";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ api: vi.fn() }));
-vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; language?: string; onChange: (value: string) => void }) =>
-  <textarea aria-label={props.language === "json" ? "JSON solution" : "SQL solution"} value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /> }));
+vi.mock("@/components/account-menu", () => ({ ThemeButton: () => null, AccountMenu: () => null }));
+vi.mock("@clerk/nextjs", () => ({ useUser: () => ({ isLoaded: true, isSignedIn: true }) }));
+vi.mock("./arena-editor", () => ({ default: (props: { value: string; readOnly: boolean; language?: string; status?: React.ReactNode; onChange: (value: string) => void }) =>
+  <><span>{props.status}</span><textarea aria-label={props.language === "json" ? "JSON solution" : "SQL solution"} value={props.value} disabled={props.readOnly} onChange={event => props.onChange(event.target.value)} /></> }));
 afterEach(cleanup);
 const mission = { slug: "payment-duplicate-audit", version: 1, title: "Audit payment references", category: "Data quality",
   difficulty: "Junior Engineer", xp_reward: 100, summary: "Find repeated references", business_context: "Finance needs an audit.",
@@ -43,20 +45,19 @@ it("labels completed work and keeps gated execution disabled", async () => {
     if (path.endsWith("/attempts/attempt-1")) return { data: completed };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
-  expect(await screen.findByText("Completed submission · your saved solution")).toBeInTheDocument();
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
+  expect(await screen.findByText("Submitted solution, read only")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "SQL solution" })).toHaveValue("saved solution");
   expect(screen.getByText("Execution awaits security acceptance.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Run Code" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Run code" })).toBeDisabled();
 });
 
 it("a mission deep link does not restore an unrelated previous attempt", async () => {
   sessionStorage.setItem("arena-last-attempt", "unrelated-attempt");
-  render(<EngineeringArenaWorkspace initialSlug={mission.slug} />);
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
   expect(await screen.findByText("Starter preview")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Show dashboard" })).toHaveAttribute("aria-pressed", "true");
   expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/unrelated-attempt"))).toBe(false);
-  expect(screen.getByRole("link", { name: "Open dedicated workbench" })).toHaveAttribute("href", `/arena/missions/${mission.slug}`);
+  expect(screen.getByRole("heading", { level: 1, name: mission.title })).toBeInTheDocument();
 });
 
 it("renders public dataset values and nulls", async () => {
@@ -65,35 +66,36 @@ it("renders public dataset values and nulls", async () => {
     if (path.endsWith("/missions")) return { data: { missions: [{ ...mission, columns: [{ name: "reference", type: "VARCHAR", description: "Reference" }], rows: [["public-ref"], [null]] }], coming_soon: [] } };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Data/ }));
   const preview = await screen.findByRole("region", { name: "payments public dataset" });
   expect(preview).toHaveTextContent("public-ref");
   expect(preview).toHaveTextContent("NULL");
 });
 
 it("starts with an empty editor and distinguishes public execution from submission", async () => {
-  render(<EngineeringArenaPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "New attempt" }));
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start mission" }));
   const editor = screen.getByRole("textbox", { name: "SQL solution" });
   await waitFor(() => expect(editor).not.toBeDisabled());
   expect(editor).toHaveValue("");
   fireEvent.change(editor, { target: { value: "SELECT * FROM payments" } });
-  fireEvent.click(screen.getByRole("button", { name: "Run Code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run code" }));
   await screen.findByText("Public example executed.");
   const calls = vi.mocked(api).mock.calls;
   expect(calls.findIndex(([path, options]) => options?.method === "PATCH"))
     .toBeLessThan(calls.findIndex(([path]) => path.endsWith("/jobs")));
   expect(JSON.parse(String(calls.find(([path]) => path.endsWith("/jobs"))?.[1]?.body)).mode).toBe("run");
-  expect(screen.getByRole("button", { name: "Run Tests" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Submit Solution" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Run tests" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Submit solution" })).toBeEnabled();
 });
 
 it("shows an error with retry rather than invented zero statistics on load failure", async () => {
   vi.mocked(api).mockResolvedValue({ error: "Service unavailable", status: 503 });
   render(<EngineeringArenaPage />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable");
-  expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
-  expect(screen.queryByText("VERIFIED XP")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Try again|Retry/ })).toBeEnabled();
+  expect(screen.queryByText(/ XP$/)).not.toBeInTheDocument();
 });
 
 it("shows an owner-scoped report from persisted assessment evidence", async () => {
@@ -110,7 +112,7 @@ it("shows an owner-scoped report from persisted assessment evidence", async () =
     } };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
   fireEvent.click(await screen.findByRole("button", { name: "View evaluation report" }));
   const report = await screen.findByRole("region", { name: "Mission evaluation report" });
   expect(report).toHaveTextContent("Verified completion");
@@ -123,21 +125,20 @@ it("does not submit when saving the draft fails", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, options) => options?.method === "PATCH"
     ? { error: "Draft changed", status: 409 } : original(path, options));
-  render(<EngineeringArenaPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "New attempt" }));
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start mission" }));
   const editor = screen.getByRole("textbox", { name: "SQL solution" });
   await waitFor(() => expect(editor).not.toBeDisabled());
   fireEvent.change(editor, { target: { value: "SELECT * FROM payments" } });
-  fireEvent.click(screen.getByRole("button", { name: "Submit Solution" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit solution" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Draft changed");
   expect(editor).toHaveValue("SELECT * FROM payments");
   expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/jobs"))).toBe(false);
 });
 
-it("keeps the editor locked when selecting a mission with a pending evaluation", async () => {
+it("keeps the editor locked when opening a mission with a pending evaluation", async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, options) => {
-    if (path.includes("/catalog?")) return { data: { missions: [mission, { ...mission, slug: "queued-mission" }], total: 2, next_offset: null } };
     if (path.endsWith("/missions")) return { data: { missions: [mission,
       { ...mission, slug: "queued-mission", title: "Queued mission", latest_attempt: { ...draft, id: "attempt-2" } }], coming_soon: [] } };
     if (path.endsWith("/attempts/attempt-2")) return { data: {
@@ -146,12 +147,11 @@ it("keeps the editor locked when selecting a mission with a pending evaluation",
     if (path.endsWith("/jobs/job-2")) return { data: { status: "RUNNING", result: null } };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
-  fireEvent.click(await screen.findByRole("button", { name: /Queued mission/ }));
+  render(<EngineeringArenaWorkspace slug="queued-mission" />);
   await screen.findByRole("button", { name: "Cancel evaluation" });
   expect(screen.getByRole("textbox", { name: "SQL solution" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Run Code" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Submit Solution" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Run code" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit solution" })).toBeDisabled();
 });
 
 it("searches the public catalog without replacing account-backed mission state", async () => {
@@ -166,30 +166,30 @@ it("searches the public catalog without replacing account-backed mission state",
   render(<EngineeringArenaPage />);
   const search = await screen.findByRole("textbox", { name: "Search missions" });
   fireEvent.change(search, { target: { value: "nothing" } });
-  expect(await screen.findByText("No published missions match these filters.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Audit payment references/ })).not.toBeInTheDocument();
-  expect(screen.getByText("VERIFIED XP")).toBeInTheDocument();
+  expect(await screen.findByText("No missions match")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Audit payment references/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Your record" })).toBeInTheDocument();
   expect(vi.mocked(api).mock.calls.some(([path]) => path.includes("/catalog?q=nothing"))).toBe(true);
 });
 
 it("moves through server-paginated mission results", async () => {
-  const all = Array.from({ length: 11 }, (_, index) => ({ ...mission,
+  const all = Array.from({ length: 16 }, (_, index) => ({ ...mission,
     slug: `mission-${index}`, title: `Mission ${index}` }));
   const original = vi.mocked(api).getMockImplementation()!;
   vi.mocked(api).mockImplementation(async (path, options) => {
     if (path.endsWith("/missions")) return { data: { missions: all, coming_soon: [] } };
     if (path.includes("/catalog?")) {
       const offset = Number(new URL(path, "http://test.local").searchParams.get("offset"));
-      return { data: { missions: all.slice(offset, offset + 10), total: 11, next_offset: offset === 0 ? 10 : null } };
+      return { data: { missions: all.slice(offset, offset + 15), total: 16, next_offset: offset === 0 ? 15 : null } };
     }
     return original(path, options);
   });
   render(<EngineeringArenaPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Next" }));
-  expect(await screen.findByRole("button", { name: /Mission 10/ })).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByRole("button", { name: /Mission 0/ })).not.toBeInTheDocument());
+  expect(await screen.findByRole("link", { name: /Mission 15/ })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("link", { name: /Mission 0/ })).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-  expect(await screen.findByRole("button", { name: /Mission 0/ })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Mission 0/ })).toBeInTheDocument();
 });
 
 it("uses a JSON editor for configuration missions and links Academy mentoring", async () => {
@@ -204,9 +204,10 @@ it("uses a JSON editor for configuration missions and links Academy mentoring", 
         course_title: "Introduction", lesson_title: "Lifecycle" } } };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
+  render(<EngineeringArenaWorkspace slug={configured.slug} />);
   expect(await screen.findByRole("textbox", { name: "JSON solution" })).toHaveValue("{\"max_attempts\": 1}");
-  fireEvent.click(screen.getByRole("button", { name: "New attempt" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Help" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Ask mentor" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Ask mentor" }));
   expect(await screen.findByText("Check the retry boundary.")).toBeInTheDocument();
@@ -222,7 +223,33 @@ it("uses a JSON editor for the published Parquet write-plan mission", async () =
     if (path.endsWith("/missions")) return { data: { missions: [parquet], coming_soon: [] } };
     return original(path, options);
   });
-  render(<EngineeringArenaPage />);
+  render(<EngineeringArenaWorkspace slug={parquet.slug} />);
   expect(await screen.findByRole("textbox", { name: "JSON solution" })).toHaveValue("{\"compression\": \"snappy\"}");
-  expect(screen.getByText("solution.json")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "JSON configuration editor" })).toBeInTheDocument();
+});
+
+it("offers the mission in progress first and links to its workspace", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path.endsWith("/missions")) return { data: { missions: [{ ...mission, latest_attempt: draft }], coming_soon: [] } };
+    if (path.endsWith("/dashboard")) return { data: { rank: "Apprentice", engineer_level: 1, xp: 0, xp_to_next_level: 500, completed_missions: 0, active_missions: 1, streak_days: 0,
+      recent_attempts: [{ mission_slug: mission.slug, mission_title: mission.title, status: "IN_PROGRESS", score: null, started_at: "2026-12-06T00:00:00Z" }],
+      activity: [], skill_ratings: [], achievements: [], recommendation: { ...mission, slug: "other", title: "Another mission" } } };
+    return original(path, options);
+  });
+  render(<EngineeringArenaPage />);
+  const links = await screen.findByRole("region", { name: "Up next" });
+  const [first] = links.querySelectorAll("a");
+  expect(first).toHaveTextContent("In progress");
+  expect(first).toHaveAttribute("href", `/arena/missions/${mission.slug}`);
+});
+
+it("asks before surrendering and leaves the attempt alone when cancelled", async () => {
+  render(<EngineeringArenaWorkspace slug={mission.slug} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start mission" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Help" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Surrender" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Keep working" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Keep working" })).not.toBeInTheDocument());
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/surrender"))).toBe(false);
 });

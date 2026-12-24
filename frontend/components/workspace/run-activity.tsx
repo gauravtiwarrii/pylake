@@ -5,9 +5,9 @@ import styles from "./workspace.module.css";
 
 export type DailyRuns = { date: string; counts: Record<string, number> };
 const groups = [
-  { name: "Succeeded", color: "var(--success)", key: "SUCCEEDED" },
+  { name: "Successful", color: "var(--success)", key: "SUCCEEDED" },
   { name: "Failed", color: "var(--danger)", key: "FAILED" },
-  { name: "Other", color: "var(--accent)", key: "OTHER" },
+  { name: "Other", color: "var(--quiet)", key: "OTHER" },
 ];
 
 function count(day: DailyRuns, key: string) {
@@ -29,11 +29,11 @@ export function RunActivity({ days }: { days: DailyRuns[] }) {
     {totals.some(Boolean) ? <>
       <div className={styles.plotFrame}><div className={styles.axis} aria-hidden="true"><span>{max}</span><span>0</span></div><div className={styles.plot} role="group" aria-label="Daily pipeline runs, UTC">
         {days.map(day => <button key={day.date} type="button" className={styles.bucket} aria-label={description(day)} onPointerEnter={()=>setFocused(day.date)} onFocus={()=>setFocused(day.date)} onClick={()=>setFocused(day.date)}>
-          {groups.map(group=><i key={group.key} style={{height:`${100*count(day,group.key)/max}%`,background:group.color}} />)}
+          {groups.filter(group=>count(day,group.key)>0).map(group=><i key={group.key} style={{height:`${100*count(day,group.key)/max}%`,background:group.color}} />)}
         </button>)}
       </div></div>
-      <div className={styles.xAxis}><span>{dayLabel(days[0].date)}</span><span>{dayLabel(days[days.length-1].date)}</span></div>
-      <output className={styles.readout}>{active ? description(active) : "Select a day for its execution breakdown."}</output>
-    </> : <p className="py-5 text-xs text-[var(--muted)]">Run a pipeline to see daily execution volume and outcomes.</p>}
+      <div className={styles.xAxis}><span className={styles.long}>{dayLabel(days[0].date)}</span><span className={styles.short}>{dayLabel(days[Math.max(0, days.length-7)].date)}</span><span>{dayLabel(days[days.length-1].date)}</span></div>
+      <output className={styles.readout}>{active ? description(active) : "Point at or focus a day for its breakdown."}</output>
+    </> : <p className="py-5 muted">Runs from the last {days.length} days will chart here.</p>}
   </div>;
 }

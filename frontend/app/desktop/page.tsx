@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { PublicFooter, PublicNav } from "@/components/public-landing";
+import { SiteFooter } from "@/components/site/footer";
+import { SiteNav } from "@/components/site/nav";
 import { DesktopProduct } from "@/components/desktop-product";
 import { getDesktopReleases } from "@/lib/desktop-releases";
-import landing from "@/components/public-landing.module.css";
+import site from "@/components/site/site.module.css";
 
-const title = "Download PyLake Desktop for Windows | PyLake";
-const description = "Download PyLake Desktop, an offline-first data engineering workspace for SQL, local analytics, datasets, and lakehouse workflows on Windows.";
+const title = "PyLake Desktop for Windows | PyLake";
+const description = "Open CSV and Parquet files on your Windows PC and query them with DuckDB SQL, offline. PyLake Desktop is a development preview.";
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -17,10 +18,10 @@ export const metadata: Metadata = {
 
 export default async function DesktopPage() {
   const feed = await getDesktopReleases();
-  return <div className={landing.site}>
-    <a className={landing.skip} href="#main">Skip to content</a>
-    <PublicNav />
+  return <div className={site.site}>
+    <a className="app-skip" href="#main">Skip to content</a>
+    <SiteNav />
     <main id="main" tabIndex={-1}><DesktopProduct feed={feed} /></main>
-    <PublicFooter />
+    <SiteFooter />
   </div>;
 }

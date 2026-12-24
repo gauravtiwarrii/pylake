@@ -66,3 +66,6 @@ export type Catalog = {
 export const root = "/api/v1/academy";
 export const courses = "/academy/courses/";
 export const intro = "introduction-to-data-engineering";
+const minor = new Set(["a", "and", "for", "from", "in", "of", "the", "to", "with"]);
+/** Course addresses are their titles, so a page can name what it is loading before the course arrives. */
+export const titleFromSlug = (slug: string) => slug.split("-").map((word, index) => index && minor.has(word) ? word : word.slice(0, 1).toUpperCase() + word.slice(1)).join(" ");

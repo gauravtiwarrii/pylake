@@ -216,7 +216,7 @@ def ask(workspace_id: UUID, payload: AskRequest, db: Session = Depends(get_db), 
         citations.append(citation("dataset", resolved_version.id, f"{logical} version {resolved_version.version_number}"))
     rows = result["rows"][:settings.ask_max_rows]
     cols = result["columns"]
-    summary = deterministic_summary or f"Executed a validated read-only query against {table.name}; returned {result['returned_rows']} row(s)."
+    summary = deterministic_summary or f"Ran a read-only query on {table.name}. It returned {result['returned_rows']} {'row' if result['returned_rows'] == 1 else 'rows'}."
     if len(rows) == 1 and len(cols) == 1:
         summary += f" Result: {next(iter(rows[0].values()), 'no value')}."
     total_count = None

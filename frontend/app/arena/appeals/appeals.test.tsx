@@ -22,11 +22,11 @@ it("files an appeal from an owner-scoped graded submission", async () => {
     return { error: "Unexpected", status: 500 };
   });
   render(<ArenaAppealsPage />);
-  expect(await screen.findByText("No assessment appeals filed.")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Graded submission"), { target: { value: submission.id } });
-  fireEvent.change(screen.getByLabelText("Explain the grading concern"), { target: { value: appeal.reason } });
+  expect(await screen.findByText("You have not filed any appeals.")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: /Graded submission/ }), { target: { value: submission.id } });
+  fireEvent.change(screen.getByRole("textbox", { name: /What looks wrong/ }), { target: { value: appeal.reason } });
   fireEvent.click(screen.getByRole("button", { name: "File appeal" }));
-  expect(await screen.findByText(/Assessment appeal filed/)).toBeInTheDocument();
+  expect(await screen.findByText(/Appeal filed\./)).toBeInTheDocument();
   expect(screen.getByText(appeal.reason)).toBeInTheDocument();
   expect(screen.queryByText("Forbidden")).not.toBeInTheDocument();
   expect(vi.mocked(api)).toHaveBeenCalledWith("/api/v1/arena/appeals", {
@@ -44,10 +44,10 @@ it("lets an independent reviewer record a decision without changing the grade", 
     return { error: "Unexpected", status: 500 };
   });
   render(<ArenaAppealsPage />);
-  expect(await screen.findByText("Independent review queue")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Appeal to review"), { target: { value: appeal.id } });
-  fireEvent.change(screen.getByLabelText("Appeal decision"), { target: { value: "UPHELD" } });
-  fireEvent.change(screen.getByLabelText("Review rationale"), { target: { value: "The rubric requires a separate remediation review." } });
+  expect(await screen.findByText("Review queue")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: /Appeal to review/ }), { target: { value: appeal.id } });
+  fireEvent.change(screen.getByRole("combobox", { name: /Appeal decision/ }), { target: { value: "UPHELD" } });
+  fireEvent.change(screen.getByRole("textbox", { name: /Review rationale/ }), { target: { value: "The rubric requires a separate remediation review." } });
   fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
   await waitFor(() => expect(screen.getByText(/Decision recorded/)).toBeInTheDocument());
   expect(vi.mocked(api)).toHaveBeenCalledWith("/api/v1/arena/appeals/appeal-1/decision", {
@@ -59,5 +59,6 @@ it("does not show fabricated appeals after a failed load", async () => {
   vi.mocked(api).mockResolvedValue({ error: "Unavailable", status: 503 });
   render(<ArenaAppealsPage />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Unavailable");
-  expect(screen.getByText("No assessment appeals filed.")).toBeInTheDocument();
+  expect(screen.getByText("You have not filed any appeals.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "File appeal" })).not.toBeInTheDocument();
 });

@@ -43,8 +43,8 @@ export function WorkspaceProfile({ children }: { children: React.ReactNode }) {
     };
   }, [getToken, isLoaded, isSignedIn]);
 
-  if (error) return <main role="alert">{error}</main>;
-  if (!user) return <main className="obs-loading" role="status">Loading workspace profile…</main>;
+  if (error) return <main className="app-loading"><div role="alert"><h1>Your profile did not load</h1><p>{error}</p></div><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></main>;
+  if (!user) return <main className="app-loading" role="status">Loading workspace profile…</main>;
   return <ProfileContext.Provider value={user}>{children}</ProfileContext.Provider>;
 }
 

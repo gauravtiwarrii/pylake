@@ -47,8 +47,10 @@ def test_registered_screens_are_published_and_annotated():
         assert shot["lesson"] in {lesson["slug"] for lesson in COURSES[shot["course"]]["lessons"]}
         assert shot["alt"] and shot["title"] and shot["route"] and shot["version"] > 0
         assert shot["src"].startswith("/academy/ingestion/") and ".." not in shot["src"]
-        image = FRONTEND / "public" / shot["src"].lstrip("/")
-        assert image.read_bytes().startswith(b"\xff\xd8")
+        assert "{theme}" in shot["src"]
+        for theme in ("dark", "light"):
+            image = FRONTEND / "public" / shot["src"].replace("{theme}", theme).lstrip("/")
+            assert image.read_bytes().startswith(b"\xff\xd8")
         assert shot["marks"]
         for mark in shot["marks"]:
             assert mark["label"] and mark["width"] > 0 and mark["height"] > 0
