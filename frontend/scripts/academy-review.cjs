@@ -1,6 +1,9 @@
-/* Run against a disposable, migrated local API, native worker and production UI. */
+/*
+ * Run against a disposable, migrated local API, native worker and production UI.
+ * Sign-in belongs to Clerk, so pass REVIEW_STATE: a Playwright storage-state file for a signed-in
+ * test learner who has not joined a course yet.
+ */
 const { chromium } = require("playwright-core");
-const { randomUUID } = require("node:crypto");
 const { mkdir, readFile } = require("node:fs/promises");
 const path = require("node:path");
 
@@ -11,10 +14,12 @@ async function main() {
     if (!["127.0.0.1", "localhost"].includes(new URL(origin).hostname))
       throw Error("Use a local review environment");
   }
+  if (!process.env.REVIEW_STATE) throw Error("Set REVIEW_STATE to the storage state of a signed-in test learner");
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const ctx = await browser.newContext({
       viewport: { width: 1400, height: 950 },
+      storageState: process.env.REVIEW_STATE,
     });
     await ctx.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
@@ -43,19 +48,9 @@ async function main() {
     await page.screenshot({
       path: path.join(screenshotDir, "academy-mobile.png"),
     });
-    await link("Explore learning paths →").click();
-    await link("1. Introduction to Data Engineering →").click();
-    await link("Create account").click();
-    const email = randomUUID() + "@example.com",
-      password = randomUUID();
-    await page.getByLabel("Full name").fill("Academy Learner");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await button("Create account").click();
-    await page.waitForURL("**/login");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await button("Sign in").click();
+    await page.getByRole("main").getByRole("link", { name: "Learning paths", exact: true }).click();
+    await page.waitForURL("**/academy/paths");
+    await page.getByRole("link", { name: /Introduction to Data Engineering/ }).click();
     await button("Enroll in course").click();
     await link("Resume learning").click();
     const lessonSlugs = ["engineering", "responsibilities", "roles", "representations", "batch-stream", "lifecycle", "stack", "architecture", "pylake", "first-pipeline"];
@@ -63,35 +58,31 @@ async function main() {
       await page.waitForURL("**/lessons/" + lessonSlugs[i]);
       await page.getByRole("radio").nth(answer).check();
       await button("Check answer").click();
-      await link("Continue →").click();
+      await link("Continue").click();
     }
-    await page
-      .getByLabel("SQL editor")
-      .fill(
-        "SELECT region, SUM(quantity*unit_price) AS revenue FROM (SELECT DISTINCT * FROM orders WHERE quantity>0) d GROUP BY region",
-      );
+    await page.locator(".monaco-editor").first().click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.insertText(
+      "SELECT region, SUM(quantity*unit_price) AS revenue FROM (SELECT DISTINCT * FROM orders WHERE quantity>0) d GROUP BY region",
+    );
     await button("Run SQL").click();
     await page.getByText("Query finished.", { exact: true }).waitFor();
     await button("Submit SQL").click();
     await button("Build and run pipeline").click();
-    await link("Open workspace pipeline ↗").waitFor();
-    const deadline = Date.now() + 90000;
-    while (!(await page.getByText("SUCCEEDED", { exact: true }).isVisible())) {
-      if (Date.now() > deadline) throw Error("Worker did not finish");
-      await page.waitForTimeout(750);
-      await button("Check or retry run").click();
-    }
+    await link("Open workspace pipeline").waitFor();
+    await page.getByRole("region", { name: "Publish the Gold table" }).getByText("Successful", { exact: true }).waitFor({ timeout: 90000 });
     await button("Verify published output").click();
-    await link("Continue to assessment →").waitFor();
+    await link("Continue to assessment").waitFor();
     await page.setViewportSize({ width: 1400, height: 950 });
     await page.screenshot({
       path: path.join(screenshotDir, "verified-lab.png"),
       fullPage: true,
     });
-    await link("Continue to assessment →").click();
+    await link("Continue to assessment").click();
     for (const [index, answer] of [1, 2, 0, 1, 2].entries()) {
       await page
         .getByRole("group")
+        .filter({ has: page.getByRole("radio") })
         .nth(index)
         .getByRole("radio")
         .nth(answer)
@@ -112,7 +103,7 @@ async function main() {
     await page
       .getByRole("checkbox", { name: /Allow public verification/ })
       .click();
-    const verification = await link("Public verification page →").getAttribute(
+    const verification = await link("Public verification page").getAttribute(
       "href",
     );
     const verifier = await browser.newContext();
@@ -126,7 +117,7 @@ async function main() {
     const guest = await verifier.newPage();
     await guest.goto(site + verification);
     await guest.getByRole("heading", { name: "Valid", exact: true }).waitFor();
-    await link("Next course · Reconciling Order Counts →").click();
+    await link("Next course: Reconciling Order Counts").click();
     await button("Enroll in course").click();
     await page.reload();
     await link("Resume learning").click();
@@ -136,7 +127,7 @@ async function main() {
     await page.goto(site + "/docs/api");
     await page.getByText("Start Lab", { exact: true }).waitFor();
     console.log(
-      "Passed public discovery, mobile layout, signup, login, ten lesson checks, SQL, worker output, assessment, PDF, public verification, next-course persistence and API reference.",
+      "Passed public discovery, mobile layout, enrollment, ten lesson checks, SQL, worker output, assessment, PDF, public verification, next-course persistence and API reference.",
     );
   } finally {
     await browser.close();

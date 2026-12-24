@@ -4,37 +4,32 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
-import styles from "../../../experience.module.css";
-
-type PublicPassport = { display_name: string; basis: string; scope: string; verified_mission_count: number;
-  expires_at: string; skill_coverage: { category: string; verified_missions: number; available_missions: number }[];
-  evidence: { mission_slug: string; title: string; mission_version: number; skill_category: string; score: number; assisted: boolean }[] };
+import { formatDate } from "@/lib/format";
+import { EmptyState, SkeletonRows } from "@/components/ui/feedback";
+import { Link2Off } from "lucide-react";
+import { PassportRecord, type PassportData } from "../../record";
+import s from "../../../arena.module.css";
 
 export default function PublicPassportPage() {
   const { token } = useParams<{ token: string }>();
-  const [passport, setPassport] = useState<PublicPassport | null>(null);
+  const [passport, setPassport] = useState<PassportData & { expires_at: string } | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
     const timer = window.setTimeout(async () => {
-      const result = await api<PublicPassport>(`/api/v1/arena/passport/public/${encodeURIComponent(token)}`);
-      if (cancelled) return;
+      const result = await api<PassportData & { expires_at: string }>(`/api/v1/arena/passport/public/${encodeURIComponent(token)}`);
+      if (!active) return;
       setPassport(result.data ?? null);
       setError(result.error ?? "");
-      setLoading(false);
     }, 0);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => { active = false; window.clearTimeout(timer); };
   }, [token]);
-  return <main className={styles.page}>
-    <nav className={styles.nav}><Link href="/">PyLake</Link><Link href="/arena">Engineering Arena</Link></nav>
-    <header><p className={styles.eyebrow}>SHARED ENGINEERING PASSPORT</p><h1>{passport?.display_name ?? "Engineering Passport"}</h1></header>
-    {loading && <p role="status">Loading shared Passport…</p>}
-    {error && <p role="alert" className={styles.alert}>{error}</p>}
-    {passport && <>
-      <section className={styles.card}><h2>{passport.verified_mission_count} verified {passport.verified_mission_count === 1 ? "mission" : "missions"}</h2><p>{passport.basis}</p><p className={styles.muted}>{passport.scope}</p><p className={styles.badge}>Share expires {new Date(passport.expires_at).toLocaleDateString()}</p></section>
-      <section className={styles.card}><h2>Skill coverage</h2>{passport.skill_coverage.map(item => <div className={styles.row} key={item.category}><strong>{item.category}</strong><span>{item.verified_missions} / {item.available_missions} missions</span></div>)}</section>
-      <section className={styles.card}><h2>Verified mission evidence</h2>{passport.evidence.length ? passport.evidence.map(item => <div className={styles.row} key={item.mission_slug}><div><strong>{item.title}</strong><small>{item.skill_category} · version {item.mission_version} · {item.assisted ? "assisted" : "independent"}</small></div><span>{item.score}%</span></div>) : <p>No verified missions yet.</p>}</section>
-    </>}
+  return <main className={`page ${s.narrow}`}>
+    <h1 className="page-title">Engineering Passport</h1>
+    <p className="page-desc">Data engineering missions this person has passed on PyLake. Each one is checked automatically against protected test cases.</p>
+    <div className={s.shared}>
+      {error ? <div role="alert"><EmptyState icon={Link2Off} title="This Passport is not available" action={<Link href="/" className="btn">About PyLake</Link>}>{error} The link may have expired, or its owner may have revoked it.</EmptyState></div>
+        : !passport ? <SkeletonRows rows={5} label="Loading the shared Passport" /> : <PassportRecord passport={passport} aside={<span className="muted">Shared until {formatDate(passport.expires_at)}</span>} />}
+    </div>
   </main>;
 }

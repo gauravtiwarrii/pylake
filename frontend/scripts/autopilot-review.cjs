@@ -46,10 +46,10 @@ async function main() {
     });
     await page.goto(site + prefix + "/autopilot");
     await page.getByRole("button", { name: new RegExp(goal) }).click();
-    await page.getByRole("button", { name: "Preview plan" }).click();
+    await page.getByRole("button", { name: "Preview changes" }).click();
     await page.getByRole("button", { name: "Approve plan" }).click();
-    await page.getByRole("button", { name: /Execute approved plan|Queue approved workflow/ }).click();
-    await page.getByRole("heading", { name: "Worker run · SUCCEEDED" }).waitFor({ timeout: 90000 });
+    await page.getByRole("button", { name: /Run approved plan|Queue approved workflow/ }).click();
+    await page.getByRole("region", { name: "Execution report" }).getByText("Successful", { exact: true }).first().waitFor({ timeout: 90000 });
     await page.getByRole("link", {name: "View dataset"}).last().waitFor();
     const dir = path.resolve(__dirname, "../../docs/autopilot");
     await fs.mkdir(dir, { recursive: true });

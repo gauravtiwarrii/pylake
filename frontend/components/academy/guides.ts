@@ -5,7 +5,7 @@ export const guides = [
     summary: "Upload the Academy fixture, inspect field types and identify the source used by the receiving lab.",
     sections: [
       ["Create the receiving workspace", "Enroll in Receiving Retail Orders. Select Create receiving workspace in the lesson or lab. Open Data Explorer takes you to the dedicated course workspace. Download orders.csv and keep its filename."],
-      ["Inspect the receipt", "Choose Upload dataset, browse to the downloaded file and submit. Select the completed dataset. Overview contains its metadata and original download. Preview shows a bounded sample. Schema lists the observed field names, types and nullability."],
+      ["Inspect the receipt", "Choose Upload dataset, select the downloaded file and submit it. Open the finished dataset. Preview shows a sample of its rows. Columns lists the observed field names, types and nullability. Details holds its metadata."],
       ["Source selection", "When you build the pipeline, the lab checks the latest completed orders.csv uploaded by your account in the assigned workspace. The four headers and the five supplied rows must match, including the repeat and the missing field. The worker consumes that dataset. Reupload a fresh copy in the course workspace if source validation fails."],
       ["Expected report", "Grouping all deliveries gives East three delivered and three measured quantities, and West two delivered and one measured. Gold should contain East with zero missing quantities and West with one. Verify the stored result after the worker succeeds."],
     ],
@@ -59,15 +59,15 @@ export const guides = [
       ],
       [
         "Queue the work",
-        "After SQL passes, choose Build and run pipeline. PyLake provisions a private course workspace and a Bronze orders dataset, then queues a source and materialization step. Open workspace pipeline to inspect the graph, step status and run history.",
+        "After SQL passes, choose Build and run pipeline. PyLake provisions a private course workspace and a Bronze orders dataset, then queues a source and materialization step. Choose Open workspace pipeline to inspect the graph, step status and run history.",
       ],
       [
         "Verify the file",
-        "Choose Check or retry run to refresh. When the worker reports SUCCEEDED, select Verify published output. The grader opens the resulting Gold Parquet version and compares its keyed values. An accepted or queued run alone earns no lab credit.",
+        "The run status refreshes on its own. When the run is successful, select Verify published output. The grader opens the resulting Gold Parquet version and compares its keyed values. An accepted or queued run alone earns no lab credit.",
       ],
       [
         "Diagnose a queued run",
-        "A queued job needs a PyLake worker connected to the same application database and storage as the API. Start the worker following the repository setup instructions, then refresh the run status. Inspect failed step details in the workspace before retrying.",
+        "A queued job needs a PyLake worker connected to the same application database and storage as the API. Start the worker following the repository setup instructions. The run then starts without another request. Inspect failed step details in the workspace before retrying.",
       ],
     ],
   },

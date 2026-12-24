@@ -1,22 +1,23 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { LearningFrame } from "@/components/academy/frame";
+import { ApiReference } from "@/components/academy/api-reference";
+import { GuidePage, GuideList } from "@/components/academy/documentation";
 import { guides } from "@/components/academy/guides";
-import { Documentation } from "@/components/academy/documentation";
 
-export default async function DocsPage({
-  params,
-}: {
-  params: Promise<{ slug?: string[] }>;
-}) {
+type Props = { params: Promise<{ slug?: string[] }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug = [] } = await params;
-  if (
-    slug.length > 1 ||
-    (slug[0] && slug[0] !== "api" && !guides.some((g) => g.slug === slug[0]))
-  )
-    notFound();
-  return (
-    <LearningFrame>
-      <Documentation slug={slug[0]} />
-    </LearningFrame>
-  );
+  const guide = guides.find((item) => item.slug === slug[0]);
+  return guide ? { title: guide.title, description: guide.summary } : slug[0] === "api" ? { title: "API reference" } : {};
+}
+
+export default async function DocsPage({ params }: Props) {
+  const { slug = [] } = await params;
+  if (slug.length > 1) notFound();
+  if (!slug[0]) return <GuideList />;
+  if (slug[0] === "api") return <ApiReference />;
+  const guide = guides.find((item) => item.slug === slug[0]);
+  if (!guide) notFound();
+  return <GuidePage slug={guide.slug} />;
 }

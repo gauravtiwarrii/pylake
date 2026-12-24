@@ -45,11 +45,12 @@ it("shows review and publication states from persisted drafts", async () => {
   });
   render(<ArenaAuthoringPage />);
   fireEvent.click(await screen.findByRole("button", { name: /verified-sql/ }));
-  expect(screen.getAllByText("APPROVED · revision 1")).toHaveLength(2);
+  await waitFor(() => expect(screen.getAllByText("Approved")).toHaveLength(2));
+  expect(screen.getByText("Revision 1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Publish reviewed version" }));
   expect(await screen.findByText("Version 2 published.")).toBeInTheDocument();
-  expect(screen.getByText("PUBLISHED · revision 1")).toBeInTheDocument();
+  expect(screen.getByText("Published")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Published versions" }));
-  expect(await screen.findByText("Published versions · active v2")).toBeInTheDocument();
+  expect(await screen.findByText("New attempts use version 2")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Active" })).toBeDisabled();
 });

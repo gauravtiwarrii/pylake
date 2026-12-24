@@ -1,0 +1,22 @@
+.scroll { overflow: auto; background-color: var(--canvas); background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px); background-size: 18px 18px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.scroll:focus-visible { outline-offset: -2px; }
+.canvas { --control-line: var(--border-control); position: relative; margin: 0 auto; }
+.canvas > svg { position: absolute; inset: 0; }
+.canvas > svg > path { fill: none; stroke: var(--control-line); stroke-width: 1.5; }
+.canvas > svg > path[data-look="dashed"] { stroke-dasharray: 6 5; }
+.canvas > svg > path[data-look="dotted"] { stroke-dasharray: 1.5 5; stroke-linecap: round; }
+.canvas ul { margin: 0; padding: 0; list-style: none; }
+.canvas li { --tint: var(--muted); position: absolute; }
+.canvas li[data-layer="bronze"] { --tint: var(--layer-bronze); }
+.canvas li[data-layer="silver"] { --tint: var(--layer-silver); }
+.canvas li[data-layer="gold"] { --tint: var(--layer-gold); }
+.canvas li[data-kind="query"], .canvas li[data-kind="pipeline"] { --tint: var(--accent-strong); }
+.canvas li > * { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 12px; border: 1px solid var(--border-strong); border-left: 3px solid var(--tint); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-soft); color: var(--foreground); }
+.canvas li > a:hover { border-color: var(--tint); background: var(--surface-raised); }
+.canvas li[data-current] > * { border-color: var(--accent); border-left-color: var(--tint); background: var(--accent-soft); }
+.canvas li svg { flex: none; color: var(--tint); }
+.canvas li span { min-width: 0; }
+.canvas li strong, .canvas li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas li strong { font-size: var(--type-label); font-weight: 500; }
+.canvas li small { color: var(--muted); font-size: var(--type-micro); }
+.label { position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: var(--radius-xs); background: var(--canvas); color: var(--muted); font-size: var(--type-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

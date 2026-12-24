@@ -2,11 +2,8 @@
 
 import { SignIn } from "@clerk/nextjs";
 import { afterLogin } from "@/components/auth-provider";
+import { AuthFallback, AuthFrame, clerkAppearance } from "@/components/site/auth-frame";
 
 export default function SignInPage() {
-  return (
-    <main className="grid min-h-screen place-items-center px-6">
-      <SignIn routing="hash" fallbackRedirectUrl={afterLogin()} />
-    </main>
-  );
+  return <AuthFrame><SignIn routing="hash" fallbackRedirectUrl={afterLogin()} appearance={clerkAppearance} fallback={<AuthFallback />} /></AuthFrame>;
 }

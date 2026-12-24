@@ -1,30 +1,33 @@
-type MarkProps = { size?: number; className?: string; label?: string };
-type WordmarkProps = { theme?: "dark" | "light"; className?: string };
+import { useId } from "react";
 
+type MarkProps = { size?: number; className?: string; label?: string };
+
+/** The PyLake mark: a P standing in water. Drawn to match app/icon.svg. */
 export function PyLakeIcon({ size = 32, className, label }: MarkProps) {
+  const gradient = useId();
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className}
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className={className}
       role={label ? "img" : undefined} aria-hidden={label ? undefined : true} aria-label={label}>
-      <path d="M20 2 37 13 20 38 3 13Z" fill="#5F548B" />
-      <path d="m20 2 5 11H3Z" fill="#D4CFFC" />
-      <path d="m20 2 17 11H25Z" fill="#9082C3" />
-      <path d="m3 13 12 2 5 23Z" fill="#8276BB" />
-      <path d="m15 15 10-2-5 25Z" fill="#B5A7F3" />
-      <path d="m25 13 12 0-17 25Z" fill="#51456F" />
-      <path d="m3 13 12 2L20 2" stroke="#F2EEFF" strokeOpacity=".62" strokeWidth=".65" />
+      <defs>
+        <linearGradient id={gradient} x1="7" x2="56" y1="8" y2="56" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#12C8ED" /><stop offset=".48" stopColor="#168BFF" /><stop offset="1" stopColor="#773BFF" />
+        </linearGradient>
+      </defs>
+      <path d="M12 52V11h22a15 15 0 1 1 0 30H18" stroke={`url(#${gradient})`} strokeLinecap="round" strokeLinejoin="round" strokeWidth="8" />
+      <path d="M9 46c7-8 14-9 22-5s15 3 24-4M9 55c7-7 14-8 22-4s15 2 24-4" stroke={`url(#${gradient})`} strokeLinecap="round" strokeWidth="4" />
     </svg>
   );
 }
 
-export function PyLakeWordmark({ className }: WordmarkProps) {
-  return <span aria-hidden="true" className={`font-semibold tracking-[-0.055em] ${className ?? ""}`}>PyLake</span>;
+export function PyLakeWordmark({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={className} style={{ fontWeight: 620, letterSpacing: "-0.04em" }}>PyLake</span>;
 }
 
-export function PyLakeLogo({ size = 32, className }: WordmarkProps & MarkProps) {
+export function PyLakeLogo({ size = 28, className }: MarkProps) {
   return (
-    <span role="img" aria-label="PyLake" className={`inline-flex items-center gap-2 ${className ?? ""}`}>
+    <span role="img" aria-label="PyLake" className={`inline-flex items-center gap-2 ${className ?? ""}`} style={{ fontSize: Math.round(size * 0.62) }}>
       <PyLakeIcon size={size} />
-      <PyLakeWordmark className="text-[1.22rem]" />
+      <PyLakeWordmark />
     </span>
   );
 }

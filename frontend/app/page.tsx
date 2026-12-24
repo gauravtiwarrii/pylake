@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import PublicLanding from "@/components/public-landing";
+import Landing from "@/components/site/landing";
 
 export const metadata: Metadata = {
-  title: "PyLake — Build. Analyze. Innovate.",
-  description:
-    "Unify data engineering, lakehouse analytics and optional AI-powered intelligence in one platform built for the next generation of data teams.",
+  title: { absolute: "PyLake: from raw data to intelligence" },
+  description: "Build pipelines, query datasets, manage your lakehouse and learn data engineering in one open-source workspace.",
+  alternates: { canonical: "https://pylake.hellogaurav.me/" },
 };
 
 export default function HomePage() {
-  return <PublicLanding />;
+  return <Landing />;
 }

@@ -1,0 +1,190 @@
+/*
+ * PyLake design tokens.
+ *
+ * Colour has a job here, not a mood:
+ *   blue    what you can act on      --primary, --accent
+ *   cyan    data that is moving      --cyan
+ *   violet  something AI produced    --violet
+ *   bronze / silver / gold           lakehouse layers, and nothing else
+ *
+ * Surfaces get lighter as they come toward the reader, like depth in water:
+ *   background -> surface -> raised -> hover.
+ * Every text token meets WCAG AA (4.5:1) on all four; --border-control meets 3:1.
+ */
+:root {
+  color-scheme: dark;
+
+  --background: #070a10;
+  --canvas: #070a10;
+  --canvas-dot: #1b2536;
+  --surface: #0b1019;
+  --surface-raised: #101722;
+  --surface-hover: #151e2d;
+  --surface-sunken: #05070c;
+
+  --foreground: #f1f5f9;
+  --secondary: #c2cddd;
+  --muted: #94a3b8;
+  --quiet: #8393ab;
+
+  --border: #1a2433;
+  --border-strong: #2a374b;
+  --border-control: #54657f;
+
+  --primary: #2563eb;
+  --primary-hover: #2f6bf0;
+  --primary-foreground: #ffffff;
+  --accent: #3b82f6;
+  --accent-strong: #7ab0ff;
+  --accent-foreground: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 42%, var(--border));
+
+  --cyan: #22d3ee;
+  --cyan-soft: color-mix(in srgb, var(--cyan) 10%, var(--surface));
+  --violet: #8b5cf6;
+  --violet-strong: #b4a0fc;
+  --violet-soft: color-mix(in srgb, var(--violet) 13%, var(--surface));
+  --violet-line: color-mix(in srgb, var(--violet) 42%, var(--border));
+
+  --success: #34d399;
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --warning: #fbbf24;
+  --warning-soft: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --danger: #f87171;
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --danger-fill: #b4232a;
+
+  --layer-bronze: #dd9c66;
+  --layer-silver: #afc1d9;
+  --layer-gold: #ebc463;
+
+  --focus: #7ab0ff;
+  --chart-1: #3b82f6;
+  --chart-2: #0c9f94;
+  --chart-3: #9b74f7;
+  --chart-grid: var(--border);
+
+  --code-keyword: #7ab0ff;
+  --code-string: #7ee0b8;
+  --code-number: #ebc463;
+  --code-function: #b4a0fc;
+  --code-comment: #8393ab;
+
+  --shadow-soft: 0 1px 2px #0006;
+  --shadow-raised: 0 8px 24px -12px #000a;
+  --shadow-overlay: 0 24px 64px -16px #000c, 0 4px 16px #0006;
+
+  /* Type */
+  --font-ui: var(--font-geist-sans), Inter, "Segoe UI", system-ui, sans-serif;
+  --font-code: var(--font-geist-mono), "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --type-micro: 0.75rem;
+  --type-label: 0.8125rem;
+  --type-body: 0.875rem;
+  --type-reading: 1.0625rem;
+  --type-section: 1rem;
+  --type-title: 1.5rem;
+  --type-display: clamp(2.75rem, 6.4vw, 5.25rem);
+
+  /* Spacing: 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --spring: cubic-bezier(0.2, 0.95, 0.32, 1.1);
+  --press: 120ms;
+  --micro: 140ms;
+  --dropdown: 170ms;
+  --modal: 210ms;
+  --sidebar: 220ms;
+  --standard: 220ms;
+  --page: 240ms;
+  --panel: 300ms;
+  --complex: 420ms;
+  --cinematic: 640ms;
+
+  /* Stacking */
+  --layer-sticky: 10;
+  --layer-bar: 20;
+  --layer-nav: 30;
+  --layer-panel: 45;
+  --layer-dropdown: 50;
+  --layer-toast: 70;
+  --layer-skip: 100;
+
+  /* Shell */
+  --rail-size: 236px;
+  --bar-height: 52px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f8fafc;
+  --canvas: #ffffff;
+  --canvas-dot: #d3dbe6;
+  --surface: #ffffff;
+  --surface-raised: #f1f5f9;
+  --surface-hover: #e7edf5;
+  --surface-sunken: #f1f5f9;
+
+  --foreground: #0f172a;
+  --secondary: #334155;
+  --muted: #475569;
+  --quiet: #56657a;
+
+  --border: #dfe6ef;
+  --border-strong: #c3cedc;
+  --border-control: #7c8ba1;
+
+  --primary-hover: #1d4ed8;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--surface));
+
+  --cyan: #0b6b80;
+  --violet: #6d3fe0;
+  --violet-strong: #5b2fc9;
+  --violet-soft: color-mix(in srgb, var(--violet) 7%, var(--surface));
+
+  --success: #04704f;
+  --warning: #8a4e00;
+  --danger: #b4232a;
+  --success-soft: color-mix(in srgb, var(--success) 7%, var(--surface));
+  --warning-soft: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 6%, var(--surface));
+
+  --layer-bronze: #8c4c1f;
+  --layer-silver: #4a6079;
+  --layer-gold: #735300;
+
+  --focus: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #0b8aa3;
+  --chart-3: #7c4df0;
+
+  --code-keyword: #1d4ed8;
+  --code-string: #04704f;
+  --code-number: #8a4e00;
+  --code-function: #5b2fc9;
+  --code-comment: #56657a;
+
+  --shadow-soft: 0 1px 2px #0f172a0d;
+  --shadow-raised: 0 8px 24px -14px #0f172a33;
+  --shadow-overlay: 0 24px 64px -20px #0f172a3d, 0 2px 8px #0f172a14;
+}

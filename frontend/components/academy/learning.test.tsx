@@ -6,6 +6,7 @@ import { Verification } from "./verification";
 import { CompletenessDiagram, FieldGuide } from "./field-guide";
 
 import { Player } from "./player";
+import { titleFromSlug } from "./types";
 
 const session = vi.hoisted(() => ({ user: { id: "learner-a" } as { id: string } | null, isLoaded: true }));
 vi.mock("@clerk/nextjs", () => ({ useUser: () => session }));
@@ -18,6 +19,11 @@ beforeEach(() => {
   window.sessionStorage.clear();
   vi.clearAllMocks();
 });
+it("names a course from its address while it loads", () => {
+  expect(titleFromSlug("introduction-to-data-engineering")).toBe("Introduction to Data Engineering");
+  expect(titleFromSlug("receiving-retail-orders")).toBe("Receiving Retail Orders");
+});
+
 it("keeps recorded zeroes distinct from missing deliveries", () => {
   render(<CompletenessDiagram />);
   fireEvent.click(screen.getByLabelText("Replay the incomplete order"));

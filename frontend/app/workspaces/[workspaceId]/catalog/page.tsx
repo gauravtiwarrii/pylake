@@ -1,214 +1,91 @@
 "use client";
 
-import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, Database, Search, Table2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { plural } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { useAIPageContext } from "@/components/ai-page-context";
-import { TrustBadge } from "@/components/trust/TrustBadge";
+import { AssetDetail, type Asset, type AssetTab } from "@/components/catalog/asset-detail";
+import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
+import { LayerGlyph, PageHeader } from "@/components/ui/page-header";
 
-type Asset = {
-  id: string;
-  asset_type: "DATASET" | "TABLE";
-  name: string;
-  description: string | null;
-  owner_id: string | null;
-  tags_json: string[];
-  format: string | null;
-  layer: string | null;
-  created_at: string;
-  updated_at: string;
-};
+type Query = { search?: string | string[]; asset?: string | string[] };
+const first = (value?: string | string[]) => Array.isArray(value) ? value[0] : value;
 
-type Schema = {
-  columns: { name: string; data_type: string | null; description: string | null; business_name: string | null; glossary_term: string | null }[];
-  history: { id: string; version_id: string | null; schema: Record<string, unknown>; created_at: string }[];
-};
-
-type Profile = {
-  row_count: number | null;
-  column_count: number | null;
-  statistics: Record<string, { data_type: string; null_count: number; null_percentage: number; distinct_count: number; minimum?: unknown; maximum?: unknown; mean?: unknown }>;
-  uncomputed: string[];
-};
-
-type Lineage = {
-  nodes: { id: string; type: string; name: string; layer?: string; asset_type?: string; deleted?: boolean }[];
-  edges: { id: string; source_asset_id: string | null; target_asset_id: string | null; relation_type: string; source_type: string; target_type: string; execution_status: string | null }[];
-};
-
-export default function CatalogPage({ params }: { params: Promise<{ workspaceId: string }> }) {
+export default function CatalogPage({ params, searchParams }: { params: Promise<{ workspaceId: string }>; searchParams: Promise<Query> }) {
   const { workspaceId } = use(params);
+  const query = use(searchParams);
+  const router = useRouter();
   const { user } = useAuth();
-  const [assets, setAssets] = useState<Asset[]>([]);
-  const [selected, setSelected] = useState<Asset | null>(null);
-  const [schema, setSchema] = useState<Schema | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [lineage, setLineage] = useState<Lineage | null>(null);
-  const [search, setSearch] = useState("");
+  const [assets, setAssets] = useState<Asset[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [linked, setLinked] = useState<Asset | null>(null);
+  const [search, setSearch] = useState(first(query.search) ?? "");
   const [layer, setLayer] = useState("");
+  const [kind, setKind] = useState("");
+  const [tab, setTab] = useState<AssetTab>("columns");
+  const [role, setRole] = useState("");
   const [error, setError] = useState("");
-  const [trustScores, setTrustScores] = useState<Record<string, number | null>>({});
-  useAIPageContext({
-    page_type: "catalog",
-    catalog_asset_id: selected?.id,
-    active_view: selected ? "asset" : "catalog",
-  });
+  const [scores, setScores] = useState<Record<string, number | null>>({});
+  const base = `/api/v1/workspaces/${workspaceId}`;
+  const wanted = first(query.asset);
+  const selected = wanted ? assets?.find((asset) => asset.id === wanted) ?? (linked?.id === wanted ? linked : undefined) : assets?.[0];
+  const canEdit = ["OWNER", "ADMIN", "EDITOR"].includes(role);
+  useAIPageContext({ page_type: "catalog", catalog_asset_id: selected?.id, active_view: selected ? "asset" : "catalog" });
 
   const load = useCallback(async () => {
-    const query = new URLSearchParams({ page: "1", page_size: "100" });
-    if (search) query.set("search", search);
-    if (layer) query.set("layer", layer);
-    const [response, trust] = await Promise.all([api<{ items: Asset[] }>(`/api/v1/workspaces/${workspaceId}/catalog?${query}`), api<{items:{asset_id:string;overall_score:number|null}[]}>(`/api/v1/workspaces/${workspaceId}/trust/summary?limit=100`)]);
-    if (response.error) setError(response.error);
-    else setAssets(response.data?.items ?? []);
-    if (trust.data) setTrustScores(Object.fromEntries(trust.data.items.map(item => [item.asset_id, item.overall_score])));
-  }, [workspaceId, search, layer]);
-
+    const filters = new URLSearchParams({ page: "1", page_size: "100" });
+    if (search) filters.set("search", search);
+    if (layer) filters.set("layer", layer);
+    if (kind) filters.set("asset_type", kind);
+    const [found, trust] = await Promise.all([api<{ items: Asset[]; total: number }>(`${base}/catalog?${filters}`), api<{ items: { asset_id: string; overall_score: number | null }[] }>(`${base}/trust/summary?limit=100`)]);
+    setError(found.error ?? "");
+    if (found.data) { setAssets(found.data.items); setTotal(found.data.total); }
+    if (trust.data) setScores(Object.fromEntries(trust.data.items.map((item) => [item.asset_id, item.overall_score])));
+  }, [base, search, layer, kind]);
   useEffect(() => {
     if (!user) return;
-    const timeout = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timeout);
-  }, [load, user]);
+    const timer = window.setTimeout(() => void load(), search ? 160 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, user, search]);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    void api<{ user_id: string; role: string }[]>(`${base}/members`).then((result) => { if (live) setRole(result.data?.find((member) => member.user_id === user.id)?.role ?? ""); });
+    return () => { live = false; };
+  }, [user, base]);
+  useEffect(() => {
+    // A linked asset can sit outside the current page or filter, so it is fetched on its own.
+    if (!user || !wanted) return;
+    let live = true;
+    void api<Asset>(`${base}/catalog/${encodeURIComponent(wanted)}`).then((result) => { if (live) setLinked(result.data ?? null); });
+    return () => { live = false; };
+  }, [user, base, wanted]);
 
-  const selectAsset = async (asset: Asset) => {
-    setSelected(asset);
-    setError("");
-    setSchema(null);
-    setProfile(null);
-    setLineage(null);
-    const [schemaResponse, profileResponse, lineageResponse] = await Promise.all([
-      api<Schema>(`/api/v1/workspaces/${workspaceId}/catalog/${asset.id}/schema`),
-      api<Profile>(`/api/v1/workspaces/${workspaceId}/catalog/${asset.id}/profile`),
-      api<Lineage>(`/api/v1/workspaces/${workspaceId}/catalog/${asset.id}/lineage?direction=both`),
-    ]);
-    if (schemaResponse.error) setError(schemaResponse.error);
-    else setSchema(schemaResponse.data ?? null);
-    if (profileResponse.error) setError(profileResponse.error);
-    else setProfile(profileResponse.data ?? null);
-    if (lineageResponse.error) setError(lineageResponse.error);
-    else setLineage(lineageResponse.data ?? null);
-  };
-
-  return (
-    <main className="min-h-[calc(100vh-64px)] px-4 py-6 md:px-7 lg:px-8">
-      <div className="mx-auto max-w-[1500px]">
-        <Link href={`/workspaces/${workspaceId}`} className="text-xs text-[var(--muted)] hover:text-[var(--accent)]">Workspace / Overview</Link>
-        <p className="mt-3 text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Discovery</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Data Catalog</h1>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <Metric label="Discoverable assets" value={assets.length} />
-          <Metric label="Silver" value={assets.filter((asset) => asset.layer === "SILVER").length} />
-          <Metric label="Gold" value={assets.filter((asset) => asset.layer === "GOLD").length} />
+  const filtered = !!(search || layer || kind);
+  return <main className="page">
+    <PageHeader title="Data Catalog" description="What each file and table contains, what its columns mean, and where the data came from." />
+    <div className="browse">
+      <section className="card browse-list" aria-label="Catalog assets">
+        <div className="browse-filter">
+          <div className="search"><Search size={14} aria-hidden /><input className="input" type="search" aria-label="Search catalog assets" placeholder="Search assets" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <div className="toolbar" style={{ gap: 8, flexWrap: "nowrap" }}>
+            <select className="input" aria-label="Filter by kind" value={kind} onChange={(event) => setKind(event.target.value)}><option value="">All kinds</option><option value="DATASET">Source files</option><option value="TABLE">Tables</option></select>
+            <select className="input" aria-label="Filter by layer" value={layer} onChange={(event) => setLayer(event.target.value)}><option value="">All layers</option><option value="BRONZE">Bronze</option><option value="SILVER">Silver</option><option value="GOLD">Gold</option></select></div>
         </div>
-
-        {error && <div className="mt-5 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--surface))] px-4 py-3 text-sm text-[var(--danger)]">{error}</div>}
-
-        <div className="mt-6 grid gap-3 md:grid-cols-[1fr_180px]">
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search catalog assets" className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--accent)]" />
-          <select value={layer} onChange={(event) => setLayer(event.target.value)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
-            <option value="">All layers</option>
-            <option value="BRONZE">Bronze</option>
-            <option value="SILVER">Silver</option>
-            <option value="GOLD">Gold</option>
-          </select>
-        </div>
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="space-y-3">
-            {assets.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted)]">No catalog assets discovered.</div>
-            ) : assets.map((asset) => (
-              <button key={asset.id} onClick={() => void selectAsset(asset)} aria-pressed={selected?.id === asset.id} className={`w-full rounded-xl border p-4 text-left transition-colors ${selected?.id === asset.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"}`}>
-                <p className="font-medium">{asset.name}</p>
-                <div className="mt-2"><TrustBadge score={trustScores[asset.id]} /></div>
-                <p className="mt-1 text-xs text-[var(--muted)]">{asset.asset_type} · {asset.layer ?? "UNKNOWN"} · {asset.format ?? "unknown"}</p>
-                {asset.tags_json.length > 0 && <p className="mt-3 text-xs text-[var(--muted)]">{asset.tags_json.join(", ")}</p>}
-              </button>
-            ))}
-          </div>
-
-          <section className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)]">
-            {!selected ? (
-              <p className="text-sm text-[var(--muted)]">Select a catalog asset to inspect its schema, profile and lineage.</p>
-            ) : (
-              <>
-                <h2 className="font-medium">{selected.name}</h2>
-                <p className="mt-1 text-sm text-[var(--muted)]">{selected.description || "No description"}</p>
-                {selected.tags_json.length > 0 && <p className="mt-3 text-xs text-[var(--muted)]">Tags: {selected.tags_json.join(", ")}</p>}
-                <div className="mt-3">
-                  <Link
-                    href={`/workspaces/${workspaceId}/impact?asset_id=${selected.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    aria-label={`Simulate a change to ${selected.name} in Impact Simulator`}
-                  >
-                    Simulate change →
-                  </Link>
-                </div>
-
-                {profile && (
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <Metric label="Rows" value={profile.row_count ?? "Unknown"} />
-                    <Metric label="Columns" value={profile.column_count ?? "Unknown"} />
-                    <Metric label="Profile state" value={profile.uncomputed.length ? "Partial" : "Computed"} />
-                    <Metric label="Version" value={profile.uncomputed.length ? "Unavailable" : "Current"} />
-                  </div>
-                )}
-
-                {schema && (
-                  <div className="mt-6">
-                    <h3 className="font-medium">Schema</h3>
-                    <div className="mt-3 overflow-auto">
-                      <table className="w-full min-w-[560px] text-left text-sm">
-                        <thead><tr className="border-b border-[var(--border-strong)] text-xs text-[var(--muted)]"><th className="px-3 py-2">Column</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Documentation</th></tr></thead>
-                        <tbody>{schema.columns.map((column) => (
-                          <tr key={column.name} className="border-b border-[var(--border)] transition-colors hover:bg-[var(--surface-raised)]"><td className="px-3 py-2">{column.name}</td><td className="px-3 py-2 text-[var(--muted)]">{column.data_type ?? "unknown"}</td><td className="px-3 py-2">{column.description || column.business_name || "—"}</td></tr>
-                        ))}</tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {profile?.statistics && (
-                  <div className="mt-6">
-                    <h3 className="font-medium">Column statistics</h3>
-                    <div className="mt-3 space-y-2">{Object.entries(profile.statistics).slice(0, 20).map(([name, stats]) => (
-                      <div key={name} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm">
-                        <span className="font-medium">{name}</span>
-                        <span className="ml-3 text-xs text-[var(--muted)]">{stats.data_type} · {stats.distinct_count} distinct · {stats.null_count} null</span>
-                      </div>
-                    ))}</div>
-                  </div>
-                )}
-
-                {lineage && (
-                  <div className="mt-6">
-                    <h3 className="font-medium">Lineage</h3>
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      {lineage.nodes.map((node) => (
-                        <div key={node.id} className={`rounded-lg border px-3 py-2 text-sm ${node.id === selected.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border)]"}`}>
-                          {node.deleted ? "Deleted asset" : node.name}
-                          {node.layer && <span className="ml-2 text-xs text-[var(--muted)]">{node.layer}</span>}
-                        </div>
-                      ))}
-                    </div>
-                    {lineage.edges.length > 0 && (
-                      <div className="mt-3 space-y-1 text-xs text-[var(--muted)]">
-                        {lineage.edges.map((edge) => <p key={edge.id}>{edge.source_type} → {edge.target_type}: {edge.relation_type}{edge.execution_status ? ` (${edge.execution_status})` : ""}</p>)}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        </div>
-      </div>
-    </main>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"><p className="text-xs text-[var(--muted)]">{label}</p><p className="mt-2 text-lg font-semibold">{value}</p></div>;
+        {error && !assets ? <ErrorState message={error} onRetry={() => void load()} /> : !assets ? <SkeletonRows rows={6} label="Loading catalog" /> : !assets.length ? <EmptyState icon={BookOpen} title={filtered ? "No assets match" : "The catalog is empty"}
+          action={filtered && <button type="button" className="btn" onClick={() => { setSearch(""); setLayer(""); setKind(""); }}>Clear filters</button>}>{filtered ? "Try another name, kind or layer." : "Every uploaded file and lakehouse table is listed here automatically."}</EmptyState>
+          : <><div className="browse-items list">{assets.map((asset) => {
+            const Icon = asset.asset_type === "TABLE" ? Table2 : Database;
+            return <button key={asset.id} type="button" className="row" aria-pressed={asset.id === selected?.id} onClick={() => router.push(`/workspaces/${workspaceId}/catalog?asset=${asset.id}`, { scroll: false })}><Icon size={15} strokeWidth={1.6} aria-hidden />
+              <span><strong>{asset.name}</strong><small>{asset.asset_type === "TABLE" ? "Table" : "Source file"}{asset.tags_json.length ? ` · ${asset.tags_json.join(", ")}` : ""}</small></span><LayerGlyph layer={asset.layer} /></button>;
+          })}</div><div className="pager"><span role="status">{total > assets.length ? `First ${assets.length} of ${total.toLocaleString()} assets` : plural(total, "asset")}</span></div></>}
+      </section>
+      <section className="detail" aria-label="Asset detail">{selected ? <AssetDetail key={selected.id} workspaceId={workspaceId} asset={selected} score={scores[selected.id]} canEdit={canEdit} tab={tab} onTab={setTab}
+        onSaved={(next) => { setAssets((old) => old && old.map((asset) => asset.id === next.id ? next : asset)); setLinked(next); }} />
+        : <div className="card">{!assets || (wanted && !linked) ? <SkeletonRows rows={8} label="Loading asset" /> : <EmptyState icon={BookOpen} title="Nothing selected">Choose an asset to see its columns and lineage.</EmptyState>}</div>}</section>
+    </div>
+  </main>;
 }

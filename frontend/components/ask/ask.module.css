@@ -1,0 +1,80 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 32px; align-items: start; }
+.main { display: grid; gap: 28px; min-width: 0; }
+
+.composer { border: 1px solid var(--border-control); border-radius: var(--radius-lg); background: var(--surface); }
+.composer:focus-within { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet); }
+.composer textarea { display: block; width: 100%; min-height: 76px; max-height: 260px; padding: 16px 18px 6px; background: transparent; color: var(--foreground); font-size: 1.0625rem; line-height: 1.5; letter-spacing: -0.008em; resize: none; field-sizing: content; }
+.composer textarea:focus-visible { outline: none; }
+.composer textarea::placeholder { color: var(--quiet); }
+.composer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px 10px 18px; }
+.composer label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--type-micro); }
+.composer label select { width: auto; max-width: 240px; min-width: 0; }
+.composer button[type="submit"] { margin-left: auto; }
+
+.suggestions { display: grid; gap: 6px; margin-top: -12px; }
+.suggestions h2 { color: var(--muted); font-size: var(--type-micro); font-weight: 500; }
+.suggestions ul { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+.suggestions button { min-height: 28px; color: var(--accent-strong); font-size: var(--type-label); text-align: left; }
+.suggestions button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.working { display: grid; gap: 14px; padding: 4px 0; color: var(--muted); font-size: var(--type-label); }
+.working > p { display: flex; align-items: center; gap: 9px; }
+
+.answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; animation: pl-rise var(--page) var(--ease); }
+.answer > header { display: grid; gap: 10px; padding-top: 24px; border-top: 1px solid var(--border); }
+.answer > header h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.answer > header :global(.muted) { font-size: var(--type-micro); }
+.summary { max-width: 72ch; color: var(--secondary); font-size: 0.9375rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { padding: 8px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--type-micro); }
+.meta { display: grid; gap: 8px; color: var(--muted); font-size: var(--type-label); }
+.meta h3, .options h3 { color: var(--secondary); font-size: var(--type-label); font-weight: 600; }
+.meta > ul:not(.sources) { padding-left: 1.2em; list-style: disc; }
+.options { display: grid; gap: 16px; }
+.options > div { display: grid; gap: 8px; }
+.sources { display: flex; flex-wrap: wrap; gap: 8px; }
+.sources a { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--foreground); font-size: var(--type-micro); font-weight: 500; }
+.sources a:hover { border-color: var(--border-control); background: var(--surface-raised); }
+.sources svg { color: var(--muted); }
+.sources a > span { color: var(--muted); font-family: var(--font-code); font-weight: 400; }
+.query > summary { width: fit-content; min-height: 28px; color: var(--accent-strong); font-size: var(--type-label); font-weight: 500; cursor: pointer; }
+.query[open] > summary { margin-bottom: 8px; }
+
+.kpi { display: grid; gap: 2px; }
+.kpi strong { font-size: 3rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi span { color: var(--muted); font-size: var(--type-label); }
+.chart { display: grid; gap: 14px; margin: 0; }
+.chart figcaption { color: var(--secondary); font-size: var(--type-label); font-weight: 600; }
+.chart figcaption::first-letter { text-transform: uppercase; }
+.chart > div { height: 260px; }
+.bars { display: grid; gap: 2px; font-size: var(--type-label); }
+.bars li { display: grid; grid-template-columns: minmax(72px, 168px) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 28px; padding: 0 8px; margin-inline: -8px; border-radius: var(--radius-xs); }
+.bars li:hover { background: var(--surface-raised); }
+.bars span { overflow: hidden; color: var(--secondary); text-overflow: ellipsis; white-space: nowrap; }
+.bars i { height: 14px; border-radius: 0 4px 4px 0; background: var(--chart-1); }
+.bars strong { min-width: 6ch; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.tip { display: grid; gap: 1px; padding: 8px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-raised); box-shadow: var(--shadow-raised); font-size: var(--type-micro); }
+.tip span, .tip small { color: var(--muted); }
+.tip strong { font-size: var(--type-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.recent { position: sticky; top: calc(var(--bar-height) + 24px); display: grid; gap: 6px; }
+.recent h2 { font-size: var(--type-label); font-weight: 600; }
+.recent > ul { max-height: calc(100dvh - 220px); margin-inline: -10px; overflow-y: auto; scrollbar-width: thin; }
+.recent button { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); text-align: left; }
+.recent button:hover { background: var(--surface-raised); }
+.recent button > span { display: -webkit-box; overflow: hidden; color: var(--secondary); font-size: var(--type-label); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.recent small, .recent > p { color: var(--muted); font-size: var(--type-micro); }
+
+@media (max-width: 1023px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .recent { position: static; padding-top: 24px; border-top: 1px solid var(--border); }
+  .recent > ul { max-height: 280px; }
+}
+@media (max-width: 479px) {
+  .composer textarea { padding: 14px 14px 6px; font-size: 1rem; }
+  .composer > div { padding-left: 14px; }
+  .composer label { flex: 1; }
+  .composer label select { flex: 1; }
+  .bars li { grid-template-columns: 84px minmax(0, 1fr) auto; }
+  .kpi strong { font-size: 2.5rem; }
+}

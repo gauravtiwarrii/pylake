@@ -12,7 +12,7 @@ root.env
 **/node_modules
 **/.next
 **/*.log
-docs
+/docs/
 
 /storage/
 /backend/storage/

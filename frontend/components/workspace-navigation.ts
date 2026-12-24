@@ -1,27 +1,47 @@
-import { Activity, AudioLines, BookOpen, Braces, CircuitBoard, Database, Fingerprint, GitFork, Layers3, LayoutDashboard, ListChecks, Settings2, Sparkles, Workflow } from "lucide-react";
+import {
+  BookMarked, BookOpen, Bot, Boxes, CircuitBoard, Database, Fingerprint, GitFork, GraduationCap, Layers3, LayoutDashboard, ListChecks,
+  MessageCircleQuestion, Settings2, SquareTerminal, Trophy, Waypoints, Workflow, type LucideIcon,
+} from "lucide-react";
 
-export const sections = [
+export type NavItem = {
+  label: string;
+  /** Segment under /workspaces/[id]. Items with `href` leave the workspace instead. */
+  path: string;
+  href?: string;
+  icon: LucideIcon;
+  ai?: boolean;
+};
+
+export const sections: { name: string; items: NavItem[] }[] = [
   { name: "Workspace", items: [
-    { label:"Overview", path:"", icon:LayoutDashboard },
-    { label:"Dataset Explorer", path:"data", icon:Database },
-    { label:"Lakehouse", path:"lakehouse", icon:Layers3 },
-    { label:"Data Catalog", path:"catalog", icon:BookOpen },
-  ]},
-  { name: "Engineering", items: [
-    { label:"SQL Studio", path:"sql", icon:Braces },
-    { label:"Pipeline Studio", path:"pipelines", icon:Workflow },
-    { label:"Data Quality", path:"quality", icon:ListChecks },
-    { label:"Impact Simulator", path:"impact", icon:GitFork },
-  ]},
+    { label: "Overview", path: "", icon: LayoutDashboard },
+    { label: "Data Explorer", path: "data", icon: Database },
+    { label: "Lakehouse", path: "lakehouse", icon: Layers3 },
+    { label: "SQL Workspace", path: "sql", icon: SquareTerminal },
+    { label: "Pipelines", path: "pipelines", icon: Workflow },
+    { label: "Catalog", path: "catalog", icon: BookOpen },
+  ] },
   { name: "Intelligence", items: [
-    { label:"Ask Lakehouse", path:"ask", icon:AudioLines },
-    { label:"AI Copilot", path:"ai", icon:Sparkles },
-    { label:"Autopilot", path:"autopilot", icon:CircuitBoard },
-  ]},
-  { name: "Administration", items: [
-    { label:"Audit Logs", path:"audit", icon:Fingerprint },
-    { label:"Settings", path:"settings", icon:Settings2 },
-  ]},
+    { label: "AI Copilot", path: "ai", icon: Bot, ai: true },
+    { label: "Ask Lakehouse", path: "ask", icon: MessageCircleQuestion, ai: true },
+    { label: "Autopilot", path: "autopilot", icon: CircuitBoard, ai: true },
+  ] },
+  { name: "Operations", items: [
+    { label: "Data Quality", path: "quality", icon: ListChecks },
+    { label: "Impact", path: "impact", icon: GitFork },
+    { label: "Audit log", path: "audit", icon: Fingerprint },
+    { label: "Settings", path: "settings", icon: Settings2 },
+  ] },
+  { name: "Learn and practice", items: [
+    { label: "Engineering Arena", path: "", href: "/arena", icon: Trophy },
+    { label: "Academy", path: "", href: "/academy", icon: GraduationCap },
+    { label: "Career paths", path: "", href: "/arena/career", icon: Waypoints },
+    { label: "Documentation", path: "", href: "/docs", icon: BookMarked },
+  ] },
 ];
-export const directoryItem = { label:"Workspaces", icon:Activity, path:"" };
 
+export const directoryItem: NavItem = { label: "Workspaces", icon: Boxes, path: "" };
+
+export function currentItem(page: string) {
+  return sections.flatMap((section) => section.items).find((item) => !item.href && item.path === page);
+}

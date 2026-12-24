@@ -1,0 +1,357 @@
+name: Desktop Windows candidate
+
+on:
+  push:
+    branches: ['ci/pylake-desktop']
+    paths:
+      - 'apps/desktop/**'
+      - 'backend/app/desktop/**'
+      - 'backend/tests/test_desktop_sidecar.py'
+      - 'scripts/desktop-sidecar-smoke.py'
+      - 'scripts/desktop-installed-acceptance.mjs'
+      - 'scripts/desktop-native-dialog.py'
+      - 'scripts/desktop-release-manifest.ps1'
+      - 'docs/desktop/RELEASE_NOTES_0.1.0-alpha.1.md'
+      - '.github/workflows/desktop-windows.yml'
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: 'Existing candidate run ID for installed UI acceptance only'
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'backend/app/desktop/**'
+      - 'backend/tests/test_desktop_sidecar.py'
+      - 'scripts/desktop-sidecar-smoke.py'
+      - 'scripts/desktop-installed-acceptance.mjs'
+      - 'scripts/desktop-native-dialog.py'
+      - 'scripts/desktop-release-manifest.ps1'
+      - 'docs/desktop/RELEASE_NOTES_0.1.0-alpha.1.md'
+      - '.github/workflows/desktop-windows.yml'
+
+jobs:
+  windows-candidate:
+    if: ${{ inputs.candidate_run_id == '' }}
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Verify Windows build prerequisites
+        run: |
+          rustc --version
+          cargo --version
+          node --version
+          python --version
+          $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+          $msvc = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $msvc) { throw 'MSVC x64 Build Tools are missing' }
+          if (-not (Test-Path 'C:\Program Files (x86)\Windows Kits\10')) { throw 'Windows SDK is missing' }
+          $webview = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' -ErrorAction SilentlyContinue | Where-Object { $_.name -like '*WebView2*' }
+          if (-not $webview) { Write-Warning 'WebView2 runtime not found in registry; installer prerequisite behavior must be checked' }
+      - name: Test web frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm test
+          npm audit --omit=dev --audit-level=high
+      - name: Test local sidecar
+        run: |
+          python -m pip install -e "./backend[dev]" pyinstaller
+          python -m pytest backend/tests/test_desktop_sidecar.py -q
+          python -m pip install pip-audit
+          python -m pip_audit
+      - name: Bundle Python sidecar
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --name pylake-sidecar --paths backend --collect-all polars --collect-all duckdb --collect-all pyarrow --collect-all sqlglot backend/app/desktop/sidecar.py
+          New-Item -ItemType Directory -Force -Path apps/desktop/src-tauri/binaries | Out-Null
+          Copy-Item dist/pylake-sidecar.exe apps/desktop/src-tauri/binaries/pylake-sidecar-x86_64-pc-windows-msvc.exe
+          python scripts/desktop-sidecar-smoke.py apps/desktop/src-tauri/binaries/pylake-sidecar-x86_64-pc-windows-msvc.exe
+      - name: Build Tauri installers
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run build
+          npx tauri icon ../../frontend/app/icon.svg
+          cargo test --manifest-path src-tauri/Cargo.toml
+          npm run tauri:build
+      - name: Record installer checksums
+        run: |
+          $bundle = 'apps/desktop/src-tauri/target/release/bundle'
+          $nsis = Get-ChildItem "$bundle/nsis" -Filter '*setup.exe' -File | Select-Object -First 1
+          if (-not $nsis) { throw 'NSIS installer was not produced' }
+          Copy-Item -LiteralPath $nsis.FullName -Destination "$bundle/nsis/PyLake-Desktop-Setup.exe"
+          Get-ChildItem "$bundle/msi" -Filter '*.msi' -File | ForEach-Object {
+            $normalized = $_.Name.Replace(' ', '.')
+            if ($normalized -ne $_.Name) { Rename-Item -LiteralPath $_.FullName -NewName $normalized }
+          }
+          Copy-Item docs/desktop/RELEASE_NOTES_0.1.0-alpha.1.md "$bundle/RELEASE_NOTES.md"
+          ./scripts/desktop-release-manifest.ps1 -BundleDirectory $bundle -Version '0.1.0-alpha.1'
+      - name: Upload candidate artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/PyLake-Desktop-Setup.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/SHA256SUMS.txt
+            apps/desktop/src-tauri/target/release/bundle/release-manifest.json
+            apps/desktop/src-tauri/target/release/bundle/RELEASE_NOTES.md
+          if-no-files-found: error
+
+  installed-smoke:
+    needs: windows-candidate
+    if: ${{ inputs.candidate_run_id == '' }}
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: candidate
+      - name: Install, launch, and uninstall candidate
+        run: |
+          $installer = Get-ChildItem candidate/nsis -Filter 'PyLake-Desktop-Setup.exe' -File | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS candidate missing' }
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopSmoke'
+          $app = $null
+          $offlineRules = @()
+          try {
+            $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
+            if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+            $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
+            if (-not $binary) { throw 'Installed desktop executable missing' }
+            $sidecarBinary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-sidecar.exe' -File | Select-Object -First 1
+            if (-not $sidecarBinary) { throw 'Installed Python sidecar missing' }
+            foreach ($program in @($binary.FullName, $sidecarBinary.FullName)) {
+              $rule = New-NetFirewallRule -DisplayName "PyLake CI offline smoke $([guid]::NewGuid())" -Direction Outbound -Action Block -Program $program -Profile Any -ErrorAction Stop
+              $offlineRules += $rule.Name
+            }
+            Write-Output 'Desktop and sidecar outbound network access blocked for offline startup check'
+            $app = Start-Process -FilePath $binary.FullName -PassThru -WindowStyle Hidden
+            $sidecar = $null
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              Start-Sleep -Seconds 1
+              if ($app.HasExited) { throw "Desktop exited early: $($app.ExitCode)" }
+              $sidecar = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1
+              if ($sidecar) { break }
+            }
+            if (-not $sidecar) { throw 'Installed desktop did not start its sidecar' }
+            $dataDir = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop'
+            $catalog = Join-Path $dataDir 'catalog.sqlite3'
+            for ($attempt = 0; $attempt -lt 20 -and -not (Test-Path -LiteralPath $catalog); $attempt++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path -LiteralPath $catalog)) { throw 'Installed desktop did not create its local catalog' }
+            $sentinel = Join-Path $dataDir 'uninstall-retention-smoke.txt'
+            Set-Content -LiteralPath $sentinel -Value 'Retain user data on uninstall'
+            $firstSidecarId = $sidecar.ProcessId
+            Stop-Process -Id $firstSidecarId -Force
+            $restarted = $null
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              Start-Sleep -Seconds 1
+              if ($app.HasExited) { throw "Desktop exited after sidecar crash: $($app.ExitCode)" }
+              $restarted = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' -and $_.ProcessId -ne $firstSidecarId } | Select-Object -First 1
+              if ($restarted) { break }
+            }
+            if (-not $restarted) { throw 'Desktop did not restart the crashed sidecar' }
+            $sidecar = $restarted
+            Stop-Process -Id $app.Id -Force
+            $app = $null
+            Start-Sleep -Seconds 5
+            if (Get-Process -Id $sidecar.ProcessId -ErrorAction SilentlyContinue) { throw 'Sidecar survived parent termination' }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File | Select-Object -First 1
+            if (-not $uninstaller) { throw 'Installed uninstaller missing' }
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+            foreach ($ruleName in $offlineRules) { Remove-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uninstaller) {
+              $removed = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+              if ($removed.ExitCode -ne 0) { throw "Uninstall failed: $($removed.ExitCode)" }
+            }
+          }
+          if (Test-Path -LiteralPath $binary.FullName) { throw 'Uninstall left the desktop executable installed' }
+          if (-not (Test-Path -LiteralPath $catalog) -or -not (Test-Path -LiteralPath $sentinel)) { throw 'Uninstall deleted user data' }
+
+  installed-visual:
+    needs: windows-candidate
+    if: ${{ inputs.candidate_run_id == '' }}
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: candidate
+      - name: Capture installed PyLake Desktop window
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WindowRect { [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr handle, out Rect rect); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr handle, int x, int y, int width, int height, bool repaint); }'
+          $installer = Get-Item -LiteralPath candidate/nsis/PyLake-Desktop-Setup.exe
+          $manifest = Get-Content candidate/release-manifest.json -Raw | ConvertFrom-Json
+          $record = $manifest | Where-Object { $_.file_name -eq $installer.Name } | Select-Object -First 1
+          if (-not $record -or $installer.Length -ne $record.file_size -or (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash -ne $record.sha256) {
+            throw 'Downloaded setup does not match the candidate manifest'
+          }
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopVisual'
+          $app = $null
+          try {
+            $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
+            if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+            $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
+            if (-not $binary) { throw 'Installed desktop executable missing' }
+            $app = Start-Process -FilePath $binary.FullName -PassThru
+            $rect = New-Object WindowRect+Rect
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop exited: $($app.ExitCode)" }
+              $sidecar = Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $app.Id -and $_.Name -like 'pylake-sidecar*' } | Select-Object -First 1
+              if ($sidecar -and $app.MainWindowHandle -ne [IntPtr]::Zero -and [WindowRect]::GetWindowRect($app.MainWindowHandle, [ref]$rect)) {
+                if ($rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top) { $ready = $true; break }
+              }
+            }
+            if (-not $ready) { throw 'Installed app did not expose a visible window and sidecar' }
+            $sidecarProcess = Get-Process -Id $sidecar.ProcessId
+            if ($sidecarProcess.MainWindowHandle -ne [IntPtr]::Zero) { throw 'Bundled sidecar opened a visible console window' }
+            if (-not [WindowRect]::MoveWindow($app.MainWindowHandle, 0, 0, 1000, 700, $true)) { throw 'Unable to position desktop window for capture' }
+            $catalog = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop\catalog.sqlite3'
+            for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $catalog); $attempt++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path -LiteralPath $catalog)) { throw 'Installed local catalog did not become ready' }
+            Start-Sleep -Seconds 15
+            if (-not [WindowRect]::GetWindowRect($app.MainWindowHandle, [ref]$rect)) { throw 'Unable to read desktop window bounds' }
+            $width = $rect.Right - $rect.Left
+            $height = $rect.Bottom - $rect.Top
+            $bitmap = [System.Drawing.Bitmap]::new($width, $height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+              $bitmap.Save((Join-Path $env:GITHUB_WORKSPACE 'desktop-installed.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+            }
+            Write-Output "Captured installed window ${width}x${height} with sidecar PID $($sidecar.ProcessId)"
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+            $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uninstaller) { Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -WindowStyle Hidden }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pylake-desktop-installed-window
+          path: desktop-installed.png
+          if-no-files-found: ignore
+
+  installed-ui-acceptance:
+    needs: windows-candidate
+    if: ${{ always() && (needs.windows-candidate.result == 'success' || inputs.candidate_run_id != '') }}
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pylake-desktop-windows-candidate
+          path: candidate
+          run-id: ${{ inputs.candidate_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare installed UI test tools and synthetic datasets
+        run: |
+          python -m pip install pyarrow pywinauto
+          npm ci --prefix frontend
+          New-Item -ItemType Directory -Force -Path desktop-fixtures,desktop-acceptance | Out-Null
+          Set-Content -LiteralPath desktop-fixtures/orders.csv -Value @('id,customer_id,amount','1,1,10','2,2,20','3,1,5')
+          python -c "import pyarrow as pa, pyarrow.parquet as pq; pq.write_table(pa.table({'customer_id':[1,2], 'name':['Alice','Bob']}), 'desktop-fixtures/customers.parquet')"
+      - name: Install candidate and block outbound access
+        run: |
+          $installer = Get-Item -LiteralPath candidate/nsis/PyLake-Desktop-Setup.exe
+          $manifest = Get-Content candidate/release-manifest.json -Raw | ConvertFrom-Json
+          $record = $manifest | Where-Object { $_.file_name -eq $installer.Name } | Select-Object -First 1
+          if (-not $record -or $installer.Length -ne $record.file_size -or (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash -ne $record.sha256) { throw 'Installed candidate does not match its release manifest' }
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopAcceptance'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru -WindowStyle Hidden
+          if ($setup.ExitCode -ne 0) { throw "NSIS install failed: $($setup.ExitCode)" }
+          $binary = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-desktop.exe' -File | Select-Object -First 1
+          $sidecar = Get-ChildItem -LiteralPath $target -Recurse -Filter 'pylake-sidecar.exe' -File | Select-Object -First 1
+          if (-not $binary -or -not $sidecar) { throw 'Installed desktop or sidecar executable missing' }
+          foreach ($program in @($binary.FullName, $sidecar.FullName)) {
+            New-NetFirewallRule -Name "PyLakeAcceptance-$([guid]::NewGuid())" -DisplayName 'PyLake installed UI acceptance offline rule' -Direction Outbound -Action Block -Program $program -Profile Any -ErrorAction Stop | Out-Null
+          }
+          "PYLAKE_INSTALLED_EXE=$($binary.FullName)" >> $env:GITHUB_ENV
+          "PYLAKE_ACCEPTANCE_FIXTURES=$((Resolve-Path desktop-fixtures).Path)" >> $env:GITHUB_ENV
+          "PYLAKE_ACCEPTANCE_OUTPUT=$((Resolve-Path desktop-acceptance).Path)" >> $env:GITHUB_ENV
+      - name: Exercise installed desktop interface
+        run: |
+          node scripts/desktop-installed-acceptance.mjs
+          python -c "import pyarrow.parquet as pq; rows=pq.read_table('desktop-acceptance/accepted-results.parquet').to_pylist(); assert rows==[{'name':'Alice','total':10}, {'name':'Bob','total':20}], rows"
+      - name: Uninstall and retain user data
+        if: always()
+        run: |
+          Get-NetFirewallRule -DisplayName 'PyLake installed UI acceptance offline rule' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+          $target = Join-Path $env:RUNNER_TEMP 'PyLakeDesktopAcceptance'
+          $uninstaller = Get-ChildItem -LiteralPath $target -Recurse -Filter '*uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($uninstaller) {
+            $removed = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+            if ($removed.ExitCode -ne 0) { throw "Uninstall failed: $($removed.ExitCode)" }
+            if (Test-Path -LiteralPath $env:PYLAKE_INSTALLED_EXE) { throw 'Uninstall left the desktop executable installed' }
+            $catalog = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop/catalog.sqlite3'
+            if (-not (Test-Path -LiteralPath $catalog)) { throw 'Uninstall deleted the local workspace catalog' }
+          }
+          $log = Join-Path $env:LOCALAPPDATA 'me.hellogaurav.pylake.desktop/sidecar.log'
+          if (Test-Path -LiteralPath $log) { (Get-Content -LiteralPath $log -Raw) -replace '[A-Fa-f0-9]{64}', '<redacted>' | Set-Content desktop-acceptance/sidecar-redacted.log }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pylake-desktop-ui-acceptance
+          path: desktop-acceptance
+          if-no-files-found: ignore

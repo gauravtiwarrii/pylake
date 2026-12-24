@@ -28,6 +28,8 @@ export type AIPageContextValue = {
   pipeline_id?: string;
   catalog_asset_id?: string;
   sql_text?: string;
+  /** Error from the last run, used to offer a fix. It is only sent when someone asks for one. */
+  sql_error?: string;
   pathname?: string;
 };
 
@@ -70,6 +72,7 @@ export function useAIPageContext(value: Omit<AIPageContextValue, "pathname">) {
     pipeline_id,
     catalog_asset_id,
     sql_text,
+    sql_error,
   } = value;
 
   useEffect(() => {
@@ -81,6 +84,7 @@ export function useAIPageContext(value: Omit<AIPageContextValue, "pathname">) {
       pipeline_id,
       catalog_asset_id,
       sql_text,
+      sql_error,
       pathname,
     });
   }, [
@@ -93,6 +97,7 @@ export function useAIPageContext(value: Omit<AIPageContextValue, "pathname">) {
     pipeline_id,
     catalog_asset_id,
     sql_text,
+    sql_error,
   ]);
 }
 

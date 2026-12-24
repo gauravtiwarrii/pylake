@@ -4,99 +4,205 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Boxes, Check, ChevronDown, ChevronRight, ChevronsUpDown, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Search, Sparkles, Sun, Trophy, X } from "lucide-react";
-import { useClerk, useUser } from "@clerk/nextjs";
+import {
+  ArrowUpRight, Boxes, Check, ChevronRight, ChevronsUpDown, Maximize2, Menu as MenuIcon, MoonStar, PanelLeftClose, PanelLeftOpen, Plus,
+  Search, Sparkles, SquareTerminal, Upload, WifiOff, Workflow, X,
+} from "lucide-react";
 import { useTheme } from "./theme-provider";
 import { PyLakeIcon, PyLakeLogo } from "./pylake-brand";
 import { AIPageContextProvider, useCurrentAIPageContext } from "./ai-page-context";
-import { sections, directoryItem } from "./workspace-navigation";
+import { currentItem, directoryItem, sections } from "./workspace-navigation";
+import { AccountMenu, ThemeButton } from "./account-menu";
+import { useShortcut } from "./platform-shortcut";
+import { Menu } from "@/components/ui/menu";
+import { Splitter, usePaneSize } from "@/components/ui/split";
+import { EmptyState } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import type { Command } from "./command-palette";
 
-const Palette=dynamic(()=>import("./command-palette").then(m=>m.CommandPalette));
-const Chat=dynamic(()=>import("./ai-copilot-chat").then(m=>m.AICopilotChat),{loading:()=> <p role="status" className="p-4">Opening Copilot…</p>});
-type Workspace={id:string;name:string;slug:string};
+const Palette = dynamic(() => import("./command-palette").then((module) => module.CommandPalette));
+const Chat = dynamic(() => import("./ai-copilot-chat").then((module) => module.AICopilotChat), {
+  loading: () => <p role="status" className="card-pad muted">Opening Copilot…</p>,
+});
+type Workspace = { id: string; name: string; slug: string };
 
-function Shell({children}:{children:ReactNode}){
-  const pathname=usePathname();
-  const router=useRouter();
-  const {user}=useUser();
-  const {signOut}=useClerk();
-  const {theme,setTheme}=useTheme();
-  const workspaceId=pathname.split("/")[2];
-  const page=pathname.split("/")[3]??"";
-  const base=workspaceId?"/workspaces/"+workspaceId:"/workspaces";
-  const context=useCurrentAIPageContext(pathname);
-  const [workspaces,setWorkspaces]=useState<Workspace[]>([]);
-  const [collapsed,setCollapsed]=useState(false);
-  const [commands,setCommands]=useState(false);
-  const [panel,setPanel]=useState(false);
-  const [suggestion,setSuggestion]=useState<{text:string;version:number}>({text:"",version:0});
-  const [panelWidth,setPanelWidth]=useState(440);
-  const [notice,setNotice]=useState("");
-  const [offline,setOffline]=useState(false);
-  const drawer=useRef<HTMLDialogElement>(null);
-  const account=useRef<HTMLDetailsElement>(null);
-  const current=workspaces.find(w=>w.id===workspaceId);
-  const active=workspaceId?sections.flatMap(s=>s.items).find(i=>i.path===page)??directoryItem:directoryItem;
-  const url=(part:string)=>base+(part?"/"+part:"");
-  const loadWorkspaces=useCallback(async()=>{
-    const result=await api<Workspace[]>("/api/v1/workspaces");
-    if(result.data)setWorkspaces(result.data);
-  },[]);
-  useEffect(()=>{
-    const timer=setTimeout(()=>{void loadWorkspaces();setCollapsed(localStorage.getItem("pylake-sidebar")==="collapsed");setOffline(!navigator.onLine);},0);
-    const connectivity=()=>setOffline(!navigator.onLine);
-    const shortcut=(e:KeyboardEvent)=>{
-      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setCommands(v=>!v);drawer.current?.close();}
-      if(e.key==="Escape"){setPanel(false);document.querySelectorAll<HTMLDetailsElement>(".obs-shell details[open]").forEach(d=>d.open=false);}
+const closeOpenDetails = (except?: Node) =>
+  document.querySelectorAll<HTMLDetailsElement>(".app-shell details.app-switch[open]").forEach((element) => {
+    if (!except || !element.contains(except)) element.open = false;
+  });
+
+function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const shortcut = useShortcut("K");
+  const routeId = pathname.split("/")[2];
+  const [missing, setMissing] = useState("");
+  // A workspace that is gone, or that this person cannot see, gets the plain shell and one explanation.
+  const workspaceId = routeId && routeId !== missing ? routeId : undefined;
+  const page = pathname.split("/")[3] ?? "";
+  const base = workspaceId ? "/workspaces/" + workspaceId : "/workspaces";
+  const context = useCurrentAIPageContext(pathname);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [listed, setListed] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [commands, setCommands] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ text: string; version: number }>({ text: "", version: 0 });
+  const [offline, setOffline] = useState(false);
+  const pane = usePaneSize("copilot", 420, 340, 760);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const current = workspaces.find((item) => item.id === workspaceId);
+  const active = (workspaceId ? currentItem(page) : undefined) ?? directoryItem;
+  const url = (part: string) => base + (part ? "/" + part : "");
+
+  const loadWorkspaces = useCallback(async () => {
+    const result = await api<Workspace[]>("/api/v1/workspaces");
+    if (result.data) { setWorkspaces(result.data); setListed(true); }
+  }, []);
+  const directory = !routeId;
+  useEffect(() => {
+    const timer = setTimeout(() => void loadWorkspaces(), 0);
+    return () => clearTimeout(timer);
+  }, [loadWorkspaces, directory]);
+  const unknown = listed && !!routeId && !workspaces.some((item) => item.id === routeId);
+  useEffect(() => {
+    if (!unknown) return;
+    let live = true;
+    void api(`/api/v1/workspaces/${encodeURIComponent(routeId)}`).then((result) => { if (live && [403, 404, 422].includes(result.status ?? 0)) setMissing(routeId); });
+    return () => { live = false; };
+  }, [unknown, routeId]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCollapsed(localStorage.getItem("pylake-sidebar") === "collapsed");
+      setOffline(!navigator.onLine);
+    }, 0);
+    const connectivity = () => setOffline(!navigator.onLine);
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommands((open) => !open);
+        drawer.current?.close();
+      }
+      if (event.key === "Escape") closeOpenDetails();
     };
-    const dismiss=(e:PointerEvent)=>{document.querySelectorAll<HTMLDetailsElement>(".obs-shell details[open]").forEach(d=>{if(!d.contains(e.target as Node))d.open=false;});};
-    const open=(e:Event)=>{setPanel(true);const text=(e as CustomEvent<{prompt?:string}>).detail?.prompt;if(text)setSuggestion(s=>({text,version:s.version+1}));};
-    window.addEventListener("keydown",shortcut);document.addEventListener("pointerdown",dismiss);window.addEventListener("pylake:copilot",open);
-    window.addEventListener("online",connectivity);window.addEventListener("offline",connectivity);window.addEventListener("pylake:workspaces",loadWorkspaces);
-    return ()=>{clearTimeout(timer);window.removeEventListener("keydown",shortcut);document.removeEventListener("pointerdown",dismiss);window.removeEventListener("pylake:copilot",open);window.removeEventListener("online",connectivity);window.removeEventListener("offline",connectivity);window.removeEventListener("pylake:workspaces",loadWorkspaces);};
-  },[loadWorkspaces]);
-  const toggle=()=>setCollapsed(v=>{localStorage.setItem("pylake-sidebar",v?"expanded":"collapsed");return !v;});
-  const closeMenus=()=>{drawer.current?.close();document.querySelectorAll<HTMLDetailsElement>(".obs-shell details[open]").forEach(d=>d.open=false);};
-  const commandItems:Command[]=[
-    ...(workspaceId?sections.flatMap(s=>s.items.map(i=>({label:i.label,group:s.name,run:()=>router.push(url(i.path))}))):[]),
-    ...workspaces.map(w=>({label:w.name,group:"Switch workspace",run:()=>router.push("/workspaces/"+w.id)})),
-    {label:"Engineering Arena",group:"Engineering",run:()=>router.push("/arena")},
-    {label:"Manage workspaces",group:"Workspace",run:()=>router.push("/workspaces")},
-    {label:"Switch to "+(theme==="dark"?"light":"dark")+" appearance",group:"Preference",run:()=>setTheme(theme==="dark"?"light":"dark")},
-    ...(workspaceId?[{label:"Open contextual Copilot",group:"Action",run:()=>setPanel(true)}]:[])
+    const onPointer = (event: PointerEvent) => closeOpenDetails(event.target as Node);
+    const openCopilot = (event: Event) => {
+      setPanel(true);
+      const text = (event as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (text) setSuggestion((value) => ({ text, version: value.version + 1 }));
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("pylake:copilot", openCopilot);
+    window.addEventListener("pylake:workspaces", loadWorkspaces);
+    window.addEventListener("online", connectivity);
+    window.addEventListener("offline", connectivity);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("pylake:copilot", openCopilot);
+      window.removeEventListener("pylake:workspaces", loadWorkspaces);
+      window.removeEventListener("online", connectivity);
+      window.removeEventListener("offline", connectivity);
+    };
+  }, [loadWorkspaces]);
+
+  const toggle = () => setCollapsed((value) => {
+    localStorage.setItem("pylake-sidebar", value ? "expanded" : "collapsed");
+    return !value;
+  });
+  const closeMenus = () => { drawer.current?.close(); closeOpenDetails(); };
+
+  const commandItems: Command[] = [
+    ...(workspaceId ? [
+      { label: "Upload a dataset", group: "Create", icon: Upload, run: () => router.push(url("data") + "?upload=1") },
+      { label: "Write a SQL query", group: "Create", icon: SquareTerminal, run: () => router.push(url("sql")) },
+      { label: "Create a pipeline", group: "Create", icon: Workflow, run: () => router.push(url("pipelines") + "?new=1") },
+      { label: "Ask Copilot about this page", group: "Action", icon: Sparkles, run: () => setPanel(true) },
+    ] : []),
+    ...sections.flatMap((section) => section.items
+      .filter((item) => workspaceId || item.href)
+      .map((item) => ({ label: item.label, group: section.name, icon: item.icon, run: () => router.push(item.href ?? url(item.path)) }))),
+    ...workspaces.map((item) => ({ label: item.name, group: "Switch workspace", icon: Boxes, run: () => router.push("/workspaces/" + item.id) })),
+    { label: "All workspaces", group: "Workspace", icon: Boxes, run: () => router.push("/workspaces") },
+    { label: `Use ${theme === "dark" ? "light" : "dark"} theme`, group: "Preference", icon: MoonStar, run: () => setTheme(theme === "dark" ? "light" : "dark") },
   ];
-  function sidebar(compact:boolean,mobile=false){return <>
-    <div className="obs-brand"><Link aria-label="PyLake workspaces" href="/workspaces" onClick={closeMenus}>{compact?<PyLakeIcon size={30}/>:<PyLakeLogo size={32} theme={theme}/>}</Link>
-      {!compact&&<button className="obs-icon" aria-label={mobile?"Close navigation":"Collapse sidebar"} onClick={mobile?closeMenus:toggle}>{mobile?<X size={17}/>:<PanelLeftClose size={16}/>}</button>}</div>
-    {workspaceId&&<details className="obs-switch"><summary title="Switch workspace" aria-label="Switch workspace"><span className="obs-workspace-glyph"><Boxes size={17}/></span>{!compact&&<><span>{current?.name??"Workspace"}</span><ChevronsUpDown size={13}/></>}</summary><div className="obs-menu">{workspaces.map(w=><Link onClick={closeMenus} key={w.id} href={"/workspaces/"+w.id}>{w.name}{w.id===workspaceId&&<Check size={14}/>}</Link>)}<Link onClick={closeMenus} href="/workspaces">Manage workspaces</Link><Link href="/academy" onClick={closeMenus}>PyLake Academy</Link><Link href="/docs" onClick={closeMenus}>Documentation</Link></div></details>}
-    <nav aria-label={mobile?"Mobile workspace navigation":"Workspace navigation"}>{workspaceId?sections.map(section=><div key={section.name} className="obs-navgroup">{!compact&&<p>{section.name}</p>}{section.items.map(item=><Link key={item.path} href={url(item.path)} onClick={closeMenus} aria-current={page===item.path?"page":undefined} title={item.label} aria-label={item.label}><item.icon size={16} strokeWidth={1.7}/>{!compact&&item.label}</Link>)}</div>):<Link href="/workspaces" aria-current="page" aria-label="Workspaces"><Boxes size={16}/>{!compact&&"Workspaces"}</Link>}</nav>
-    {workspaceId&&<Link className="obs-navgroup" style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",fontSize:13,color:"var(--secondary)"}} href="/arena" onClick={closeMenus}><Trophy size={16} strokeWidth={1.7}/>{!compact&&"Engineering Arena"}</Link>}
-    <div className="obs-rail-foot">{compact?<button aria-label="Expand sidebar" className="obs-icon" onClick={toggle}><PanelLeftOpen size={17}/></button>:<button onClick={()=>{closeMenus();setCommands(true);}}><Search size={15}/>Command center <kbd>⌘ K</kbd></button>}</div>
-  </>;}
-  return <div className="obs-shell" data-compact={collapsed}>
-    <a className="obs-skip" href="#workspace-content">Skip to content</a>
-    <aside className="obs-rail">{sidebar(collapsed)}</aside>
-    <dialog ref={drawer} className="obs-drawer" aria-label="Workspace menu" onClick={e=>{if(e.target===e.currentTarget)drawer.current?.close();}}><div>{sidebar(false,true)}</div></dialog>
-    <div className="obs-work"><header className="obs-bar">
-      <button className="obs-icon obs-hamburger" aria-label="Open navigation" onClick={()=>drawer.current?.showModal()}><Menu size={19}/></button>
-      <nav className="obs-crumb" aria-label="Breadcrumb"><Link href="/workspaces" title="All workspaces"><Boxes size={16}/></Link><ChevronRight size={13}/>{workspaceId&&<><Link className="obs-crumb-workspace" href={base}>{current?.name??"Workspace"}</Link><ChevronRight className="obs-crumb-workspace" size={13}/></>}<strong>{active.label}</strong></nav>
-      <div className="obs-tools"><button className="obs-search" aria-label="Search workspace commands" onClick={()=>setCommands(true)}><Search size={16}/><span>Search</span><kbd>⌘ K</kbd></button>
-        {workspaceId&&<button className="obs-copilot-button" aria-expanded={panel} aria-label="Open AI Copilot" onClick={()=>setPanel(!panel)}><Sparkles size={15}/><span>Copilot</span></button>}
-        <button className="obs-icon" aria-label="Toggle theme" title="Toggle appearance" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={16}/>:<Moon size={16}/>}</button>
-        <details ref={account} className="obs-account"><summary aria-label="Account menu" title="Account menu"><span>{user?.fullName?.trim().slice(0,1).toUpperCase()||"U"}</span><ChevronDown size={12}/></summary><div className="obs-menu"><strong>{user?.fullName}</strong><small>{user?.primaryEmailAddress?.emailAddress}</small><Link href="/workspaces" onClick={closeMenus}>Manage workspaces</Link>{workspaceId&&<Link href={url("settings")} onClick={closeMenus}>Workspace settings</Link>}<button onClick={async()=>{try { await signOut({redirectUrl:"/login"}); } catch { setNotice("Sign out failed. Please try again."); }}}>Sign out</button></div></details>
-      </div></header>
-      {(offline||notice)&&<div role="status" className="obs-notice">{offline?"You’re offline. Reconnect to refresh workspace data.":notice}</div>}
-      <div id="workspace-content" tabIndex={-1} className="obs-content" data-view={page || "overview"}>{children}</div>
+
+  function sidebar(compact: boolean, mobile = false) {
+    return <>
+      <div className="app-brand">
+        <Link aria-label="PyLake workspaces" href="/workspaces" onClick={closeMenus}>{compact ? <PyLakeIcon size={26} /> : <PyLakeLogo size={27} />}</Link>
+        {mobile && <button type="button" className="btn btn-icon btn-ghost" aria-label="Close navigation" onClick={closeMenus}><X size={17} aria-hidden /></button>}
+      </div>
+      {workspaceId && <details className="app-switch">
+        <summary aria-label={`Switch workspace, current: ${current?.name ?? "loading"}`} title={compact ? current?.name : undefined}>
+          <span className="app-monogram" aria-hidden data-letter={current?.name.slice(0, 1).toUpperCase() ?? "·"} />
+          {!compact && <><span className="truncate-1">{current?.name ?? "Loading…"}</span><ChevronsUpDown size={14} aria-hidden /></>}
+        </summary>
+        <div className="menu"><div className="menu-label">Workspaces</div>
+          {workspaces.map((item) => <Link className="menu-item" onClick={closeMenus} key={item.id} href={"/workspaces/" + item.id} aria-current={item.id === workspaceId ? "true" : undefined}>
+            <span className="app-monogram" aria-hidden data-letter={item.name.slice(0, 1).toUpperCase()} /><span className="truncate-1">{item.name}</span>{item.id === workspaceId && <Check size={14} aria-hidden />}</Link>)}
+          <hr /><Link className="menu-item" onClick={closeMenus} href="/workspaces"><Boxes size={15} aria-hidden />All workspaces</Link>
+          <Link className="menu-item" onClick={closeMenus} href="/workspaces?new=1"><Plus size={15} aria-hidden />New workspace</Link>
+        </div>
+      </details>}
+      <nav className="app-nav" aria-label={mobile ? "Mobile workspace navigation" : "Workspace navigation"}>
+        {!workspaceId && <Link href="/workspaces" aria-current="page" data-tip="Workspaces" aria-label="Workspaces" onClick={closeMenus}><Boxes size={16} strokeWidth={1.7} aria-hidden />{!compact && "Workspaces"}</Link>}
+        {sections.filter((section) => workspaceId || section.items.every((item) => item.href)).map((section) => <div key={section.name} className="app-navgroup" role="group" aria-label={section.name}>
+          {!compact && <p aria-hidden>{section.name}</p>}
+          {section.items.map((item) => <Link key={item.label} href={item.href ?? url(item.path)} onClick={closeMenus} data-tip={item.label} aria-label={compact ? item.label : undefined}
+            data-ai={item.ai || undefined} aria-current={workspaceId && !item.href && page === item.path ? "page" : undefined}>
+            <item.icon size={16} strokeWidth={1.7} aria-hidden />{!compact && item.label}{!compact && item.href && <ArrowUpRight className="out" size={13} aria-hidden />}
+          </Link>)}
+        </div>)}
+      </nav>
+      {!mobile && <div className="app-rail-foot"><button type="button" onClick={toggle} data-tip="Expand sidebar" aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}>
+        {compact ? <PanelLeftOpen size={16} aria-hidden /> : <><PanelLeftClose size={16} aria-hidden />Collapse</>}</button></div>}
+    </>;
+  }
+
+  return <div className="app-shell" data-compact={collapsed} data-panel={panel && !!workspaceId} style={{ "--panel-width": pane.size + "px" } as CSSProperties}>
+    <a className="app-skip" href="#workspace-content">Skip to content</a>
+    <aside className="app-rail">{sidebar(collapsed)}</aside>
+    <dialog ref={drawer} className="app-drawer" aria-label="Workspace menu" onClick={(event) => { if (event.target === event.currentTarget) drawer.current?.close(); }}><div>{sidebar(false, true)}</div></dialog>
+    <div className="app-work">
+      <header className="app-bar">
+        <button type="button" className="btn btn-icon btn-ghost app-hamburger" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><MenuIcon size={18} aria-hidden /></button>
+        <nav className="app-crumb" aria-label="Breadcrumb">
+          {workspaceId && <><Link className="app-crumb-parent" href={base}>{current?.name ?? "Workspace"}</Link><ChevronRight className="app-crumb-parent" size={13} aria-hidden /></>}
+          <strong aria-current="page">{active.label}</strong>
+        </nav>
+        <div className="app-tools">
+          <button type="button" className="app-search" aria-label={`Search ${shortcut}`} aria-haspopup="dialog" onClick={() => setCommands(true)}><Search size={15} aria-hidden /><span>Search</span>{" "}<kbd className="kbd">{shortcut}</kbd></button>
+          {workspaceId && <Menu label="Create" trigger={<Plus size={17} aria-hidden />} items={[
+            { label: "Upload dataset", icon: Upload, onSelect: () => router.push(url("data") + "?upload=1") },
+            { label: "SQL query", icon: SquareTerminal, onSelect: () => router.push(url("sql")) },
+            { label: "Pipeline", icon: Workflow, onSelect: () => router.push(url("pipelines") + "?new=1") },
+          ]} />}
+          {workspaceId && page !== "ai" && <button type="button" className="btn btn-ai" aria-expanded={panel} aria-label={panel ? "Close AI Copilot" : "Open AI Copilot"} onClick={() => setPanel(!panel)}><Sparkles size={15} aria-hidden /><span>Copilot</span></button>}
+          <ThemeButton />
+          <AccountMenu settingsHref={workspaceId ? url("settings") : undefined} />
+        </div>
+      </header>
+      {offline && <div role="status" className="app-notice"><WifiOff size={15} aria-hidden />You’re offline. Reconnect to refresh workspace data.</div>}
+      <div id="workspace-content" tabIndex={-1} className="app-content" data-view={page || "overview"}>{routeId && routeId === missing ? <main className="page"><EmptyState icon={Boxes} title="You cannot open this workspace" action={<Link className="btn btn-primary" href="/workspaces">See your workspaces</Link>}>It was deleted, or you are not a member. If someone shared this link with you, ask them to add you in the workspace settings.</EmptyState></main> : children}</div>
     </div>
-    {commands&&<Palette workspaceId={workspaceId} commands={commandItems} close={()=>setCommands(false)}/>}
-    {panel&&workspaceId&&<aside aria-label="Contextual AI Copilot" className="obs-copilot" style={{"--panel-width":panelWidth+"px"} as CSSProperties}><div className="obs-panel-head"><Sparkles size={16}/><strong>Copilot</strong><span>{active.label}</span><Link href={url("ai")} aria-label="Open full Copilot" onClick={()=>setPanel(false)}><PanelRightOpen size={16}/></Link><button aria-label="Close AI Copilot" onClick={()=>setPanel(false)}><X size={17}/></button></div>
-      <label className="obs-resize">Panel width<input type="range" min={340} max={760} step={10} value={panelWidth} onChange={e=>setPanelWidth(Number(e.target.value))}/></label>
-      <Chat workspaceId={workspaceId} compact pageContext={context} suggestion={suggestion}/></aside>}
+    {commands && <Palette workspaceId={workspaceId} commands={commandItems} close={() => setCommands(false)} />}
+    {panel && workspaceId && <aside aria-label="AI Copilot" className="app-copilot">
+      <Splitter pane={pane} label="Copilot width" reverse />
+      <div>
+        <div className="app-copilot-head"><Sparkles size={16} aria-hidden /><strong>Copilot</strong><span className="badge" data-tone="ai">{active.label}</span>
+          <Link className="btn btn-icon btn-sm btn-ghost" href={url("ai")} aria-label="Open Copilot full page" title="Open full page" onClick={() => setPanel(false)}><Maximize2 size={14} aria-hidden /></Link>
+          <button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label="Close AI Copilot" onClick={() => setPanel(false)}><X size={16} aria-hidden /></button>
+        </div>
+        <Chat workspaceId={workspaceId} compact pageContext={context} suggestion={suggestion} />
+      </div>
+    </aside>}
   </div>;
 }
 
-export default function WorkspaceShell({children}:{children:ReactNode}){
+export default function WorkspaceShell({ children }: { children: ReactNode }) {
   return <AIPageContextProvider><Shell>{children}</Shell></AIPageContextProvider>;
 }

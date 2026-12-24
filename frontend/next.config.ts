@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Vercel services do not serve the /_next/image optimizer, so images are sent as they are.
+  images: { unoptimized: true },
   async redirects() {
     return [
       {

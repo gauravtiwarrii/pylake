@@ -2,52 +2,54 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
 import { api } from "@/lib/api";
-import styles from "./career.module.css";
+import { plural } from "@/lib/format";
+import { Badge, ErrorState, SkeletonRows } from "@/components/ui/feedback";
+import { PageHeader } from "@/components/ui/page-header";
+import { SkillCoverage, type Skill } from "../passport/record";
+import s from "../arena.module.css";
 
 type Requirement = { id: string; required: number; actual: number; remaining: number; met: boolean };
 type Pathway = { id: string; title: string; role_focus: string; ready_for_practice: boolean; requirements: Requirement[] };
 type CareerProgress = {
   basis: string; scope: string; verified_mission_count: number; available_mission_count: number;
-  skill_coverage: { category: string; verified_missions: number; available_missions: number }[];
-  pathways: Pathway[];
-  next_mission: { slug: string; title: string; category: string } | null;
+  skill_coverage: Skill[]; pathways: Pathway[]; next_mission: { slug: string; title: string; category: string } | null;
 };
-
 const labels: Record<string, string> = {
-  easy_missions: "Easy missions", medium_missions: "Medium missions", unassisted_missions: "Independent missions",
-  unassisted_medium_missions: "Independent Medium missions", skill_categories: "Skill categories",
+  easy_missions: "Entry missions", medium_missions: "Intermediate missions", unassisted_missions: "Solved without hints",
+  unassisted_medium_missions: "Intermediate, without hints", skill_categories: "Different skills",
 };
 
 export default function ArenaCareerPage() {
   const [progress, setProgress] = useState<CareerProgress | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
     const timer = window.setTimeout(async () => {
       const response = await api<CareerProgress>("/api/v1/arena/career");
-      if (cancelled) return;
+      if (!active) return;
       setProgress(response.data ?? null);
       setError(response.error ?? "");
-      setLoading(false);
     }, 0);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, []);
-  return <main className={styles.page}>
-    <nav><Link href="/arena">← Arena</Link><Link href="/arena/competitions">Competitions</Link></nav>
-    <header><p className={styles.eyebrow}>ENGINEERING ARENA</p><h1>Practice pathways</h1><p>Track the skills you have demonstrated through versioned mission submissions.</p></header>
-    {loading && <p role="status">Loading your evidence…</p>}
-    {error && <p role="alert">{error}</p>}
-    {progress && <>
-      <section className={styles.summary}><strong>{progress.verified_mission_count} verified missions</strong><span>across {progress.available_mission_count} available missions</span><p>{progress.basis}</p><small>{progress.scope}</small></section>
-      <section className={styles.grid} aria-label="Practice pathways">{progress.pathways.map((pathway) => <article key={pathway.id} className={styles.card}>
-        <p className={styles.eyebrow}>{pathway.role_focus}</p><h2>{pathway.title}</h2><p>{pathway.ready_for_practice ? "Practice milestone met" : "Practice milestone in progress"}</p>
-        <ul>{pathway.requirements.map((item) => <li key={item.id}><span>{labels[item.id] ?? item.id}</span><strong>{item.actual} / {item.required}</strong><small>{item.met ? "Met" : `${item.remaining} to go`}</small></li>)}</ul>
-      </article>)}</section>
-      <section className={styles.card}><h2>Skill coverage</h2>{progress.skill_coverage.map((item) => <p key={item.category}>{item.category}: {item.verified_missions} / {item.available_missions} missions</p>)}
-        {progress.next_mission ? <p>Suggested next mission: <Link href="/arena">{progress.next_mission.title}</Link> ({progress.next_mission.category})</p> : <p>No unfinished published mission is available.</p>}
-      </section>
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [retry]);
+  return <main className="page">
+    <PageHeader title="Career paths" description="Three practice paths, from first queries to work that crosses the whole platform. Only missions you have passed count." />
+    {error ? <ErrorState title="Your progress did not load" message={error} onRetry={() => { setError(""); setRetry(retry + 1); }} /> : !progress ? <SkeletonRows rows={6} label="Loading your progress" /> : <>
+      <section aria-label="Practice pathways" className={s.paths}>{progress.pathways.map((pathway) => {
+        const met = pathway.requirements.filter((item) => item.met).length;
+        return <article key={pathway.id} className="card">
+          <header><div><h2>{pathway.title}</h2><p>{pathway.role_focus}</p></div>{pathway.ready_for_practice ? <Badge tone="success" icon={Check}>Reached</Badge> : <span className="muted">{met} of {pathway.requirements.length}</span>}</header>
+          <ul>{pathway.requirements.map((item) => <li key={item.id} data-met={item.met || undefined}><span>{labels[item.id] ?? item.id.replaceAll("_", " ")}</span><strong>{item.actual}<small> of {item.required}</small></strong>
+            <span className="progress" aria-hidden><i style={{ width: `${Math.min(100, item.actual / item.required * 100)}%` }} /></span><small>{item.met ? "Met" : `${item.remaining} to go`}</small></li>)}</ul>
+        </article>;
+      })}</section>
+      {progress.next_mission && <Link href={`/arena/missions/${progress.next_mission.slug}`} className={`card ${s.nextMission}`}><span><small>Suggested next</small><strong>{progress.next_mission.title}</strong></span><span className="muted">{progress.next_mission.category}</span><em>Open mission<ArrowRight size={14} aria-hidden /></em></Link>}
+      <section className="section" aria-labelledby="career-skills"><div className="section-head"><h2 id="career-skills" className="section-title">Skill coverage</h2><span className="section-note"><strong>{plural(progress.verified_mission_count, "verified mission")}</strong> across {progress.available_mission_count} available</span></div>
+        <div className="card"><SkillCoverage skills={progress.skill_coverage} /></div></section>
+      <p className={s.basis}>{progress.basis} <span>{progress.scope}</span></p>
     </>}
   </main>;
 }

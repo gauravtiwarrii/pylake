@@ -19,7 +19,8 @@ describe("workflow review", () => {
     }} : { data: { steps: [{id:"node", step_key:"sales"}] } });
     const finished = vi.fn();
     render(<WorkflowInspector workspaceId="workspace" step={step} onFinished={finished} />);
-    expect(await screen.findByText(/sales · SUCCEEDED · 31 ms · 2 rows/)).toBeInTheDocument();
+    const row = (await screen.findByText("sales")).closest("li")!;
+    expect(row).toHaveTextContent(/Successful.*31 ms, 2 rows/);
     expect(screen.getByRole("link", {name:"View dataset"})).toHaveAttribute("href","/workspaces/workspace/data?dataset_id=output");
     expect(finished).toHaveBeenCalled();
   });

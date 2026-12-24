@@ -36,7 +36,8 @@ dependencies = [
 dev = [
   "pytest>=8.3",
   "pytest-cov>=6",
-  "pyarrow>=18",
+  # Arena grades Parquet artifacts only with the version its worker was verified on.
+  "pyarrow==26.0.1",
 ]
 
 [tool.hatch.build.targets.wheel]

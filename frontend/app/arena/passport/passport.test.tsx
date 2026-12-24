@@ -55,10 +55,10 @@ it("revokes an existing link and clears the displayed token", async () => {
     if (path.endsWith("/revoke") && options?.method === "POST") return { data: { ...share, active: false, revoked_at: "2026-12-07T00:00:00Z" } };
     return { error: "Unexpected", status: 500 };
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<EngineeringPassportPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Revoke link" }));
+  expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/revoke"))).toBe(false);
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
   await waitFor(() => expect(screen.getByText(/Revoked/)).toBeInTheDocument());
   expect(screen.queryByRole("button", { name: "Revoke link" })).not.toBeInTheDocument();
-  confirm.mockRestore();
 });

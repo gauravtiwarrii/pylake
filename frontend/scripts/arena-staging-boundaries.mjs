@@ -26,9 +26,9 @@ try {
   assert.ok(unavailable, 'Expected an unapproved mission for the admission check');
   await page.goto('https://staging-pylake.hellogaurav.me/arena/missions/' + unavailable.slug,
     { waitUntil: 'networkidle' });
-  await page.getByText('This mission is not enabled for controlled staging execution. Drafts remain available.',
+  await page.getByText('This mission cannot run in this environment yet. Your drafts are still saved.',
     { exact: true }).waitFor();
-  for (const name of ['Run Code', 'Run Tests', 'Submit Solution']) {
+  for (const name of ['Run code', 'Run tests', 'Submit solution']) {
     assert.equal(await page.getByRole('button', { name, exact: true }).isDisabled(), true);
   }
   assert.equal((await api(page, 'authoring/drafts')).status, 403);

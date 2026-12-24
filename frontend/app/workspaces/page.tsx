@@ -1,123 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Boxes, ChevronRight, GraduationCap, Plus, Trophy, X } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
+import { api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { StudioDialog } from "@/components/studio-dialog";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, ErrorState, Notice, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import s from "@/components/workspace/workspace.module.css";
 
-type Workspace = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  owner_id: string;
-};
+type Workspace = { id: string; name: string; slug: string; description: string | null; owner_id: string; created_at?: string };
 
-export default function WorkspacesPage() {
-  const { user, isLoaded } = useUser();
-  const loading = !isLoaded;
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [error, setError] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+const toSlug = (value: string) => value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+function CreateWorkspace({ close, created }: { close: () => void; created: (workspace: Workspace) => void }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
   const [description, setDescription] = useState("");
-
-  const load = async () => {
-    const result = await api<Workspace[]>("/api/v1/workspaces");
-    if (result.error) setError(result.error);
-    else setWorkspaces(result.data ?? []);
-  };
-
-  useEffect(() => {
-    if (!user) return;
-    const timeout = window.setTimeout(() => {
-      void load();
-    }, 0);
-    return () => window.clearTimeout(timeout);
-  }, [user]);
-
-  const create = async (event: FormEvent) => {
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    const result = await api<Workspace>("/api/v1/workspaces", {
-      method: "POST",
-      body: JSON.stringify({ name, slug, description: description || null }),
-    });
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-    setCreateOpen(false);
-    setName("");
-    setSlug("");
-    setDescription("");
-    await load();
+    setSaving(true);
+    const result = await api<Workspace>("/api/v1/workspaces", { method: "POST", body: JSON.stringify({ name, slug, description: description || null }) });
+    setSaving(false);
+    if (result.data) created(result.data);
+    else setError(result.error ?? "The workspace could not be created.");
   };
-
-  if (loading) return <main className="p-8 text-[var(--muted)]">Loading workspace...</main>;
-
-  return (
-    <main className="min-h-[calc(100vh-64px)] px-4 py-8 md:px-7 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Your data environment</p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">Workspaces</h1>
-          </div>
-          <button onClick={() => setCreateOpen(true)} className="flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)]">
-            <Plus size={16} /> New workspace
-          </button>
-        </div>
-
-        {error && <div className="mt-6 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--surface))] px-4 py-3 text-sm text-[var(--danger)]">{error}</div>}
-
-        {workspaces.length === 0 ? (
-          <div className="mt-8 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
-            <p className="font-medium">No workspaces yet</p>
-            <p className="mt-2 text-sm text-[var(--muted)]">Create your first workspace to organize data and pipelines.</p>
-          </div>
-        ) : (
-          <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {workspaces.map((workspace) => (
-              <Link key={workspace.id} href={`/workspaces/${workspace.id}`}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-soft)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]">
-                <p className="font-medium">{workspace.name}</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{workspace.slug}</p>
-                {workspace.description && <p className="mt-4 text-sm text-[var(--muted)]">{workspace.description}</p>}
-              </Link>
-            ))}
-          </div>
-        )}
+  return <StudioDialog titleId="create-workspace" onClose={close} busy={saving}>
+    <form onSubmit={submit}>
+      <div className="dialog-head"><h2 id="create-workspace">Create a workspace</h2><button type="button" className="btn btn-icon btn-sm btn-ghost" onClick={close} aria-label="Close"><X size={16} aria-hidden /></button></div>
+      <div className="dialog-body">
+        {error && <Notice tone="danger">{error}</Notice>}
+        <label className="field"><span>Name</span><input className="input" autoFocus required maxLength={200} value={name} placeholder="Retail Analytics"
+          onChange={(event) => { setName(event.target.value); if (!slugEdited) setSlug(toSlug(event.target.value)); }} /></label>
+        <label className="field"><span>Address</span><input className="input mono" required maxLength={200} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" title="Lowercase letters, numbers and single hyphens" value={slug} aria-describedby="slug-hint"
+          onChange={(event) => { setSlugEdited(true); setSlug(event.target.value.toLowerCase()); }} /><span className="field-hint" id="slug-hint">Lowercase letters, numbers and hyphens. Must be unique.</span></label>
+        <label className="field"><span>Description <span className="field-hint">optional</span></span><textarea className="input" maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </div>
+      <div className="dialog-foot"><button type="button" className="btn" onClick={close} disabled={saving}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>{saving && <Spinner />}Create workspace</button></div>
+    </form>
+  </StudioDialog>;
+}
 
-      {createOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-6">
-          <form onSubmit={create} className="w-full max-w-lg rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 shadow-[var(--shadow-soft)]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Create workspace</h2>
-              <button type="button" onClick={() => setCreateOpen(false)} aria-label="Close"><X size={18} /></button>
-            </div>
-            <label className="mt-6 block text-sm">Name
-              <input required value={name} onChange={(event) => setName(event.target.value)}
-                className="mt-2 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 outline-none focus:border-[var(--accent)]" />
-            </label>
-            <label className="mt-4 block text-sm">Slug
-              <input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())}
-                className="mt-2 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 outline-none focus:border-[var(--accent)]" />
-            </label>
-            <label className="mt-4 block text-sm">Description
-              <textarea value={description} onChange={(event) => setDescription(event.target.value)}
-                className="mt-2 min-h-24 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 outline-none focus:border-[var(--accent)]" />
-            </label>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setCreateOpen(false)} className="h-10 rounded-lg px-4 text-sm text-[var(--muted)]">Cancel</button>
-              <button className="h-10 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] hover:bg-[var(--accent-strong)]">Create workspace</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </main>
-  );
+export default function WorkspacesPage() {
+  const { user } = useUser();
+  const router = useRouter();
+  const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const load = useCallback(async () => {
+    const result = await api<Workspace[]>("/api/v1/workspaces");
+    setError(result.error ?? "");
+    if (result.data) setWorkspaces(result.data);
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => {
+      void load();
+      if (new URLSearchParams(window.location.search).get("new")) setCreating(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user, load]);
+  const close = () => { setCreating(false); if (window.location.search) window.history.replaceState(null, "", "/workspaces"); };
+
+  return <main className="page" style={{ maxWidth: 1040 }}>
+    <PageHeader title="Workspaces" description="Each workspace has its own data, pipelines, queries and members."
+      actions={!!workspaces?.length && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={15} aria-hidden />New workspace</button>} />
+    <section className="card" aria-label="Your workspaces">
+      {error ? <ErrorState title="Your workspaces did not load" message={error} onRetry={load} />
+        : !workspaces ? <SkeletonRows rows={3} label="Loading workspaces" />
+        : workspaces.length === 0 ? <EmptyState icon={Boxes} title="Create your first workspace" action={<button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={15} aria-hidden />New workspace</button>}>A workspace keeps one team or project together: source files, lakehouse tables, SQL and pipelines.</EmptyState>
+        : <div className={s.directory}>{workspaces.map((workspace) => <Link key={workspace.id} href={`/workspaces/${workspace.id}`} className={s.space}>
+          <span className={s.monogram} aria-hidden>{workspace.name.slice(0, 1).toUpperCase()}</span>
+          <div style={{ minWidth: 0 }}><h2 className="truncate-1">{workspace.name}</h2><p className="truncate-1">{workspace.description || workspace.slug}</p></div>
+          {workspace.created_at ? <time dateTime={workspace.created_at}>Created {formatDate(workspace.created_at)}</time> : <span />}<ChevronRight size={16} aria-hidden /></Link>)}</div>}
+    </section>
+    <section className="section" aria-label="Learn and practice"><div className="card list">
+      <Link className="row" href="/academy" style={{ minHeight: 56 }}><GraduationCap size={18} aria-hidden style={{ color: "var(--muted)" }} /><span style={{ flex: 1 }}><strong style={{ fontWeight: 500 }}>Academy</strong><span className="muted" style={{ display: "block" }}>Courses with labs that run in a real workspace</span></span><ChevronRight size={16} aria-hidden /></Link>
+      <Link className="row" href="/arena" style={{ minHeight: 56 }}><Trophy size={18} aria-hidden style={{ color: "var(--muted)" }} /><span style={{ flex: 1 }}><strong style={{ fontWeight: 500 }}>Engineering Arena</strong><span className="muted" style={{ display: "block" }}>Graded data engineering missions</span></span><ChevronRight size={16} aria-hidden /></Link>
+    </div></section>
+    {creating && <CreateWorkspace close={close} created={(workspace) => { window.dispatchEvent(new Event("pylake:workspaces")); router.push(`/workspaces/${workspace.id}`); }} />}
+  </main>;
 }

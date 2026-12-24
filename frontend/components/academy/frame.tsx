@@ -1,33 +1,36 @@
-import Link from "next/link";
-import { PyLakeLogo } from "@/components/pylake-brand";
-import "./learning.css";
+"use client";
 
-export function LearningFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="learning">
-      <header>
-        <div className="learn-bar">
-          <Link
-            href="/academy"
-            aria-label="PyLake Academy home"
-            className="learn-brand"
-          >
-            <PyLakeLogo size={30} />
-            <span>Academy</span>
-          </Link>
-          <nav aria-label="Learning navigation">
-            <Link href="/academy/paths">Learning paths</Link>
-            <Link href="/academy/courses">Courses</Link>
-            <Link href="/docs">Docs</Link>
-            <Link href="/academy/dashboard">My learning</Link>
-          </nav>
-        </div>
-      </header>
-      <main className="learn-main">{children}</main>
-      <footer>
-        <span>PyLake Academy</span>
-        <Link href="/">PyLake platform ↗</Link>
-      </footer>
-    </div>
-  );
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { HubShell, type HubLink } from "@/components/hub/hub-shell";
+
+const academy: HubLink[] = [
+  { label: "Learning paths", href: "/academy/paths" }, { label: "Courses", href: "/academy/courses" }, { label: "My learning", href: "/academy/dashboard" },
+];
+const docs: HubLink[] = [
+  { label: "Guides", href: "/docs", exact: true }, { label: "API reference", href: "/docs/api" }, { label: "Desktop app", href: "/desktop" },
+];
+const elsewhere: HubLink[] = [{ label: "Workspaces", href: "/workspaces" }, { label: "Engineering Arena", href: "/arena" }];
+
+export function AcademyFrame({ children }: { children: React.ReactNode }) {
+  return <HubShell name="Academy" home="/academy" links={academy} footer={[...elsewhere, { label: "Documentation", href: "/docs" }]}>{children}</HubShell>;
+}
+
+export function DocsFrame({ children }: { children: React.ReactNode }) {
+  return <HubShell name="Docs" home="/docs" links={docs} footer={[...elsewhere, { label: "Academy", href: "/academy" }]}>{children}</HubShell>;
+}
+
+/** Certificate records are read by people who may never have used PyLake, so they get no app navigation. */
+export function RecordFrame({ children }: { children: React.ReactNode }) {
+  return <HubShell name="Academy" home="/academy" links={[]} footer={[{ label: "Academy", href: "/academy" }, { label: "Documentation", href: "/docs" }]}>{children}</HubShell>;
+}
+
+/** Unknown addresses inside Academy or the documentation keep their frame. */
+export function MissingPage() {
+  const inDocs = usePathname().startsWith("/docs");
+  return <main className="page"><div className="empty" style={{ minHeight: "50dvh", placeContent: "center" }}>
+    <h1>{inDocs ? "There is no guide at this address" : "There is no Academy page at this address"}</h1>
+    <p>The link may be old or mistyped.</p>
+    <div className="toolbar">{inDocs ? <Link className="btn" href="/docs">All guides</Link> : <><Link className="btn" href="/academy/courses">All courses</Link><Link className="btn btn-ghost" href="/academy">Academy home</Link></>}</div>
+  </div></main>;
 }
