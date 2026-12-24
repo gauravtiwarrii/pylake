@@ -36,7 +36,7 @@ export function RunPanel({ workspaceId, runs, active, stepRuns, steps, canRun, c
       <div className={styles.log}>
         {active?.error_message && !failedId && <p className="card-pad muted">{active.error_message}</p>}
         {failedId && diagnosis?.run === failedId && (diagnosis.value ? <FailureDiagnosisPanel diagnosis={diagnosis.value} /> : <p className="card-pad" style={{ color: "var(--danger)" }}>{active?.error_message ?? "This run failed."}</p>)}
-        {!active ? null : !stepRuns ? <SkeletonRows rows={3} label="Loading step results" /> : !stepRuns.length ? <p className="card-pad muted" role="status">{active.status === "QUEUED" ? "Waiting for a worker to pick this up." : "No steps were recorded for this run."}</p>
+        {!active ? null : !stepRuns ? <SkeletonRows rows={3} label="Loading step results" /> : !stepRuns.length ? <p className="card-pad muted" role="status">{active.status === "QUEUED" ? "Waiting for a worker to pick this up. After a quiet spell this can take up to 15 minutes." : "No steps were recorded for this run."}</p>
           : <table className="table"><thead><tr><th scope="col">Step</th><th scope="col">Result</th><th scope="col" className="num">Rows</th><th scope="col" className="num">Time</th></tr></thead><tbody>{[...stepRuns].sort((a, b) => order(a) - order(b)).map((item) => {
             const step = names.get(item.pipeline_step_id);
             return <tr key={item.id}><td className="strong">{step ? <button type="button" className="link" style={{ textAlign: "left" }} onClick={() => onStep(step.step_key)}>{step.name}</button> : "Removed step"}{item.error_message && <small style={{ display: "block", color: "var(--danger)", whiteSpace: "normal", fontWeight: 400 }}>{item.error_message}</small>}</td>

@@ -338,14 +338,16 @@ def worker_health(workspace_id: UUID, db: Session = Depends(get_db), user: User 
     from app.core.config import get_settings
     from datetime import timedelta, datetime, timezone
     settings = get_settings()
-    cutoff = datetime.now(timezone.utc) - timedelta(seconds=settings.worker_stale_seconds)
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(seconds=settings.worker_stale_seconds)
+    sleeping_cutoff = now - timedelta(seconds=settings.worker_sleeping_stale_seconds)
     workers = db.query(WorkerHeartbeat).order_by(WorkerHeartbeat.last_seen_at.desc()).all()
     return {
         "workers": [
             {
                 "worker_id": worker.worker_id,
                 "last_seen_at": worker.last_seen_at,
-                "status": "STALE" if _as_utc(worker.last_seen_at) < cutoff else worker.status,
+                "status": "STALE" if _as_utc(worker.last_seen_at) < (sleeping_cutoff if worker.status == "SLEEPING" else cutoff) else worker.status,
                 "active_job_id": worker.active_job_id,
             }
             for worker in workers

@@ -9,27 +9,31 @@ Start with:
 import logging
 import signal
 import socket
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from croniter import croniter
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import get_settings
-from app.core.db import SessionLocal
+from app.core.db import SessionLocal, engine
 from app.models.entities import PipelineRun, PipelineSchedule, RunStatus, WorkerHeartbeat
 from app.services.pipeline_engine import claim_next_job, execute_pipeline_run
 
 logger = logging.getLogger("pylake.worker")
 
 running = True
+_stop = threading.Event()  # lets a shutdown signal interrupt a long wait
 _BACKOFF_SECONDS = 5  # pause after an unexpected loop-level error
 
 
 def handle_shutdown(signum, frame):
     global running
     running = False
+    _stop.set()
     logger.info("Shutdown signal received; draining current job then stopping")
 
 
@@ -44,7 +48,6 @@ def trigger_due_schedules() -> None:
         ).all()
         for schedule in schedules:
             try:
-                from zoneinfo import ZoneInfo
                 tz = ZoneInfo(schedule.timezone)
             except Exception:
                 continue
@@ -83,7 +86,49 @@ def trigger_due_schedules() -> None:
         db.close()
 
 
-def _update_heartbeat(worker_id: str, active_job_id=None) -> None:
+def seconds_until_next_work(limit: float) -> float:
+    """Time until something already known falls due, up to `limit`.
+
+    Covers scheduled runs, automatic retries, and runs whose worker disappeared.
+    """
+    instant = datetime.now(timezone.utc)
+    due: list[datetime] = []
+    with SessionLocal() as db:
+        queued = db.query(PipelineRun.retry_after).filter(PipelineRun.status == RunStatus.QUEUED).all()
+        due += [_aware(retry_after) if retry_after else instant for (retry_after,) in queued]
+        claim = timedelta(seconds=get_settings().pipeline_job_claim_seconds)
+        claimed = db.query(PipelineRun.claimed_at).filter(
+            PipelineRun.status == RunStatus.RUNNING, PipelineRun.claimed_at.is_not(None),
+        ).all()
+        due += [_aware(claimed_at) + claim for (claimed_at,) in claimed]
+        schedules = db.query(PipelineSchedule.next_run_at, PipelineSchedule.timezone).filter(
+            PipelineSchedule.enabled.is_(True), PipelineSchedule.next_run_at.is_not(None),
+        ).all()
+    for next_run_at, zone in schedules:
+        try:
+            # Schedule rows store local wall time, as in trigger_due_schedules.
+            due.append(next_run_at.replace(tzinfo=ZoneInfo(zone)))
+        except Exception:
+            continue
+    if not due:
+        return limit
+    return min(limit, max(0.0, (min(due) - instant).total_seconds()))
+
+
+def _aware(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _next_wait(quiet_seconds: float) -> float:
+    """Seconds to wait before the next check, given how long there has been no work."""
+    settings = get_settings()
+    poll, idle = settings.pipeline_worker_poll_seconds, settings.worker_idle_poll_seconds
+    if idle <= poll or quiet_seconds < settings.pipeline_worker_idle_after_seconds:
+        return poll
+    return max(poll, seconds_until_next_work(idle))
+
+
+def _update_heartbeat(worker_id: str, active_job_id=None, status: str = "ONLINE") -> None:
     db = SessionLocal()
     try:
         heartbeat = db.query(WorkerHeartbeat).filter(
@@ -97,7 +142,7 @@ def _update_heartbeat(worker_id: str, active_job_id=None) -> None:
             )
             db.add(heartbeat)
         heartbeat.last_seen_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        heartbeat.status = "ONLINE"
+        heartbeat.status = status
         heartbeat.active_job_id = active_job_id
         db.commit()
     finally:
@@ -128,13 +173,15 @@ def main() -> None:
 
     # Log startup without printing any secret values.
     logger.info(
-        "Worker starting: worker_id=%s hostname=%s env=%s poll_interval=%ss",
+        "Worker starting: worker_id=%s hostname=%s env=%s poll_interval=%ss idle_poll_interval=%ss",
         worker_id,
         hostname,
         settings.app_env,
         settings.pipeline_worker_poll_seconds,
+        settings.worker_idle_poll_seconds,
     )
 
+    last_work = time.monotonic()
     while running:
         try:
             trigger_due_schedules()
@@ -146,8 +193,14 @@ def main() -> None:
                 _update_heartbeat(worker_id, active_job_id=run.id)
                 execute_pipeline_run(run.id)
                 logger.info("Completed pipeline run %s", run.id)
+                last_work = time.monotonic()
             else:
-                time.sleep(settings.pipeline_worker_poll_seconds)
+                wait = _next_wait(time.monotonic() - last_work)
+                if wait > settings.worker_stale_seconds:
+                    _update_heartbeat(worker_id, status="SLEEPING")
+                    logger.info("No work; next check in %ss", int(wait))
+                    engine.dispose()  # hold no connection open while the database sleeps
+                _stop.wait(wait)
 
         except Exception:
             # Log the full traceback but keep the process alive.
@@ -156,7 +209,7 @@ def main() -> None:
                 worker_id,
                 _BACKOFF_SECONDS,
             )
-            time.sleep(_BACKOFF_SECONDS)
+            _stop.wait(_BACKOFF_SECONDS)
 
     _mark_offline(worker_id)
     logger.info("Worker stopped cleanly: worker_id=%s", worker_id)

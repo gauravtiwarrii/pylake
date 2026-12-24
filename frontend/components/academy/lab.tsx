@@ -60,7 +60,7 @@ export function Lab({ course, progress, base, reload }: { course: Course; progre
             {progress.workspace_id && status && <Link className="btn" href={`/workspaces/${progress.workspace_id}/pipelines`}><Workflow size={14} aria-hidden />Open workspace pipeline</Link>}
           </div>
           {!progress.passed_sql && <p className="muted">Submit a query that passes first.</p>}
-          {status === "QUEUED" && <p className="muted">Still queued after a minute? <Link className="link" href="/docs/pipeline-lab">Check that a worker is connected.</Link></p>}
+          {status === "QUEUED" && <p className="muted">After a quiet spell a run can take up to 15 minutes to start. Still queued after that? <Link className="link" href="/docs/pipeline-lab">Check that a worker is connected.</Link></p>}
           {publish.error && <Notice tone="danger">{publish.error}</Notice>}
         </>}
       </Stage>
