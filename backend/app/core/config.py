@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     sql_max_result_bytes: int = 10 * 1024 * 1024
     pipeline_job_claim_seconds: int = 300
     pipeline_worker_poll_seconds: int = 2
+    # After this long without work the worker checks less often, so a serverless
+    # database can sleep. The idle interval must be longer than the database's own
+    # sleep delay to save anything. Unset: 15 minutes in production, off elsewhere.
+    pipeline_worker_idle_after_seconds: int = Field(default=300, ge=0)
+    pipeline_worker_idle_poll_seconds: int | None = Field(default=None, ge=0, le=86400)
     log_level: str = "INFO"
     auth_rate_limit_attempts: int = 5
     auth_rate_limit_window_seconds: int = 900
@@ -97,6 +102,19 @@ class Settings(BaseSettings):
     ai_rate_limit_requests: int = Field(default=30, ge=1, le=10000)
     ai_rate_limit_window_seconds: int = Field(default=3600, ge=1, le=86400)
     ai_daily_token_limit: int = Field(default=100000, ge=0)
+
+    @property
+    def worker_idle_poll_seconds(self) -> int:
+        """Longest wait between checks while there is nothing to run."""
+        idle = self.pipeline_worker_idle_poll_seconds
+        if idle is None:
+            idle = 900 if self.app_env.lower() == "production" else 0
+        return max(idle, self.pipeline_worker_poll_seconds)
+
+    @property
+    def worker_sleeping_stale_seconds(self) -> int:
+        """How long a sleeping worker may stay silent before it counts as gone."""
+        return self.worker_idle_poll_seconds + self.worker_stale_seconds
 
 
 @lru_cache

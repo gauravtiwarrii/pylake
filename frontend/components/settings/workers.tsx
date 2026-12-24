@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CircleOff, Radio } from "lucide-react";
+import { CircleOff, Moon, Radio } from "lucide-react";
 import { Badge, Notice, SkeletonRows } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import { plural, timeAgo } from "@/lib/format";
@@ -31,7 +31,8 @@ export function Workers({ workspaceId }: { workspaceId: string }) {
   const online = workers.filter((worker) => worker.status !== "STALE"), gone = workers.length - online.length;
   return <>
     {!online.length && <div className="card-pad"><Notice tone="warning"><strong>No worker is connected.</strong> Pipeline runs wait in the queue until one starts. <Link className="link" href="/docs/pipeline-lab#diagnose-a-queued-run">Why runs stay queued</Link></Notice></div>}
-    {online.length > 0 && <ul className="list">{online.map((worker) => <li key={worker.worker_id} className={s.worker}><Badge tone={worker.active_job_id ? "live" : "success"} icon={Radio}>{worker.active_job_id ? "Running a job" : "Online"}</Badge><code className="truncate-1">{worker.worker_id}</code><small>Seen {timeAgo(worker.last_seen_at)}</small></li>)}</ul>}
+    {online.length > 0 && <ul className="list">{online.map((worker) => <li key={worker.worker_id} className={s.worker}>{worker.status === "SLEEPING" ? <Badge tone="neutral" icon={Moon}>Sleeping</Badge> : <Badge tone={worker.active_job_id ? "live" : "success"} icon={Radio}>{worker.active_job_id ? "Running a job" : "Online"}</Badge>}<code className="truncate-1">{worker.worker_id}</code><small>Seen {timeAgo(worker.last_seen_at)}</small></li>)}</ul>}
+    {online.length > 0 && online.every((worker) => worker.status === "SLEEPING") && <p className={s.gone}>Nothing has run for a while, so the worker checks less often. A new run can take up to 15 minutes to start. Runs that are already scheduled still start on time.</p>}
     {gone > 0 && <p className={s.gone}><CircleOff size={13} aria-hidden />{plural(gone, "earlier worker")} no longer connected. The last one was seen {timeAgo(workers.filter((worker) => worker.status === "STALE")[0].last_seen_at)}.</p>}
   </>;
 }

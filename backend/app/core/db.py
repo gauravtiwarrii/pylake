@@ -14,6 +14,9 @@ settings = get_settings()
 engine = create_engine(
     settings.database_url,
     connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
+    # A serverless database closes its connections when it sleeps. Test a pooled
+    # connection before using it, so the first request afterwards does not fail.
+    pool_pre_ping=not settings.database_url.startswith("sqlite"),
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 

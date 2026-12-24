@@ -99,7 +99,8 @@ export default function WorkspaceOverviewPage({ params }: { params: Promise<{ wo
       const result = await api<{ workers: { status: string }[] }>(`/api/v1/workspaces/${workspaceId}/workers/health`);
       if (!live) return;
       const online = result.data?.workers.filter((worker) => worker.status === "ONLINE").length ?? 0;
-      setWorkers(result.error ? "Unavailable" : online ? `${online} online` : "None online");
+      const sleeping = result.data?.workers.some((worker) => worker.status === "SLEEPING");
+      setWorkers(result.error ? "Unavailable" : online ? `${online} online` : sleeping ? "Sleeping" : "None online");
     });
     void Promise.all([api<Progress[]>(academy + "/me"), api<Catalog>(academy + "/catalog")]).then(([progress, catalog]) => {
       if (!live || !progress.data || !catalog.data) return;
